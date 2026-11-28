@@ -1,0 +1,21 @@
+# 各リポジトリの .github/workflows/dependabot-triage.yml に置くファイル
+# 判定のロジックは proxit-inc/dependabot-digest で管理しています。
+name: Dependabot triage
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  triage:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    uses: proxit-inc/dependabot-digest/.github/workflows/dependabot-triage.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    with:
+      # 低リスクの PR を承認する場合は true にする（Org 設定で Actions による承認を許可する必要あり）
+      auto-approve: false
