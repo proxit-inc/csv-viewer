@@ -1,48 +1,71 @@
+# このファイルは proxit-inc/dependabot-digest の sync-dependabot で生成しています。
+# 設定を変える場合は dependabot-digest 側を変更してください。
+# ここを直接変更すると、次回の同期で差分として検出されます。
+
 version: 2
 updates:
   - package-ecosystem: "npm"
-    directory: "/"
+    directories:
+      - "/"
     schedule:
       interval: "weekly"
-    # Bundle npm minor/patch updates into a single PR to cut CI runs and review
-    # noise. Majors match no group and so land as individual PRs, keeping
-    # breaking bumps reviewable on their own instead of blocking the batch.
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Tokyo"
+    cooldown:
+      default-days: 7
     groups:
-      npm-dependencies:
-        patterns:
-          - "*"
+      minor-and-patch:
+        applies-to: version-updates
         update-types:
           - "minor"
           - "patch"
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    open-pull-requests-limit: 5
 
   - package-ecosystem: "cargo"
-    directory: "/src-tauri"
+    directories:
+      - "/src-tauri"
     schedule:
       interval: "weekly"
-    # Bundle Cargo minor/patch updates into a single PR. Each Cargo.lock change
-    # invalidates the Rust build cache and forces a full (~9 min) rebuild of the
-    # bundled DuckDB C++ sources, so collapsing many small bumps into one PR
-    # minimizes how often that cold rebuild is paid. Majors are deliberately
-    # left ungrouped and get their own PR: reviewing breaking bumps in isolation
-    # is worth paying that rebuild once more per major.
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Tokyo"
+    cooldown:
+      default-days: 7
     groups:
-      cargo-dependencies:
-        patterns:
-          - "*"
+      minor-and-patch:
+        applies-to: version-updates
         update-types:
           - "minor"
           - "patch"
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    open-pull-requests-limit: 5
 
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
     schedule:
       interval: "weekly"
-    # Bundle GitHub Actions minor/patch updates into a single PR. Action major
-    # bumps (e.g. v4 -> v5) stay ungrouped and get their own PR.
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Tokyo"
+    cooldown:
+      default-days: 7
     groups:
-      github-actions:
-        patterns:
-          - "*"
+      minor-and-patch:
+        applies-to: version-updates
         update-types:
           - "minor"
           - "patch"
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    open-pull-requests-limit: 5
