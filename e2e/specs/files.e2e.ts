@@ -1,0 +1,154 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { $, browser, expect } from "@wdio/globals";
+import { Key } from "webdriverio";
+import * as app from "../helpers";
+
+describe("files", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "csv-viewer-e2e-"));
+  after(() => rmSync(dir, { recursive: true }));
+  beforeEach(app.resetApp);
+
+  it("F01 shows the empty state with file actions disabled", async () => {
+    expect(await app.statusBar()).toMatch(/^No file\s+v\d+\.\d+\.\d+$/);
+    for (const label of ["Search", "Sort", "Filter"] as const) {
+      await expect(app.toolbar(label)).toBeDisabled();
+    }
+  });
+
+  it("F02 opens a file from the empty state, the toolbar, + and ⌘O", async () => {
+    await app.pickInDialog(app.fixture("items.csv"));
+    const openers = [
+      () => $("button=Open file (⌘O)").click(),
+      () => app.toolbar("Open").click(),
+      () => $('button[title="Open new file"]').click(),
+      () => browser.keys([Key.Command, "o"]),
+    ];
+    for (const [i, open] of openers.entries()) {
+      await open();
+      await app.eventually(app.tabNames, Array(i + 1).fill("items.csv"));
+    }
+  });
+
+  it("F03 does nothing when the file dialog is cancelled", async () => {
+    const dialog = await app.pickInDialog(null);
+    await app.toolbar("Open").click();
+    await browser.waitUntil(async () => {
+      await dialog.update();
+      return dialog.mock.calls.length === 1;
+    });
+    expect(await app.tabNames()).toEqual([]);
+    await expect($("p=No file open")).toBeDisplayed();
+  });
+
+  it("F04 opens dropped CSV/TSV/TXT files and ignores other types", async () => {
+    const txt = path.join(dir, "note.txt");
+    writeFileSync(txt, "a,b\n1,2\n");
+    await browser.tauri.emitEvent("tauri://drag-drop", {
+      paths: [app.fixture("items.csv"), "/tmp/image.png", app.testData("tab_delimited.tsv"), txt],
+      position: { x: 10, y: 10 },
+    });
+    await app.eventually(
+      async () => (await app.tabNames()).sort(),
+      ["items.csv", "note.txt", "tab_delimited.tsv"],
+    );
+  });
+
+  it("F05 shows file info, status and cells for a UTF-8 file", async () => {
+    await app.openFile(app.testData("small.csv"));
+    for (const info of ["100 rows", "6 columns", "UTF-8", "Comma (,)", "4.0 KB"]) {
+      await expect(app.fileInfo(info)).toBeDisplayed();
+    }
+    await app.expectResultBar("csv_data (100 rows)");
+    expect(await app.headers()).toEqual(["id", "name", "city", "category", "value", "date"]);
+    expect((await app.column(1))[0]).toBe("okjBOCMZ");
+    expect(await app.statusBar()).toMatch(/^Ready\s+100 rows total\s+1 tab\s+v/);
+  });
+
+  app.knownBug(
+    "F12 shows the file name in the window title",
+    /Received: "CSV Viewer"/,
+    async () => {
+      await app.openFile(app.testData("small.csv"));
+      await app.eventually(
+        () =>
+          browser.tauri.execute(({ core }) =>
+            core.invoke<string>("plugin:window|title", { label: "main" }),
+          ),
+        "small.csv — CSV Viewer",
+      );
+    },
+  );
+
+  it("F06 detects tab and semicolon delimiters", async () => {
+    await app.openFile(app.testData("tab_delimited.tsv"));
+    await expect(app.fileInfo("Tab")).toBeDisplayed();
+    await app.openFile(app.fixture("semicolon.csv"));
+    await expect(app.fileInfo("Semicolon (;)")).toBeDisplayed();
+    await app.expectColumn(1, ["Apple", "Banana", "Cherry"]);
+  });
+
+  it("F07 detects Shift_JIS and EUC-JP and shows readable text", async () => {
+    await app.openFile(app.testData("sjis_sample.csv"));
+    await expect(app.fileInfo("Shift_JIS")).toBeDisplayed();
+    expect((await app.column(2))[0]).toBe("福岡");
+    await app.openFile(app.fixture("euc_jp.csv"));
+    await expect(app.fileInfo("EUC-JP")).toBeDisplayed();
+    expect((await app.column(1)).slice(0, 2)).toEqual(["大阪", "名古屋"]);
+  });
+
+  it("F08 warns on uncertain encoding and reopens with the chosen one", async () => {
+    await app.openFile(app.fixture("gbk.csv"));
+    await app.expectText("Encoding detection was uncertain — reading this file as UTF-8");
+    await app.select("gbk");
+    await $("button=Reload").click();
+    await app.expectText("Reading this file as GBK (manually selected)");
+    await expect(app.fileInfo("GBK")).toBeDisplayed();
+    await app.eventually(async () => (await app.column(1)).slice(0, 2), ["上海", "广州"]);
+    await $("button=Dismiss").click();
+    await app.eventually(() => app.pageHas("manually selected"), false);
+  });
+
+  it("F09 shows the loading state, then 100k rows within the 3 s budget", async () => {
+    await browser.execute(() => {
+      const w = window as unknown as { __loading: string[] };
+      w.__loading = [];
+      new MutationObserver(() => {
+        const text = document.body.textContent ?? "";
+        for (const t of ["Loading utf8_100k.csv…", "Loading..."]) {
+          if (text.includes(t) && !w.__loading.includes(t)) w.__loading.push(t);
+        }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await app.pickInDialog(app.testData("utf8_100k.csv"));
+    await app.toolbar("Open").click();
+    await app.expectResultBar("csv_data (100,000 rows)", 3_000);
+    expect(
+      await browser.execute(() => (window as unknown as { __loading: string[] }).__loading),
+    ).toEqual(["Loading utf8_100k.csv…", "Loading..."]);
+  });
+
+  it("F10 warns above 1,000,000 rows, with dismiss and close", async () => {
+    const large = path.join(dir, "large.csv");
+    writeFileSync(large, "a,b\n" + "1,2\n".repeat(1_000_001));
+    const warning = "1,000,001 rows — large files may scroll and query slowly";
+    await app.openFile(large);
+    await app.expectText(warning);
+    await $("button=Dismiss").click();
+    await app.eventually(() => app.pageHas(warning), false);
+    await app.openFile(large);
+    await app.expectText(warning);
+    await $("button=Close file").click();
+    await app.eventually(app.tabNames, ["large.csv"]);
+  });
+
+  it("F11 reports a file that cannot be read and closes its tab", async () => {
+    await app.pickInDialog(path.join(dir, "missing.csv"));
+    await app.toolbar("Open").click();
+    await app.expectText("Failed to open file: Cannot read file:");
+    expect(await app.tabNames()).toEqual([]);
+    await $("button=Dismiss").click();
+    await app.eventually(() => app.pageHas("Failed to open file"), false);
+  });
+});

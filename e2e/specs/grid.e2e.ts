@@ -1,0 +1,94 @@
+import { browser, expect } from "@wdio/globals";
+import * as app from "../helpers";
+
+const width = (name: string) => app.headerCell(name).getSize("width");
+const sortDirection = (name: string) => app.headerCell(name).getAttribute("aria-sort");
+
+describe("grid", () => {
+  beforeEach(app.resetApp);
+
+  it("G01 loads only the visible rows, and the last row on scroll", async () => {
+    await app.openFile(app.testData("utf8_100k.csv"));
+    expect((await app.column(0)).length).toBeLessThan(200);
+    await browser.execute(() => {
+      const vp = document.querySelector(".ag-grid-viewport")!;
+      vp.scrollTop = vp.scrollHeight;
+    });
+    await app.eventually(async () => (await app.column(0)).at(-1), "100000");
+    expect((await app.column("#")).at(-1)).toBe("100000");
+  });
+
+  it("G02 sorts numeric columns as numbers: ascending, descending, none", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    await expect(app.toolbar("Sort")).toBeDisabled();
+    await app.sortBy("amount");
+    await app.expectColumn(3, ["3", "9", "25", "100", "250", "1000"]);
+    expect(await sortDirection("amount")).toBe("ascending");
+    // "#" keeps the original row numbers
+    await app.expectColumn("#", ["6", "1", "3", "2", "5", "4"]);
+    await app.sortBy("amount");
+    await app.expectColumn(3, ["1000", "250", "100", "25", "9", "3"]);
+    expect(await sortDirection("amount")).toBe("descending");
+    await app.sortBy("amount");
+    await app.eventually(() => sortDirection("amount"), "none");
+  });
+
+  it("G03 sorts text columns alphabetically and clears from the toolbar", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    await app.sortBy("name");
+    await app.eventually(() => sortDirection("name"), "ascending");
+    await app.sortBy("name");
+    await app.expectColumn(1, ["foxtrot", "echo", "delta", "charlie", "bravo", "alpha"]);
+    await app.toolbar("Sort").click();
+    await app.eventually(() => sortDirection("name"), "none");
+    await expect(app.toolbar("Sort")).toBeDisabled();
+  });
+
+  app.knownBug(
+    "G04 returns to file order when the sort is cleared",
+    /Received: "6,1,3,2,5,4"/,
+    async () => {
+      await app.openFile(app.fixture("items.csv"));
+      await app.sortBy("amount");
+      await app.expectColumn(0, ["6", "1", "3", "2", "5", "4"]);
+      await app.toolbar("Sort").click();
+      await app.eventually(async () => (await app.column(0)).join(), "1,2,3,4,5,6");
+    },
+  );
+
+  it("G05 keeps the active filter when sorting", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    await app.openWhere();
+    await app.applyWhere("city = 'Tokyo'");
+    await app.expectColumn(3, ["9", "25", "250"]);
+    await app.sortBy("amount");
+    await app.eventually(() => sortDirection("amount"), "ascending");
+    await app.sortBy("amount");
+    await app.expectColumn(3, ["250", "25", "9"]);
+    await app.expectResultBar("6 rows → filtered (3 rows)");
+  });
+
+  it("G06 resizes a column by dragging its header edge", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    const before = await width("name");
+    const edge = await app.headerCell("name").$(".ag-header-cell-resize");
+    await edge.dragAndDrop({ x: 80, y: 0 });
+    await app.eventually(async () => Math.round((await width("name")) - before), 80);
+  });
+
+  app.knownBug(
+    "G07 auto-fits a column on header edge double-click",
+    /Received: false/,
+    async () => {
+      await app.openFile(app.fixture("items.csv"));
+      const before = await width("id");
+      // The embedded driver sends two clicks but no dblclick event.
+      await browser.execute(() =>
+        document
+          .querySelector('.ag-header-cell[col-id="col_0"] .ag-header-cell-resize')!
+          .dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 })),
+      );
+      await app.eventually(async () => (await width("id")) < before, true);
+    },
+  );
+});

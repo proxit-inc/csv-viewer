@@ -37,6 +37,22 @@ python generate_test_data.py # generate test-data/ CSV fixtures (100k rows UTF-8
 cargo test -- --ignored      # opt-in timing checks: the 100k-row load budget + search micro-benches
 ```
 
+```bash
+pnpm e2e:build   # build the app with the E2E plugins (rerun after any app change)
+pnpm e2e         # drive the real app with WebdriverIO (macOS, local only)
+```
+
+`pnpm e2e` tests the binary at `src-tauri/target/debug/csv-viewer`, which
+`cargo test`/`tauri dev` overwrite with one that has no WebDriver server, so
+rebuild if the session fails to start. Needs Node 24.22.1+ (24.x) or 26.12.1+.
+The plugins come from the `e2e` cargo feature plus `tauri.e2e.conf.json`, and
+must stay out of normal builds. Only the native file
+dialog is mocked (plus backend failures in `failures.e2e.ts`). Name
+specs `e2e/specs/*.e2e.ts` (vitest would pick up `*.spec.ts`), and assert row
+counts on `ResultBar`, since AG-Grid only renders visible rows. When
+you add a feature, add a spec and a row in `e2e/README.md`, which maps every
+feature to its specs. `knownBug()` specs show as skipped and fail once fixed.
+
 Timing-sensitive tests are `#[ignore]`d so a noisy CI runner can't flake the
 default suite; run them explicitly (before a release, or when touching the load
 path). `loads_100k_rows_within_the_performance_budget` in `commands/file.rs`

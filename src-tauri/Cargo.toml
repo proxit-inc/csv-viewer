@@ -22,3 +22,10 @@ encoding_rs         = "0.8"
 chardetng           = "0.1"
 thiserror           = "2"
 uuid                = { version = "1.6", features = ["v4"] }
+
+# Local E2E suite only (`pnpm e2e:build`); never enabled for a release.
+tauri-plugin-wdio           = { version = "2", optional = true }
+tauri-plugin-wdio-webdriver = { version = "2", optional = true }
+
+[features]
+e2e = ["dep:tauri-plugin-wdio", "dep:tauri-plugin-wdio-webdriver"]
