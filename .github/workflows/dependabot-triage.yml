@@ -1,0 +1,85 @@
+# Dependabot の PR を判定してラベルを付ける。コメント、承認、マージはしない。PR のコードは取得も実行もしない
+#
+# 判定の基準は proxit-inc/dependabot-digest の actions/dependabot-triage と同じ。
+# このリポジトリは公開で、非公開リポジトリの共通ワークフローを呼べないため、ここに置いている。
+# 基準やラベルを変えるときは、両方を直すこと。
+name: Dependabot triage
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}
+    steps:
+      # 前のコミットへのレビュー結果が残ると危ないので、ほかの処理より先に外す
+      - name: Remove outdated review labels
+        if: github.event.action == 'synchronize'
+        run: |
+          current=$(gh api "$ISSUE/labels?per_page=100" --jq '.[].name')
+          for label in claude:merge-ok claude:check-first claude:needs-fix claude:skip; do
+            if grep -qxF "$label" <<< "$current"; then
+              gh api --method DELETE "$ISSUE/labels/$label" --silent
+            fi
+          done
+
+      - name: Fetch metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Label by risk
+        env:
+          DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+          GROUP: ${{ steps.metadata.outputs.dependency-group }}
+        run: |
+          # PR 全体の判定は、最もリスクの高い依存に合わせる。情報が取れなければ中リスクにする
+          risk=$(jq -r '
+            def risk:
+              ((.updateType // "") | ltrimstr("version-update:semver-")) as $type
+              | if $type == "major" then 2
+                elif $type != "minor" and $type != "patch" then 1
+                elif (.packageEcosystem // "") | test("^(github.actions|docker)") then 1
+                elif .dependencyType == "direct:development" then 0
+                else 1 end;
+            if length == 0 then "medium" else ["low", "medium", "high"][map(risk) | max] end
+          ' <<< "${DEPENDENCIES:-[]}")
+          echo "判定: $risk"
+
+          add=("dependabot:$risk")
+          if [ "$risk" != low ]; then add+=(needs-review); fi
+          if [ "$GROUP" = security ]; then add+=(security); fi
+
+          current=$(gh api "$ISSUE/labels?per_page=100" --jq '.[].name')
+          for label in dependabot:low dependabot:medium dependabot:high needs-review; do
+            if grep -qxF "$label" <<< "$current" && ! printf '%s\n' "${add[@]}" | grep -qxF "$label"; then
+              gh api --method DELETE "$ISSUE/labels/$label" --silent
+            fi
+          done
+
+          # なければ作る。作成済みなら失敗するが、そのまま続ける
+          create() { gh label create "$1" -R "$GITHUB_REPOSITORY" --color "$2" --description "$3" 2> /dev/null || true; }
+          create dependabot:low 0e8a16 "Dependabot: 低リスク（devDependencies の patch / minor）"
+          create dependabot:medium fbca04 "Dependabot: 中リスク（本番用依存、GitHub Actions など）"
+          create dependabot:high d93f0b "Dependabot: 高リスク（major 更新など）"
+          create needs-review 5319e7 "人のレビューが必要"
+          create security b60205 "セキュリティ更新"
+
+          printf '%s\n' "${add[@]}" | jq -R . | jq -s '{labels: .}' | gh api --method POST "$ISSUE/labels" --input - --silent
