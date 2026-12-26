@@ -1052,7 +1052,7 @@ mod tests {
         // Sorted first, so the sql query sees (and must not keep) that
         // view's unsorted order.
         apply(&session, &sorted_where_req("1=1", "n", false)).unwrap();
-        let by_text = sql_req("SELECT * EXCLUDE (__view_row_id) FROM csv_result ORDER BY n DESC");
+        let by_text = sql_req("SELECT * FROM csv_result ORDER BY n DESC");
         apply(&session, &by_text).unwrap();
         assert_eq!(first_column(&session, 4), ["9", "50", "100", "10"]);
 
@@ -1060,6 +1060,20 @@ mod tests {
         assert_eq!(first_column(&session, 4), ["9", "10", "50", "100"]);
         apply(&session, &where_req("1=1")).unwrap();
         assert_eq!(first_column(&session, 4), ["9", "50", "100", "10"]);
+    }
+
+    #[test]
+    fn selecting_everything_from_csv_result_shows_no_internal_columns() {
+        let session = numbers_session();
+        apply(&session, &where_req("n::INT < 100")).unwrap();
+        let select_all = sql_req("SELECT * FROM csv_result");
+        // Twice: the second query reads a view that a sql query produced.
+        for _ in 0..2 {
+            let outcome = apply(&session, &select_all).unwrap();
+            assert_eq!(outcome.columns, ["n"]);
+            assert!(outcome.has_source_row_id);
+        }
+        assert_eq!(first_column(&session, 3), ["9", "10", "50"]);
     }
 
     #[test]

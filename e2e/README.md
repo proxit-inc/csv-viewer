@@ -37,7 +37,7 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Drafts survive closing and mode switches          | W08 Q08     |
 | SQL: `⌘⇧F`, apply, new columns, Reset             | Q01         |
 | SQL: live preview, `Esc`                          | Q02         |
-| SQL: `csv_result` chaining                        | Q03         |
+| SQL: `csv_result` chaining                        | Q03 Q11     |
 | SQL: column completion, `csv_data.` prefix        | Q04         |
 | SQL: column completion, bare names                | Q10         |
 | Read-only: writes and other files rejected        | Q05         |

@@ -110,6 +110,17 @@ describe("sql query", () => {
     await app.expectText("Busy…", 5_000);
   });
 
+  it("Q11 shows only the file's columns for SELECT * FROM csv_result", async () => {
+    await app.mode("Where").click();
+    await app.applyWhere("city = 'Tokyo'");
+    await app.expectResultBar("6 rows → filtered (3 rows)");
+    await app.mode("SQL").click();
+    await app.applySql("SELECT * FROM csv_result");
+    await app.expectResultBar("6 rows → sql (3 rows)");
+    await app.eventually(app.headers, ["id", "name", "city", "amount"]);
+    await app.expectColumn("#", ["1", "3", "5"]);
+  });
+
   it("Q08 keeps separate drafts per mode", async () => {
     await app.typeSql("SELECT 1");
     await app.mode("Where").click();
