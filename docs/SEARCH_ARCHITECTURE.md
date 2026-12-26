@@ -136,9 +136,12 @@ pub fn get_csv_data_range(tab_id: String, start_row: usize, end_row: usize,
 
 **注意（実装時のバグ回避）**：`csv_data`は既に`__row_id`列を持つため、`sql`モードで`SELECT * FROM csv_data`のような入力に単純に`row_number() OVER () AS __row_id, *`を被せると**カラム名が重複しCTASが失敗する**。実体化用の内部連番カラムは`csv_data`側と衝突しない名前（`__view_row_id`）を使う。
 
+同じ衝突は`SELECT * FROM csv_result`でも起きる。元のビューの`__view_row_id`が結果に含まれるため、`*`のままだとDuckDBが重複した列を`__view_row_id_1`に改名し、利用者に見えてしまう。そのため、`COLUMNS(...)`で元の`__view_row_id`を除いてから新しい連番を付ける。
+
 ```sql
 CREATE OR REPLACE TABLE csv_result AS
-SELECT (row_number() OVER () - 1) AS __view_row_id, *
+SELECT (row_number() OVER () - 1) AS __view_row_id,
+       COLUMNS(lambda c: c != '__view_row_id')
 FROM ( <ユーザークエリ> )
 LIMIT 1000001;   -- MAX_RESULT_ROWS + 1 でtruncated検出（後述、外側LIMITは防御目的ではない）
 ```
