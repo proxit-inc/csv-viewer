@@ -211,6 +211,18 @@ describe("appReducer", () => {
     expect(tabA.searchHitIndex).toBe(0);
   });
 
+  it.each([
+    ["filtered", [{ column: "a", descending: true }]],
+    ["sql", []],
+  ])("QUERY_RUN_SUCCESS from a %s query leaves sort as %j", (description, expected) => {
+    const tabs = [makeTab("a", { sort: [{ column: "a", descending: true }] })];
+    const state = appReducer(stateWithTabs(tabs, "a"), {
+      type: "QUERY_RUN_SUCCESS",
+      payload: { tabId: "a", outcome: makeOutcome({ description }) },
+    });
+    expect(state.tabs[0].sort).toEqual(expected);
+  });
+
   it("QUERY_RUN_ERROR sets queryStatus without touching the global errorMessage", () => {
     const tabs = [makeTab("a")];
     const state = appReducer(stateWithTabs(tabs, "a"), {

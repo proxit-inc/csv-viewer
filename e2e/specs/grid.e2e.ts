@@ -44,17 +44,13 @@ describe("grid", () => {
     await expect(app.toolbar("Sort")).toBeDisabled();
   });
 
-  app.knownBug(
-    "G04 returns to file order when the sort is cleared",
-    /Received: "6,1,3,2,5,4"/,
-    async () => {
-      await app.openFile(app.fixture("items.csv"));
-      await app.sortBy("amount");
-      await app.expectColumn(0, ["6", "1", "3", "2", "5", "4"]);
-      await app.toolbar("Sort").click();
-      await app.eventually(async () => (await app.column(0)).join(), "1,2,3,4,5,6");
-    },
-  );
+  it("G04 returns to file order when the sort is cleared", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    await app.sortBy("amount");
+    await app.expectColumn(0, ["6", "1", "3", "2", "5", "4"]);
+    await app.toolbar("Sort").click();
+    await app.eventually(async () => (await app.column(0)).join(), "1,2,3,4,5,6");
+  });
 
   it("G05 keeps the active filter when sorting", async () => {
     await app.openFile(app.fixture("items.csv"));
@@ -76,19 +72,15 @@ describe("grid", () => {
     await app.eventually(async () => Math.round((await width("name")) - before), 80);
   });
 
-  app.knownBug(
-    "G07 auto-fits a column on header edge double-click",
-    /Received: false/,
-    async () => {
-      await app.openFile(app.fixture("items.csv"));
-      const before = await width("id");
-      // The embedded driver sends two clicks but no dblclick event.
-      await browser.execute(() =>
-        document
-          .querySelector('.ag-header-cell[col-id="col_0"] .ag-header-cell-resize')!
-          .dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 })),
-      );
-      await app.eventually(async () => (await width("id")) < before, true);
-    },
-  );
+  it("G07 auto-fits a column on header edge double-click", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    const before = await width("id");
+    // The embedded driver sends two clicks but no dblclick event.
+    await browser.execute(() =>
+      document
+        .querySelector('.ag-header-cell[col-id="col_0"] .ag-header-cell-resize')!
+        .dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 })),
+    );
+    await app.eventually(async () => (await width("id")) < before, true);
+  });
 });

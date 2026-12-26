@@ -163,23 +163,3 @@ export const select = (value: string) =>
     el.value = v;
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }, value);
-
-/**
- * A spec for documented behaviour the app does not have yet. It is reported as
- * skipped while it fails with `symptom`, and fails once the bug is fixed (or
- * fails differently), so the marker cannot outlive the bug.
- */
-export function knownBug(title: string, symptom: RegExp, fn: () => Promise<void>) {
-  it(`${title} [known bug]`, async function () {
-    try {
-      await fn();
-    } catch (e) {
-      // expect-webdriverio colours its messages
-      // eslint-disable-next-line no-control-regex
-      const message = String(e).replace(/\u001b\[\d+m/g, "");
-      if (symptom.test(message)) return this.skip();
-      throw e;
-    }
-    throw new Error("This bug is fixed: replace knownBug() with it()");
-  });
-}

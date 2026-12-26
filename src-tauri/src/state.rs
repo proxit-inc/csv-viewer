@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use duckdb::Connection;
+use duckdb::{Connection, InterruptHandle};
 
 use crate::commands::view::{BASE_TABLE, ROW_ID};
 use crate::types::CsvError;
@@ -38,6 +38,10 @@ impl DuckDBState {
 /// `None` (viewing `csv_data` directly is generation 0).
 pub struct TabSession {
     pub conn: Arc<Mutex<Connection>>,
+    /// Taken once at load rather than from `conn` when a query starts: that
+    /// would wait for the lock, so a preview could never see that an apply is
+    /// holding it and report `busy`.
+    pub interrupt_handle: Arc<InterruptHandle>,
     pub result: Mutex<Option<ResultView>>,
     generation: AtomicU64,
     /// Row count of `csv_data` captured at load time, used by `apply_query`'s
@@ -66,6 +70,7 @@ pub struct ResultView {
 impl TabSession {
     pub fn new(conn: Connection, base_total_rows: usize, base_columns: Vec<String>) -> Self {
         TabSession {
+            interrupt_handle: conn.interrupt_handle(),
             conn: Arc::new(Mutex::new(conn)),
             result: Mutex::new(None),
             generation: AtomicU64::new(0),

@@ -3,50 +3,50 @@
 Every feature reachable from the UI, and the specs that cover it. Specs drive
 the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 
-| Feature                                           | Specs           |
-| ------------------------------------------------- | --------------- |
-| Empty state, disabled actions, app version        | F01             |
-| Open: empty state, toolbar, `+`, `⌘O`, cancel     | F02 F03         |
-| Open by drag and drop, extension filter           | F04             |
-| File info, status bar, cells                      | F05             |
-| Delimiter detection: comma, tab, semicolon        | F05 F06         |
-| Encoding detection: UTF-8, Shift_JIS, EUC-JP      | F05 F07         |
-| Uncertain encoding notice, reopen as, dismiss     | F08             |
-| Loading state, 100k rows in under 3 s             | F09             |
-| Notice above 1,000,000 rows, dismiss, close       | F10             |
-| Unreadable file                                   | F11             |
-| Window title                                      | F12 (known bug) |
-| Switch tabs by click and `⌘1`–`⌘9`                | T01             |
-| Close tabs by button and `⌘W`, free the session   | T02             |
-| Per-tab state, scroll position                    | T03 T04         |
-| Virtual scrolling                                 | G01             |
-| Sort: numeric, text, clear, with a filter         | G02 G03 G05     |
-| File order after clearing a sort                  | G04 (known bug) |
-| Resize columns by dragging                        | G06             |
-| Auto-fit columns by double-click                  | G07 (known bug) |
-| Text search: open/close, `⌘F`, `Esc`              | S01             |
-| Hits: count, highlight, `Enter`/`⇧Enter`, buttons | S02 S03         |
-| 10,000-hit cap, scroll to a hit                   | S04             |
-| Search within a filtered view                     | S05             |
-| Where: apply, Reset, original row numbers         | W01             |
-| Where: live preview, preview errors, copy as TSV  | W02 W07         |
-| Where: stacked filters                            | W03             |
-| Where: history with `↑`/`↓`                       | W04             |
-| Where: smart quotes                               | W05             |
-| Query errors: explanation, copy, dismiss          | W06 W07         |
-| Drafts survive closing and mode switches          | W08 Q08         |
-| SQL: `⌘⇧F`, apply, new columns, Reset             | Q01             |
-| SQL: live preview, `Esc`                          | Q02             |
-| SQL: `csv_result` chaining                        | Q03             |
-| SQL: column completion, `csv_data.` prefix        | Q04             |
-| SQL: column completion, bare names                | Q10 (known bug) |
-| Read-only: writes and other files rejected        | Q05             |
-| 1,000,000-row result cap                          | Q06             |
-| Progress, 10 s timeout                            | Q07             |
-| Busy preview                                      | Q09 (known bug) |
-| Lost connection icon                              | E01             |
-| Search and Reset failure banners                  | E02             |
-| Rendering crash screen                            | E03             |
+| Feature                                           | Specs       |
+| ------------------------------------------------- | ----------- |
+| Empty state, disabled actions, app version        | F01         |
+| Open: empty state, toolbar, `+`, `⌘O`, cancel     | F02 F03     |
+| Open by drag and drop, extension filter           | F04         |
+| File info, status bar, cells                      | F05         |
+| Delimiter detection: comma, tab, semicolon        | F05 F06     |
+| Encoding detection: UTF-8, Shift_JIS, EUC-JP      | F05 F07     |
+| Uncertain encoding notice, reopen as, dismiss     | F08         |
+| Loading state, 100k rows in under 3 s             | F09         |
+| Notice above 1,000,000 rows, dismiss, close       | F10         |
+| Unreadable file                                   | F11         |
+| Window title                                      | F12         |
+| Switch tabs by click and `⌘1`–`⌘9`                | T01         |
+| Close tabs by button and `⌘W`, free the session   | T02         |
+| Per-tab state, scroll position                    | T03 T04     |
+| Virtual scrolling                                 | G01         |
+| Sort: numeric, text, clear, with a filter         | G02 G03 G05 |
+| File order after clearing a sort                  | G04         |
+| Resize columns by dragging                        | G06         |
+| Auto-fit columns by double-click                  | G07         |
+| Text search: open/close, `⌘F`, `Esc`              | S01         |
+| Hits: count, highlight, `Enter`/`⇧Enter`, buttons | S02 S03     |
+| 10,000-hit cap, scroll to a hit                   | S04         |
+| Search within a filtered view                     | S05         |
+| Where: apply, Reset, original row numbers         | W01         |
+| Where: live preview, preview errors, copy as TSV  | W02 W07     |
+| Where: stacked filters                            | W03         |
+| Where: history with `↑`/`↓`                       | W04         |
+| Where: smart quotes                               | W05         |
+| Query errors: explanation, copy, dismiss          | W06 W07     |
+| Drafts survive closing and mode switches          | W08 Q08     |
+| SQL: `⌘⇧F`, apply, new columns, Reset             | Q01         |
+| SQL: live preview, `Esc`                          | Q02         |
+| SQL: `csv_result` chaining                        | Q03         |
+| SQL: column completion, `csv_data.` prefix        | Q04         |
+| SQL: column completion, bare names                | Q10         |
+| Read-only: writes and other files rejected        | Q05         |
+| 1,000,000-row result cap                          | Q06         |
+| Progress, 10 s timeout                            | Q07         |
+| Busy preview                                      | Q09         |
+| Lost connection icon                              | E01         |
+| Search and Reset failure banners                  | E02         |
+| Rendering crash screen                            | E03         |
 
 ## Checked only up to the native boundary
 

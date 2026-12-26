@@ -19,6 +19,9 @@ interface SqlEditorProps {
   schema: SQLNamespace;
 }
 
+// Without a default table, column names are only completed after `csv_data.`.
+const sqlLanguage = (schema: SQLNamespace) => sql({ schema, defaultTable: "csv_data" });
+
 // Loaded via dynamic import only once the user opens sql mode (see
 // SearchBar.tsx) so the ~60-80KB gz CodeMirror cost is never paid by users
 // who never touch it (docs/SEARCH_ARCHITECTURE.md §3-1).
@@ -55,7 +58,7 @@ export function SqlEditor({ value, onChange, onApply, onClose, schema }: SqlEdit
         // wrapper's own overflow/height.
         tooltips({ parent: document.body }),
         syntaxHighlighting(defaultHighlightStyle),
-        schemaCompartment.current.of(sql({ schema })),
+        schemaCompartment.current.of(sqlLanguage(schema)),
         keymap.of([
           {
             key: "Mod-Enter",
@@ -123,7 +126,7 @@ export function SqlEditor({ value, onChange, onApply, onClose, schema }: SqlEdit
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    view.dispatch({ effects: schemaCompartment.current.reconfigure(sql({ schema })) });
+    view.dispatch({ effects: schemaCompartment.current.reconfigure(sqlLanguage(schema)) });
   }, [schema]);
 
   useEffect(() => {

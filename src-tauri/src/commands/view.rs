@@ -14,11 +14,15 @@ pub const ROW_ID: &str = "__row_id";
 pub const VIEW_ROW_ID: &str = "__view_row_id";
 /// Carries the original file row number through a `csv_result` view, when present.
 pub const SRC_ROW_ID: &str = "__src_row_id";
+/// A sorted `csv_result`'s row order from before sorting, so clearing the sort
+/// can restore it. Not the original file order: the rows may come from a `sql`
+/// query with an `ORDER BY` of its own.
+pub const UNSORTED_ROW_ID: &str = "__unsorted_row_id";
 
 /// Whether `col` is one of this app's internal ordinal columns rather than
 /// user-visible CSV data.
 pub fn is_internal(col: &str) -> bool {
-    matches!(col, ROW_ID | VIEW_ROW_ID | SRC_ROW_ID)
+    matches!(col, ROW_ID | VIEW_ROW_ID | SRC_ROW_ID | UNSORTED_ROW_ID)
 }
 
 /// The stable ordinal column to `ORDER BY` for `table` — `csv_data` and

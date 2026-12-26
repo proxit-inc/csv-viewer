@@ -155,6 +155,31 @@ describe("useQuery", () => {
     expect(previewUpdates[0][0].payload.preview.requestId).toBe(2);
   });
 
+  it("previewQuery retries while the backend is busy", async () => {
+    vi.useFakeTimers();
+    try {
+      const preview = { requestId: 1, columns: [], rows: [], elapsedMs: 0, busy: true };
+      invokeMock
+        .mockResolvedValueOnce(preview)
+        .mockResolvedValueOnce({ ...preview, columns: ["a"], rows: [["1"]], busy: false });
+      const dispatch = vi.fn();
+      const { result } = renderHook(() => useQuery(dispatch));
+
+      await act(async () => {
+        await result.current.previewQuery("tab-1", { mode: "sql", sql: "SELECT 1" });
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+
+      expect(invokeMock).toHaveBeenCalledTimes(2);
+      expect(dispatch.mock.calls.map(([action]) => action.payload.preview.busy)).toEqual([
+        true,
+        false,
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("clearQuery dispatches QUERY_CLEAR with the returned outcome", async () => {
     const outcome: QueryOutcome = {
       generation: 2,
