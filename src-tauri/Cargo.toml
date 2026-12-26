@@ -10,11 +10,11 @@ name = "csv_viewer_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
-tauri               = { version = "2", features = [] }
-tauri-plugin-dialog = "2"
+tauri               = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2.9"
 serde               = { version = "1", features = ["derive"] }
 serde_json          = "1"
 duckdb              = { version = "1", features = ["bundled"] }
