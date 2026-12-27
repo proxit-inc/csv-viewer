@@ -13,6 +13,11 @@ export const fixture = (name: string) => path.join(import.meta.dirname, "fixture
  */
 export async function resetApp() {
   await browser.tauri.restoreAllMocks();
+  await closeTabs();
+}
+
+/** Closes every tab and dismisses any error, through the UI. */
+export async function closeTabs() {
   await browser.waitUntil(
     () =>
       browser.execute(() => {

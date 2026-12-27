@@ -228,9 +228,12 @@ pub fn open_csv_file(
     path: String,
     tab_id: String,
     encoding: Option<String>,
+    app: tauri::AppHandle,
     state: tauri::State<'_, DuckDBState>,
 ) -> Result<FileMetadata, String> {
-    let (conn, metadata) = load_csv(&path, encoding.as_deref())?;
+    let (conn, metadata) = load_csv(&path, encoding.as_deref())
+        .inspect_err(|_| super::open::file_failed(&app, &path))?;
+    super::open::file_opened(&app, &path);
 
     let session = TabSession::new(conn, metadata.total_rows, metadata.headers.clone());
     state.tabs.lock().unwrap().insert(tab_id, Arc::new(session));

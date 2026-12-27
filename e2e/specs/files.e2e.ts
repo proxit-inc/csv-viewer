@@ -18,7 +18,7 @@ describe("files", () => {
   });
 
   it("F02 opens a file from the empty state, the toolbar, + and ⌘O", async () => {
-    await app.pickInDialog(app.fixture("items.csv"));
+    const files = ["items.csv", "euc_jp.csv", "gbk.csv", "semicolon.csv"];
     const openers = [
       () => $("button=Open file (⌘O)").click(),
       () => app.toolbar("Open").click(),
@@ -26,8 +26,9 @@ describe("files", () => {
       () => browser.keys([Key.Command, "o"]),
     ];
     for (const [i, open] of openers.entries()) {
+      await app.pickInDialog(app.fixture(files[i]));
       await open();
-      await app.eventually(app.tabNames, Array(i + 1).fill("items.csv"));
+      await app.eventually(app.tabNames, files.slice(0, i + 1));
     }
   });
 
@@ -133,10 +134,11 @@ describe("files", () => {
     await app.expectText(warning);
     await $("button=Dismiss").click();
     await app.eventually(() => app.pageHas(warning), false);
+    await app.closeTabs();
     await app.openFile(large);
     await app.expectText(warning);
     await $("button=Close file").click();
-    await app.eventually(app.tabNames, ["large.csv"]);
+    await app.eventually(app.tabNames, []);
   });
 
   it("F13 warns about rows that do not fit the columns, with dismiss", async () => {
@@ -157,5 +159,32 @@ describe("files", () => {
     expect(await app.tabNames()).toEqual([]);
     await $("button=Dismiss").click();
     await app.eventually(() => app.pageHas("Failed to open file"), false);
+  });
+
+  it("F14 lists recent files, reopens one, and drops one that is gone", async () => {
+    const gone = path.join(dir, "gone.csv");
+    writeFileSync(gone, "a,b\n1,2\n");
+    const recent = (name: string) => $(`//li/button[@title="${name}"]`);
+    for (const file of [app.fixture("items.csv"), gone]) {
+      await app.openFile(file);
+      await app.closeTabs();
+    }
+    await expect(recent(gone)).toBeDisplayed();
+    rmSync(gone);
+    await recent(gone).click();
+    await app.expectText("Failed to open file: Cannot read file");
+    await expect(recent(gone)).not.toBeExisting();
+    await recent(app.fixture("items.csv")).click();
+    await expect(app.fileInfo("6 rows")).toBeDisplayed();
+  });
+
+  it("F15 opens the files Finder asks for, in the open tab if there is one", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    // macOS hands the paths to the backend, which the suite can't trigger.
+    const pending = await browser.tauri.mock("take_pending_files");
+    await pending.mockResolvedValue([app.testData("small.csv"), app.fixture("items.csv")]);
+    await browser.tauri.emitEvent("open-files", null);
+    await app.eventually(app.tabNames, ["items.csv", "small.csv"]);
+    await expect(app.fileInfo("6 rows")).toBeDisplayed();
   });
 });

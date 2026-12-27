@@ -22,12 +22,13 @@ import { LargeFileNotice } from "./components/LargeFileNotice";
 import { EncodingNotice } from "./components/EncodingNotice";
 import { SkippedRowsNotice } from "./components/SkippedRowsNotice";
 import { useFileOpen } from "./hooks/useFileOpen";
+import { useOpenRequests } from "./hooks/useOpenRequests";
 import { useQuery } from "./hooks/useQuery";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 
 export default function App() {
   const [state, dispatch] = useReducer(appReducer, initialState);
-  const { openFile } = useFileOpen(dispatch);
+  const { openFile } = useFileOpen(dispatch, state.tabs);
   const { applyQuery, clearQuery } = useQuery(dispatch);
   const [appVersion, setAppVersion] = useState("");
 
@@ -87,6 +88,8 @@ export default function App() {
     openFileRef.current = openFile;
   }, [openFile]);
 
+  useOpenRequests((path) => openFile(uuid(), path));
+
   useEffect(() => {
     const CSV_EXTS = ["csv", "tsv", "txt"];
     let unlisten: (() => void) | undefined;
@@ -139,7 +142,7 @@ export default function App() {
 
   const renderContent = () => {
     if (!activeTab) {
-      return <EmptyState onOpen={() => openFile(uuid())} />;
+      return <EmptyState onOpen={(path) => openFile(uuid(), path)} />;
     }
     if (activeTab.isLoading || !activeTab.metadata) {
       return <LoadingState filename={activeTab.filename} />;

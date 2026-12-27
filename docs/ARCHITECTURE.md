@@ -44,7 +44,7 @@ DuckDBState {
 
 ## IPC Commands
 
-Seven commands, registered in `src-tauri/src/lib.rs`, implemented under `src-tauri/src/commands/`.
+Nine commands, registered in `src-tauri/src/lib.rs`, implemented under `src-tauri/src/commands/`.
 
 | Command | Signature | Purpose |
 |---|---|---|
@@ -54,6 +54,8 @@ Seven commands, registered in `src-tauri/src/lib.rs`, implemented under `src-tau
 | `apply_query` | `(tab_id, request) → QueryOutcome` | Run a `where` predicate (+ optional sort) or a `sql` SELECT against the current view, materialize it as `csv_result` via CTAS, bump `generation` |
 | `preview_query` | `(tab_id, request, request_id) → QueryPreview` | The same query run read-only (`SELECT … LIMIT 100` inside a rolled-back transaction) to feed the live preview panel |
 | `clear_query` | `(tab_id) → QueryOutcome` | Drop `csv_result`, revert the view to `csv_data`, bump `generation` |
+| `take_pending_files` | `() → Vec<String>` | Hand over the files the OS or the Open Recent menu asked to open. The backend emits `open-files` when there are any; the frontend also asks once on start, because a double-click in Finder that starts the app arrives before the page can listen |
+| `get_recent_files` | `() → Vec<String>` | Paths of the last 10 opened files. The backend emits `recent-files` when the list changes |
 | `close_tab` | `(tab_id) → ()` | Drop the `TabSession` (and its connection), free memory |
 
 **Sync vs. async.** `get_csv_data_range` is **synchronous** because it is a fast, bounded paging query (≤ 500 rows) not worth a thread hop — *not* because of a `Send` restriction. DuckDB's `Connection` **is** `Send` (it is `!Sync`, which the `Arc<Mutex<_>>` already handles). That is exactly what lets `apply_query`/`preview_query` be `async` and move a `TabSession` onto `spawn_blocking`, guarded by a `std::thread` + `Condvar` watchdog that calls `InterruptHandle::interrupt()` on timeout (10 s apply / 2 s preview).
@@ -169,16 +171,18 @@ src/                                   # React frontend
 │   ├── LoadingState.tsx               # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx              # catches render errors
 │   └── StatusBar.tsx
-├── hooks/{useFileOpen,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
+├── hooks/{useFileOpen,useOpenRequests,useRecentFiles,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
 ├── store/appReducer.ts
 └── types/index.ts
 
 src-tauri/src/                         # Rust backend
 ├── main.rs / lib.rs                   # command registration
+├── settings.rs                        # settings.json in the app config folder (recent files)
 ├── state.rs                           # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs                           # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, CommandError
 ├── commands/
 │   ├── {mod,file,data,search}.rs
+│   ├── open.rs                        # files opened from Finder/Dock, File > Open Recent menu
 │   ├── query.rs                       # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs                        # csv_data / csv_result table + internal column-name rules
 ├── sql/{mod,validate,wrap}.rs         # single-statement gate + CTAS/SELECT wrapping

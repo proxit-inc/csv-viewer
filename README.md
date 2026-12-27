@@ -15,6 +15,7 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 ## Features
 
 - **Multi-tab viewing** — open or drag and drop multiple CSV/TSV files, each with its own independent in-memory DuckDB connection
+- **Opens from Finder** — choose CSV Viewer in **Open With**, or drop files on its Dock icon; recent files are listed on the start screen and in **File → Open Recent**
 - **Large file support** — 100,000 rows load in under 3 seconds; virtual scrolling keeps memory under 200 MB
 - **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS, EUC-JP) detected automatically; if the encoding is uncertain, a notice lets you reopen the file with the right one
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few

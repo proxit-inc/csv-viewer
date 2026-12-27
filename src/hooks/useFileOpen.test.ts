@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useFileOpen } from "./useFileOpen";
-import type { FileMetadata } from "../types";
+import type { CsvTab, FileMetadata } from "../types";
 
 const { invokeMock, openMock } = vi.hoisted(() => ({
   invokeMock: vi.fn(),
@@ -172,5 +172,19 @@ describe("useFileOpen", () => {
       type: "SET_ERROR",
       payload: "Failed to open file: bad encoding",
     });
+  });
+
+  it("switches to the tab that already has the file instead of opening it twice", async () => {
+    const dispatch = vi.fn();
+    // The same name, composed and decomposed: Finder and the picker differ.
+    const tabs = [{ id: "tab-1", filePath: "/tmp/データ.csv".normalize("NFC") }] as CsvTab[];
+    const { result } = renderHook(() => useFileOpen(dispatch, tabs));
+
+    await act(async () => {
+      await result.current.openFile("tab-2", "/tmp/データ.csv".normalize("NFD"));
+    });
+
+    expect(dispatch.mock.calls).toEqual([[{ type: "TAB_SWITCH", payload: { tabId: "tab-1" } }]]);
+    expect(invokeMock).not.toHaveBeenCalled();
   });
 });

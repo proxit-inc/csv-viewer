@@ -1,13 +1,23 @@
+import { useEffect, useRef } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import type { FileMetadata, AppAction } from "../types";
+import type { FileMetadata, AppAction, CsvTab } from "../types";
 
 interface OpenFileOptions {
   encoding?: string;
   reload?: boolean;
 }
 
-export function useFileOpen(dispatch: React.Dispatch<AppAction>) {
+// Finder and the file picker can spell the same accented or Japanese name with
+// different code points.
+const isSamePath = (a: string, b: string) => a.normalize() === b.normalize();
+
+export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] = []) {
+  const tabsRef = useRef(tabs);
+  useEffect(() => {
+    tabsRef.current = tabs;
+  });
+
   const openFile = async (tabId: string, forcePath?: string, opts?: OpenFileOptions) => {
     let path: string | null = forcePath ?? null;
 
@@ -18,6 +28,13 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>) {
       });
       if (!selected || typeof selected !== "string") return;
       path = selected;
+    }
+
+    const filePath = path;
+    const existing = tabsRef.current.find((t) => isSamePath(t.filePath, filePath));
+    if (existing && !opts?.reload) {
+      dispatch({ type: "TAB_SWITCH", payload: { tabId: existing.id } });
+      return;
     }
 
     if (opts?.reload) {
