@@ -1,6 +1,7 @@
 import { $, browser, expect } from "@wdio/globals";
 import { Key } from "webdriverio";
 import * as app from "../helpers";
+import { hasSpreadsheet, readCells } from "../spreadsheet";
 
 const cell = (row: number, column: number | "#") =>
   $(
@@ -108,5 +109,16 @@ describe("copy", () => {
     await menuItem("Copy⌘C").click();
     await app.expectText(`Can't copy: ${columns * 1_000_000} cells are selected`);
     expect(await app.copied()).toEqual([]);
+  });
+
+  it("C07 pastes into a spreadsheet as the same cells", async function () {
+    if (!hasSpreadsheet()) this.skip();
+    await app.openFile(app.testData("copy_cells.csv"));
+    await cell(0, "#").dragAndDrop(cell(6, "#"));
+    await mouse("contextmenu", cellSelector(0, 0));
+    await menuItem("Copy with headers").click();
+    await app.eventually(async () => (await app.copied()).length, 1);
+    const [copied] = await app.copied();
+    expect(readCells({ copied })).toBe(readCells({ file: app.testData("copy_cells.xlsx") }));
   });
 });
