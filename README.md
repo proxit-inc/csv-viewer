@@ -1,12 +1,12 @@
 # CSV Viewer
 
-[![Version](https://img.shields.io/badge/version-0.2.1-orange)](https://github.com/proxit-inc/csv-viewer/releases)
+[![Version](https://img.shields.io/badge/version-1.0.0-orange)](https://github.com/proxit-inc/csv-viewer/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%2011%2B-lightgrey)](https://github.com/proxit-inc/csv-viewer/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A fast, local CSV file viewer for macOS. View large files (100k+ rows) across multiple tabs with instant search, SQL filtering, and sorting — no data ever leaves your machine.
 
-Built with **Tauri 2** + **React 18** + **TypeScript** + **DuckDB**.
+Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 
 ![CSV Viewer showing a 100,000-row CSV file with full-text search highlighting](docs/assets/screenshot.png)
 
@@ -14,13 +14,14 @@ Built with **Tauri 2** + **React 18** + **TypeScript** + **DuckDB**.
 
 ## Features
 
-- **Multi-tab viewing** — open multiple CSV/TSV files simultaneously, each with its own independent in-memory DuckDB connection
+- **Multi-tab viewing** — open or drag and drop multiple CSV/TSV files, each with its own independent in-memory DuckDB connection
 - **Large file support** — 100,000 rows load in under 3 seconds; virtual scrolling keeps memory under 200 MB
-- **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS, EUC-JP) detected automatically
+- **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS, EUC-JP) detected automatically; if the encoding is uncertain, a notice lets you reopen the file with the right one
+- **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid
 - **Filter with SQL `WHERE`** — type a predicate like `amount > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
 - **Query with SQL** — run any `SELECT` against the loaded file (`SELECT city, count(*) AS n FROM csv_data GROUP BY city`) in a built-in editor with column autocomplete
-- **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically
+- **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
 - **Column resizing** — drag headers to resize, double-click to auto-fit
 - **Offline & private** — no network calls, no telemetry, no cloud; queries are read-only and cannot modify your CSV or reach any other file
 
@@ -43,7 +44,7 @@ amount > 1000 AND city LIKE '%Tokyo%'
 ```
 
 - The bar above the grid reports the result — `100,000 rows → filtered (1,234 rows) · 42ms` — with a **Reset** link back to the full file.
-- The `#` column keeps showing each row's **original** line number in the file.
+- The `#` column keeps showing each row's **original** row number, counted without the header.
 - `↑` / `↓` in the input recall your recent predicates for that tab (last 50, kept in memory only).
 
 ### SQL — query
@@ -60,7 +61,7 @@ SELECT city, count(*) AS n FROM csv_data GROUP BY city ORDER BY n DESC
 
 ### Chaining and Reset
 
-A Where filter applies to **what's currently on screen**, so filters stack — filter, then filter again to narrow further. Sorting a filtered view keeps the filter. In SQL mode the current filtered result is available as the table `csv_result`, so you can query on top of a filter with `FROM csv_result`. **Reset** always returns to the full, unfiltered file.
+A Where filter applies to **what's currently on screen**, so filters stack — filter, then filter again to narrow further. Sorting a filtered view keeps the filter, and filtering a sorted view keeps the sort. In SQL mode the current filtered result is available as the table `csv_result`, so you can query on top of a filter with `FROM csv_result`. **Reset** always returns to the full, unfiltered file.
 
 ### Read-only, always
 
@@ -104,18 +105,18 @@ Download the latest `.dmg` from the [Releases](https://github.com/proxit-inc/csv
 
 **Prerequisites**
 
-- [Rust](https://rustup.rs/) 1.70+
-- [Node.js](https://nodejs.org/) 22+ (CI builds on Node 24)
+- [Rust](https://rustup.rs/) 1.94+
+- [Node.js](https://nodejs.org/) 24.15+ (CI builds on Node 24)
 - [pnpm](https://pnpm.io/) 9+
 
 ```bash
 git clone https://github.com/proxit-inc/csv-viewer.git
 cd csv-viewer
 pnpm install
-pnpm tauri build -- --target universal-apple-darwin
+pnpm tauri build
 ```
 
-The `.dmg` will be output to `src-tauri/target/universal-apple-darwin/release/bundle/dmg/`.
+This builds for your Mac's own architecture and writes the `.dmg` to `src-tauri/target/release/bundle/dmg/`. The Universal Binary on the Releases page is built by CI when a version tag is pushed.
 
 ---
 
@@ -127,11 +128,19 @@ pnpm tauri dev          # dev server with hot-module reload
 pnpm lint               # JS/TS linter (oxlint)
 pnpm lint:fix           # auto-fix lint issues
 pnpm fmt                # formatter (oxfmt)
+pnpm test               # frontend unit tests (vitest)
+
+# run these in src-tauri/
 cargo fmt               # Rust formatter
 cargo clippy            # Rust linter
 cargo test              # Rust unit tests
+
+# E2E tests that drive the real app (macOS only, Node 24.22.1+ or 26.12.1+)
+pnpm e2e:build          # rebuild after any app change
+pnpm e2e
 ```
 
+For what the E2E suite covers see [`e2e/README.md`](e2e/README.md).  
 For architecture details see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).  
 For the design of the search and SQL query layer (Japanese) see [`docs/SEARCH_ARCHITECTURE.md`](docs/SEARCH_ARCHITECTURE.md).
 
