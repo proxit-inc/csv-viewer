@@ -19,7 +19,7 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 - **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS, EUC-JP) detected automatically; if the encoding is uncertain, a notice lets you reopen the file with the right one
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid
-- **Filter with SQL `WHERE`** — type a predicate like `amount::INT > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
+- **Filter with SQL `WHERE`** — type a predicate like `amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
 - **Query with SQL** — run any `SELECT` against the loaded file (`SELECT city, count(*) AS n FROM csv_data GROUP BY city`) in a built-in editor with column autocomplete
 - **Copy cells** — select cells by dragging, whole rows from the row numbers, or a column by right-clicking its header, then `⌘C`; right-click to copy with headers or as a Markdown table
 - **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
@@ -43,12 +43,12 @@ Type a term; every matching cell is highlighted in the grid and the counter show
 Type a SQL `WHERE` fragment. A preview of the first matching rows appears below the input as you type; press `⌘Enter` to apply it to the grid.
 
 ```sql
-amount::INT > 1000 AND city LIKE '%Tokyo%'
+amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'
 ```
 
 ![Filtering 100,000 rows with a WHERE condition: a preview while typing, then the filtered grid](docs/assets/filter.gif)
 
-- Every column is read as text, so values such as `00123` keep their zeros. To compare numbers, convert the column: `amount::INT > 1000`, or `TRY_CAST(amount AS DOUBLE) > 1000` if some values aren't numbers.
+- Every column is read as text, so values such as `00123` keep their zeros. To compare numbers, convert the column: `amount::DOUBLE > 1000`, or `TRY_CAST(amount AS DOUBLE) > 1000` if some values aren't numbers.
 - The bar above the grid reports the result — `100,000 rows → filtered (1,234 rows) · 42ms` — with a **Reset** link back to the full file.
 - The `#` column keeps showing each row's **original** row number, counted without the header.
 - `↑` / `↓` in the input recall your recent predicates for that tab (last 50, kept in memory only).
