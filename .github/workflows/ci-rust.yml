@@ -167,13 +167,12 @@ jobs:
   # for speed. Compile + test on macOS too so a macOS-specific break surfaces on
   # every PR instead of only when a release tag triggers release.yml's mac build.
   # macOS runners come with Xcode and need none of the Linux GTK/apt system deps.
-  # Intel on purpose: GitHub's arm64 macOS runners have been short on capacity
+  # Re-runs use Intel: GitHub's arm64 macOS runners have been short on capacity
   # since November 2026, and a job that gets no runner in 15 minutes is
-  # cancelled (actions/runner-images#15291). Move back to arm64 once that is
-  # resolved, and before the macOS 15 images retire in November 2027.
+  # cancelled (actions/runner-images#15291). If that happens, re-run the job.
   test-macos:
     name: Test (macOS)
-    runs-on: macos-15-intel
+    runs-on: ${{ github.run_attempt > 1 && 'macos-15-intel' || 'macos-15' }}
     defaults:
       run:
         working-directory: src-tauri
