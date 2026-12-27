@@ -1,6 +1,6 @@
 # CSV Viewer
 
-[![Version](https://img.shields.io/badge/version-1.0.0-orange)](https://github.com/proxit-inc/csv-viewer/releases)
+[![Version](https://img.shields.io/badge/version-1.0.1-orange)](https://github.com/proxit-inc/csv-viewer/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%2011%2B-lightgrey)](https://github.com/proxit-inc/csv-viewer/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -78,7 +78,18 @@ Queries can only read. `INSERT` / `UPDATE` / `DELETE` / `CREATE` are rejected, t
 
 ## Download
 
-Download the latest `.dmg` from the [Releases](https://github.com/proxit-inc/csv-viewer/releases) page.
+1. Download `CSV-Viewer-<version>-macOS.dmg` from the [latest release](https://github.com/proxit-inc/csv-viewer/releases/latest). The same file works on Intel and Apple Silicon Macs.
+2. Open it and drag **CSV Viewer** to your **Applications** folder.
+
+### First launch
+
+The app is not notarized by Apple, so macOS blocks it the first time you open it. To allow it:
+
+1. Open **CSV Viewer** from Applications. macOS says that Apple could not verify that the app is free of malware. Click **Done**, not **Move to Trash**.
+2. Open **System Settings** → **Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about CSV Viewer.
+3. Confirm with **Open Anyway** and your password or Touch ID.
+
+You only need to do this once for each version you install. On macOS 12 or earlier, the same button is in **System Preferences** → **Security & Privacy** → **General**.
 
 ---
 

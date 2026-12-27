@@ -66,4 +66,10 @@ jobs:
           releaseDraft: false
           prerelease: false
           generateReleaseNotes: true
-          args: --target universal-apple-darwin
+          releaseBody: |
+            **Download:** `CSV-Viewer-__VERSION__-macOS.dmg` (Intel and Apple Silicon). To open the app for the first time, see [First launch](https://github.com/proxit-inc/csv-viewer#first-launch).
+          # Named by hand: GitHub would turn the space in "CSV Viewer" into a dot.
+          # Only the DMG is published; the app has no updater that needs the
+          # .app.tar.gz.
+          releaseAssetNamePattern: 'CSV-Viewer-[version]-macOS[ext]'
+          args: --target universal-apple-darwin --bundles dmg
