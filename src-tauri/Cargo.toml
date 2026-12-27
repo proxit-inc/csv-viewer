@@ -1,6 +1,6 @@
 [package]
 name = "csv-viewer"
-version = "0.2.1"
+version = "1.0.0"
 description = "A local CSV file viewer for macOS"
 authors = ["PROXIT, Inc."]
 edition = "2021"
