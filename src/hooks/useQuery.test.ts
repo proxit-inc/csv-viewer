@@ -40,6 +40,69 @@ describe("useQuery", () => {
     });
   });
 
+  describe("overlapping view changes", () => {
+    const request = { mode: "where" as const, predicate: "1=1", sort: [] };
+    /** Makes every invoke wait until its entry in the returned list is called. */
+    const holdInvokes = () => {
+      const settle: { resolve: (v: unknown) => void; reject: (e: unknown) => void }[] = [];
+      invokeMock.mockImplementation(
+        () => new Promise((resolve, reject) => settle.push({ resolve, reject })),
+      );
+      return settle;
+    };
+    const commands = () => invokeMock.mock.calls.map(([command]) => command);
+
+    it("run one at a time per tab, also from different components", async () => {
+      const settle = holdInvokes();
+      const dispatch = vi.fn();
+      const grid = renderHook(() => useQuery(dispatch)).result.current;
+      const searchBar = renderHook(() => useQuery(dispatch)).result.current;
+
+      const first = grid.applyQuery("tab-1", request);
+      const second = searchBar.applyQuery("tab-1", request);
+      const third = grid.clearQuery("tab-1");
+      expect(commands()).toEqual(["apply_query"]);
+
+      settle[0].resolve({ generation: 1 });
+      await first;
+      await vi.waitFor(() => expect(commands()).toEqual(["apply_query", "apply_query"]));
+      settle[1].resolve({ generation: 2 });
+      await second;
+      await vi.waitFor(() => expect(commands()).toHaveLength(3));
+      settle[2].resolve({ generation: 3 });
+      await third;
+
+      const generations = dispatch.mock.calls
+        .map(([action]) => action.payload.outcome?.generation)
+        .filter(Boolean);
+      expect(generations).toEqual([1, 2, 3]);
+    });
+
+    it("continue after one fails", async () => {
+      const settle = holdInvokes();
+      const { result } = renderHook(() => useQuery(vi.fn()));
+      const first = result.current.applyQuery("tab-1", request);
+      const second = result.current.applyQuery("tab-1", request);
+      settle[0].reject(new Error("bad query"));
+      await first;
+      await vi.waitFor(() => expect(settle).toHaveLength(2));
+      settle[1].resolve({ generation: 1 });
+      await second;
+    });
+
+    it("don't wait for another tab", async () => {
+      const settle = holdInvokes();
+      const { result } = renderHook(() => useQuery(vi.fn()));
+      const changes = [
+        result.current.applyQuery("tab-1", request),
+        result.current.applyQuery("tab-2", request),
+      ];
+      expect(settle).toHaveLength(2);
+      settle.forEach(({ resolve }) => resolve({ generation: 1 }));
+      await Promise.all(changes);
+    });
+  });
+
   it("applyQuery skips HISTORY_PUSH when recordHistory is false", async () => {
     const outcome: QueryOutcome = {
       generation: 1,
