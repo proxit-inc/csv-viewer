@@ -1,0 +1,10 @@
+code,note,city
+001,"line 1
+line 2",東京
+002,a	b,大阪
+003,"5"" disk",名古屋
+004,"""quoted"" word",
+005,,福岡
+006,"a, b; c", 札幌 
+007,"""tab	here""
+and a line",end

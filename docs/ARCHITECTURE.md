@@ -44,12 +44,13 @@ DuckDBState {
 
 ## IPC Commands
 
-Seven commands, registered in `src-tauri/src/lib.rs`, implemented under `src-tauri/src/commands/`.
+Eight commands, registered in `src-tauri/src/lib.rs`, implemented under `src-tauri/src/commands/`.
 
 | Command | Signature | Purpose |
 |---|---|---|
 | `open_csv_file` | `(path, tab_id, encoding?) → FileMetadata` | Detect encoding/delimiter (or use the optional `encoding` override — a WHATWG label resolved via `encoding_rs::Encoding::for_label`) → load into DuckDB → lock the connection down (`enable_external_access=false`, `lock_configuration=true`) → return metadata including `encoding_confident` |
 | `get_csv_data_range` | `(tab_id, start_row, end_row, generation) → DataRange` | Page the tab's *current view* (`csv_data` or `csv_result`), ordered by that view's ordinal column. Returns rows, the current `generation`, and the original `row_ids` when the view still carries them |
+| `copy_cells` | `(tab_id, request) → String` | Build the selected cells of the current view as clipboard text: TSV with or without headers, or a Markdown table. Capped at 1,000,000 cells. A stale `generation` is an error here, because row and column numbers mean something else in another view |
 | `search_csv` | `(tab_id, query) → SearchResponse` | Text search over the current view in a single `UNION ALL` statement, capped at 10,000 hits; returns `(row, column)` hits for highlighting |
 | `apply_query` | `(tab_id, request) → QueryOutcome` | Run a `where` predicate (+ optional sort) or a `sql` SELECT against the current view, materialize it as `csv_result` via CTAS, bump `generation` |
 | `preview_query` | `(tab_id, request, request_id) → QueryPreview` | The same query run read-only (`SELECT … LIMIT 100` inside a rolled-back transaction) to feed the live preview panel |
@@ -164,7 +165,8 @@ src/                                   # React frontend
 │   ├── QueryPreviewPanel.tsx          # ≤100-row live preview under the editor
 │   ├── ResultBar.tsx                  # "csv_data (100,000 rows)" → "… → filtered (n rows)" + Reset
 │   ├── CopyButton.tsx
-│   ├── DataGrid/{DataGrid.tsx,datasource.ts}
+│   ├── ContextMenu.tsx
+│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts}
 │   ├── EmptyState.tsx
 │   ├── LoadingState.tsx               # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx              # catches render errors
@@ -178,7 +180,7 @@ src-tauri/src/                         # Rust backend
 ├── state.rs                           # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs                           # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, CommandError
 ├── commands/
-│   ├── {mod,file,data,search}.rs
+│   ├── {mod,file,data,copy,search}.rs
 │   ├── query.rs                       # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs                        # csv_data / csv_result table + internal column-name rules
 ├── sql/{mod,validate,wrap}.rs         # single-statement gate + CTAS/SELECT wrapping

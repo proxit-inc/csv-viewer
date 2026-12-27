@@ -37,6 +37,7 @@ pub fn run() {
             commands::file::open_csv_file,
             commands::file::close_tab,
             commands::data::get_csv_data_range,
+            commands::copy::copy_cells,
             commands::search::search_csv,
             commands::query::apply_query,
             commands::query::preview_query,

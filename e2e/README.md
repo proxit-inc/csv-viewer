@@ -26,6 +26,10 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Sorting never applies the Where draft             | G08         |
 | Resize columns by dragging                        | G06         |
 | Auto-fit columns by double-click                  | G07         |
+| Copy cells: click, drag, `⇧`-click, rows, `⌘C`    | C01 C02     |
+| Copy menu: headers, Markdown, whole column        | C03 C04     |
+| Copy: filtered and sorted views, too many cells   | C05 C06     |
+| Copy: pasted into a spreadsheet, same cells       | C07         |
 | Text search: open/close, `⌘F`, `Esc`              | S01         |
 | Hits: count, highlight, `Enter`/`⇧Enter`, buttons | S02 S03     |
 | 10,000-hit cap, scroll to a hit                   | S04         |
@@ -54,7 +58,9 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 
 - The file picker and Finder drag: the specs supply the chosen paths.
 - The clipboard: writes are captured in the page, so a run leaves the user's
-  clipboard alone.
+  clipboard alone. `C07` has LibreOffice read the copied text and compares the
+  cells with `test-data/copy_cells.xlsx`; it is skipped when LibreOffice is not
+  installed. Pasting into Excel and Numbers themselves is not covered.
 - Key presses are DOM events, so conflicts with the macOS menu bar or input
   sources (`⌘W`, `Ctrl+Space`) would not show up.
 - `E01`–`E03` fake the failing backend response.
