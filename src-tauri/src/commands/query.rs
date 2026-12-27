@@ -417,7 +417,8 @@ pub(crate) fn apply(session: &TabSession, req: &QueryRequest) -> Result<QueryOut
         .filter(|c| !view::is_internal(c))
         .collect();
 
-    drop(conn);
+    // `conn` stays locked until the new view is recorded: another command
+    // that got the connection in between would still read the previous one.
     let generation = session.bump_generation();
     let description = description_for(req).to_string();
 
