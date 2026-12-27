@@ -229,13 +229,12 @@ describe("appReducer", () => {
     const tabs = [makeTab("a")];
     const state = appReducer(stateWithTabs(tabs, "a"), {
       type: "QUERY_RUN_ERROR",
-      payload: { tabId: "a", message: "syntax error", position: 4 },
+      payload: { tabId: "a", message: "syntax error" },
     });
 
     expect(state.tabs[0].queryStatus).toEqual({
       state: "error",
       message: "syntax error",
-      position: 4,
     });
     expect(state.errorMessage).toBeNull();
   });
@@ -357,7 +356,7 @@ describe("appReducer", () => {
     });
   });
 
-  it("TAB_CLOSE no longer touches any global search flag", () => {
+  it("TAB_CLOSE leaves the other tabs' search state alone", () => {
     const tabs = [makeTab("a", { isSearchOpen: true }), makeTab("b")];
     const state = appReducer(stateWithTabs(tabs, "a"), {
       type: "TAB_CLOSE",

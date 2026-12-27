@@ -17,6 +17,7 @@ import { EmptyState } from "./components/EmptyState";
 import { LoadingState } from "./components/LoadingState";
 import { StatusBar } from "./components/StatusBar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { NoticeBar } from "./components/NoticeBar";
 import { LargeFileNotice } from "./components/LargeFileNotice";
 import { EncodingNotice } from "./components/EncodingNotice";
 import { SkippedRowsNotice } from "./components/SkippedRowsNotice";
@@ -260,18 +261,11 @@ export default function App() {
       )}
 
       {state.errorMessage && (
-        <div
-          className="flex items-center justify-between px-3 py-2 text-xs border-b shrink-0"
-          style={{ background: "#FEF2F2", borderColor: "#FECACA", color: "#991B1B" }}
-        >
-          <span>{state.errorMessage}</span>
-          <button
-            onClick={() => dispatch({ type: "CLEAR_ERROR" })}
-            className="ml-4 underline shrink-0"
-          >
-            Dismiss
-          </button>
-        </div>
+        <NoticeBar
+          tone="error"
+          message={state.errorMessage}
+          onDismiss={() => dispatch({ type: "CLEAR_ERROR" })}
+        />
       )}
 
       <ErrorBoundary>{renderContent()}</ErrorBoundary>

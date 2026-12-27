@@ -110,8 +110,7 @@ export function SqlEditor({ value, onChange, onApply, onClose, schema }: SqlEdit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Push external value changes (e.g. switching tabs, or Reset clearing the
-  // draft) into the existing editor without recreating it.
+  // Push external value changes of the draft into the existing editor without recreating it.
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
