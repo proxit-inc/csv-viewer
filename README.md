@@ -85,7 +85,7 @@ Queries can only read. `INSERT` / `UPDATE` / `DELETE` / `CREATE` are rejected, t
 
 The app is not notarized by Apple, so macOS blocks it the first time you open it. To allow it:
 
-1. Open **CSV Viewer** from Applications, then close the warning without moving the app to the Trash.
+1. Open **CSV Viewer** from Applications. macOS says that Apple could not verify that the app is free of malware. Click **Done**, not **Move to Trash**.
 2. Open **System Settings** → **Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about CSV Viewer.
 3. Confirm with **Open Anyway** and your password or Touch ID.
 
