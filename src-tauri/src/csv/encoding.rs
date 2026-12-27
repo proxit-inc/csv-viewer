@@ -9,7 +9,7 @@ pub struct Detection {
     /// than another candidate) or when the guess was an encoding this app
     /// doesn't map to a known variant (in which case we substitute UTF-8 and
     /// say so, rather than silently mislabeling the file). Drives the
-    /// manual-encoding-selector notice (docs/IMPLEMENTATION.md §4.5).
+    /// manual-encoding-selector notice (docs/ARCHITECTURE.md, "Error Handling").
     pub confident: bool,
 }
 

@@ -11,11 +11,16 @@ pub struct FileMetadata {
     pub encoding: String,
     /// False when encoding detection was uncertain (or fell back to UTF-8
     /// without real evidence); drives the manual-encoding-selector notice
-    /// (docs/IMPLEMENTATION.md §4.5). Always true when the encoding was
+    /// (docs/ARCHITECTURE.md, "Error Handling"). Always true when the encoding was
     /// explicitly chosen by the user via `open_csv_file`'s `encoding` param.
     pub encoding_confident: bool,
     pub delimiter: String,
     pub headers: Vec<String>,
+    /// Rows DuckDB could not fit into the table (e.g. too many or too few
+    /// columns). They are missing from the grid, so the user must be told.
+    pub skipped_rows: usize,
+    /// Line numbers in the file of the first few skipped rows.
+    pub skipped_lines: Vec<usize>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -23,10 +28,9 @@ pub struct FileMetadata {
 pub struct DataRange {
     pub rows: Vec<Vec<String>>,
     pub total_rows: usize,
-    /// Echoed back from the request so the frontend can silently discard a
-    /// response that arrives after a newer query was applied (see
-    /// docs/SEARCH_ARCHITECTURE.md §2-3) instead of treating a stale
-    /// generation as an error.
+    /// The generation of the view these rows came from. The frontend discards
+    /// the response when it isn't the one it asked for, instead of treating a
+    /// stale request as an error (see docs/SEARCH_ARCHITECTURE.md §2-3).
     pub generation: u64,
     /// The original file row number for each returned row, when the current
     /// view still carries one (`#` column display); `None` when viewing an
@@ -95,21 +99,12 @@ pub struct QueryPreview {
 
 #[derive(Debug, thiserror::Error)]
 pub enum CsvError {
-    #[error("File not found: {0}")]
-    FileNotFound(String),
-    #[error("Encoding detection failed")]
-    EncodingError,
-    #[error("CSV parse error: {0}")]
-    ParseError(String),
     #[error("Tab not found: {0}")]
     TabNotFound(String),
     #[error("DuckDB error: {0}")]
     DuckDbError(String),
     #[error("Invalid query: {message}")]
-    QueryError {
-        message: String,
-        position: Option<usize>,
-    },
+    QueryError { message: String },
     #[error("Query timed out after {0} ms")]
     QueryTimeout(u64),
 }
@@ -268,7 +263,9 @@ mod tests {
 
     #[test]
     fn command_error_maps_other_errors_to_internal() {
-        let err = CommandError::from(CsvError::EncodingError);
+        let err = CommandError::from(CsvError::QueryError {
+            message: "boom".into(),
+        });
         assert_eq!(err.code, ErrorCode::Internal);
     }
 

@@ -141,7 +141,7 @@ pnpm e2e
 
 For what the E2E suite covers see [`e2e/README.md`](e2e/README.md).  
 For architecture details see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).  
-For the full Japanese implementation specification see [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md).
+For the design of the search and SQL query layer (Japanese) see [`docs/SEARCH_ARCHITECTURE.md`](docs/SEARCH_ARCHITECTURE.md).
 
 ---
 

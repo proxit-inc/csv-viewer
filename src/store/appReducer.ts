@@ -158,7 +158,16 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         tabs: state.tabs.map((t): CsvTab =>
-          t.id === tabId && t.preview ? { ...t, preview: { ...t.preview, error: message } } : t,
+          t.id === tabId
+            ? {
+                ...t,
+                preview: {
+                  ...(t.preview ?? { requestId: 0, columns: [], rows: [], elapsedMs: 0 }),
+                  busy: false,
+                  error: message,
+                },
+              }
+            : t,
         ),
       };
     }
@@ -201,14 +210,14 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     }
 
     case "QUERY_RUN_ERROR": {
-      const { tabId, message, position } = action.payload;
+      const { tabId, message } = action.payload;
       // Syntax/query errors are surfaced inline next to the editor, never in
       // the global red banner (docs/SEARCH_ARCHITECTURE.md §4-3) — that stays
       // reserved for IPC-level failures like a vanished tab.
       return {
         ...state,
         tabs: state.tabs.map((t): CsvTab =>
-          t.id === tabId ? { ...t, queryStatus: { state: "error", message, position } } : t,
+          t.id === tabId ? { ...t, queryStatus: { state: "error", message } } : t,
         ),
       };
     }
@@ -316,7 +325,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 scrollOffset: 0,
                 connectionError: null,
                 encodingOverride: encoding,
-                dismissedNotices: { encoding: false, largeRows: false },
+                dismissedNotices: { encoding: false, largeRows: false, skippedRows: false },
               }
             : t,
         ),

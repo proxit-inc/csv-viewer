@@ -27,20 +27,16 @@ pub fn search_csv(
     search_in(&conn, &table, ordinal, &query).map_err(String::from)
 }
 
-/// Searches `csv_data` — a thin shim over `search_in` kept for the existing
-/// test suite.
+/// Searches `csv_data` — a thin shim over `search_in` for the tests.
 #[cfg(test)]
 pub(crate) fn search(conn: &Connection, query: &str) -> Result<SearchResponse, CsvError> {
     search_in(conn, BASE_TABLE, ROW_ID, query)
 }
 
 /// Single-round-trip text search over `table`, ordered by `row_id_col` then
-/// column. Replaces the old per-column `prepare()`+`query_map()` loop (N
-/// round trips for N columns) with one UNION ALL statement sorted and
-/// truncated by the engine, which also fixes two bugs the old loop had:
-/// truncation wasn't signaled to the frontend, and — because each column's
-/// own `LIMIT 10_000` had no `ORDER BY` — the post-truncate result was a
-/// nondeterministic subset rather than a stable "first N hits".
+/// column. One UNION ALL statement, sorted and truncated by the engine: a
+/// query per column would take N round trips, and truncating each of them
+/// separately would not give a stable "first N hits".
 pub(crate) fn search_in(
     conn: &Connection,
     table: &str,
@@ -209,11 +205,6 @@ mod tests {
 
     #[test]
     fn returns_the_globally_first_hits_and_flags_truncation() {
-        // Specification test, not a regression test against the old
-        // implementation: the old per-column loop's post-truncate result was
-        // nondeterministic (each column's own `LIMIT 10_000` had no `ORDER
-        // BY`), not deterministically biased toward low columns — so this
-        // pins the *new* contract rather than proving the old one wrong.
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch(
             "CREATE TABLE csv_data AS \

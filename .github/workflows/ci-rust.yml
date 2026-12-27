@@ -27,10 +27,33 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  # Without debug info the bundled DuckDB library is a fraction of its size
+  # (1.6 GB with it), which makes compiling, linking and caching faster and
+  # leaves enough disk space on the runners. Panic messages keep their file and
+  # line; only backtraces lose them.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  # sccache caches compiled objects by source+flags hash, independent of
+  # Cargo.lock. The dominant cost here is the bundled DuckDB C++ sources, which
+  # rust-cache can only reuse on an exact Cargo.lock match; sccache reuses them
+  # even when a dependency bump invalidates that cache.
+  SCCACHE_GHA_ENABLED: "true"
+  # Only main saves caches, here and in rust-cache below. Other pull requests
+  # can't read what a pull request saves, but it counts towards the
+  # repository's 10 GB limit and pushes out the caches of main.
+  SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
+  RUSTC_WRAPPER: "sccache"
+  # The cc crate recognizes `sccache` as a compiler wrapper, so the DuckDB
+  # C/C++ build-script compiles route through sccache too.
+  CC: "sccache cc"
+  CXX: "sccache c++"
+  # sccache is incompatible with Cargo incremental compilation.
+  CARGO_INCREMENTAL: "0"
+
 # clippy and test run as separate parallel jobs on purpose. cargo clippy sets a
 # workspace rustc wrapper that is part of every crate's fingerprint, so a clippy
 # build and a test build can never share artifacts — running them in one job
-# recompiles the (bundled, ~8 min C++) DuckDB amalgamation twice per run AND
+# recompiles the bundled DuckDB C++ amalgamation twice per run AND
 # leaves a mixed target/ that the next run's cache restore can't reuse, forcing
 # yet another rebuild. Splitting them gives each job a stable, single-profile
 # cache that actually hits across runs, and overlaps the two heavy compiles.
@@ -41,29 +64,9 @@ jobs:
     defaults:
       run:
         working-directory: src-tauri
-    env:
-      # sccache caches compiled objects by source+flags hash, independent of
-      # Cargo.lock. The dominant cost here is the bundled DuckDB C++ sources
-      # (~9 min), which rust-cache can only reuse on an exact Cargo.lock match;
-      # sccache reuses them even when a dependency bump invalidates that cache.
-      SCCACHE_GHA_ENABLED: "true"
-      RUSTC_WRAPPER: "sccache"
-      # The cc crate recognizes `sccache` as a compiler wrapper, so the DuckDB
-      # C/C++ build-script compiles route through sccache too.
-      CC: "sccache cc"
-      CXX: "sccache c++"
-      # sccache is incompatible with Cargo incremental compilation.
-      CARGO_INCREMENTAL: "0"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /usr/local/lib/android
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /opt/hostedtoolcache/CodeQL
 
       # The runner image's baked-in apt index can reference package builds the
       # mirror has already rotated out, causing sporadic 404s on transitive
@@ -93,6 +96,7 @@ jobs:
           # the test job's cache (and vice versa).
           key: clippy
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Format check (cargo fmt)
         run: cargo fmt --check
@@ -106,28 +110,9 @@ jobs:
     defaults:
       run:
         working-directory: src-tauri
-    env:
-      # Mirror the lint job: route the bundled DuckDB C/C++ compiles (~9 min)
-      # through sccache so the test build reuses cached objects across runs even
-      # when Cargo.lock changes invalidate the rust-cache artifact cache.
-      SCCACHE_GHA_ENABLED: "true"
-      RUSTC_WRAPPER: "sccache"
-      # The cc crate recognizes `sccache` as a compiler wrapper, so the DuckDB
-      # C/C++ build-script compiles route through sccache too.
-      CC: "sccache cc"
-      CXX: "sccache c++"
-      # sccache is incompatible with Cargo incremental compilation.
-      CARGO_INCREMENTAL: "0"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /usr/local/lib/android
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /opt/hostedtoolcache/CodeQL
 
       # The runner image's baked-in apt index can reference package builds the
       # mirror has already rotated out, causing sporadic 404s on transitive
@@ -153,12 +138,13 @@ jobs:
           workspaces: src-tauri -> target
           key: test
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run tests (cargo test)
         run: cargo test
 
-      # PoC visibility: confirm sccache is actually serving cache hits for the
-      # DuckDB C/C++ compiles. Review "Cache hits" vs "Compile requests" here.
+      # Confirms that sccache serves the DuckDB C/C++ compiles whenever
+      # rust-cache misses: compare "Cache hits" with "Compile requests".
       - name: sccache stats
         if: always()
         run: sccache --show-stats
@@ -167,9 +153,12 @@ jobs:
   # for speed. Compile + test on macOS too so a macOS-specific break surfaces on
   # every PR instead of only when a release tag triggers release.yml's mac build.
   # macOS runners come with Xcode and need none of the Linux GTK/apt system deps.
+  # Re-runs use Intel: GitHub's arm64 macOS runners have been short on capacity
+  # since November 2026, and a job that gets no runner in 15 minutes is
+  # cancelled (actions/runner-images#15291). If that happens, re-run the job.
   test-macos:
     name: Test (macOS)
-    runs-on: macos-15
+    runs-on: ${{ github.run_attempt > 1 && 'macos-15-intel' || 'macos-15' }}
     defaults:
       run:
         working-directory: src-tauri
@@ -180,12 +169,20 @@ jobs:
       - name: Setup Rust (stable)
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
 
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri -> target
           key: test-macos
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run tests (cargo test)
         run: cargo test
+
+      - name: sccache stats
+        if: always()
+        run: sccache --show-stats

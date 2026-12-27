@@ -17,8 +17,10 @@ import { EmptyState } from "./components/EmptyState";
 import { LoadingState } from "./components/LoadingState";
 import { StatusBar } from "./components/StatusBar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { NoticeBar } from "./components/NoticeBar";
 import { LargeFileNotice } from "./components/LargeFileNotice";
 import { EncodingNotice } from "./components/EncodingNotice";
+import { SkippedRowsNotice } from "./components/SkippedRowsNotice";
 import { useFileOpen } from "./hooks/useFileOpen";
 import { useQuery } from "./hooks/useQuery";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
@@ -35,16 +37,15 @@ export default function App() {
     (sort: SortSpec[]) => {
       if (!activeTab) return;
       dispatch({ type: "SORT_SET", payload: { tabId: activeTab.id, sort } });
-      // Re-applies the tab's current predicate (or a no-op filter if none is
-      // active) together with the new sort — apply_query always runs
-      // against the tab's current view, so this composes with whatever
-      // where/sql result is already showing rather than resetting it (see
-      // docs/SEARCH_ARCHITECTURE.md §3-5).
+      // apply_query runs against the tab's current view, so a no-op predicate
+      // sorts whatever where/sql result is already showing (see
+      // docs/SEARCH_ARCHITECTURE.md §3-5). Never send the where draft here: it
+      // may not be applied yet, or may have been undone by Reset.
       applyQuery(
         activeTab.id,
         {
           mode: "where",
-          predicate: activeTab.queryDrafts.where.trim() || "1=1",
+          predicate: "1=1",
           sort,
         },
         { recordHistory: false },
@@ -77,13 +78,6 @@ export default function App() {
     },
     [dispatch],
   );
-
-  useEffect(() => {
-    const tabs = state.tabs;
-    return () => {
-      tabs.forEach((tab) => invoke("close_tab", { tabId: tab.id }).catch(console.error));
-    };
-  }, []); // intentional: cleanup on unmount only
 
   // Global drag-and-drop: register once so listener never accumulates.
   // openFileRef lets the closure always call the latest openFile without
@@ -232,8 +226,26 @@ export default function App() {
           />
         )}
 
+      {activeTab?.metadata &&
+        activeTab.metadata.skippedRows > 0 &&
+        !activeTab.dismissedNotices.skippedRows && (
+          <SkippedRowsNotice
+            count={activeTab.metadata.skippedRows}
+            lines={activeTab.metadata.skippedLines}
+            onDismiss={() =>
+              dispatch({
+                type: "NOTICE_DISMISS",
+                payload: { tabId: activeTab.id, notice: "skippedRows" },
+              })
+            }
+          />
+        )}
+
+      {/* Keyed by tab: history position, undo history and pending debounces
+          must not carry over to another tab. */}
       {activeTab?.isSearchOpen && activeTab.metadata && (
         <SearchBar
+          key={activeTab.id}
           tab={activeTab}
           dispatch={dispatch}
           onClose={() => dispatch({ type: "SEARCH_CLOSE", payload: { tabId: activeTab.id } })}
@@ -249,18 +261,11 @@ export default function App() {
       )}
 
       {state.errorMessage && (
-        <div
-          className="flex items-center justify-between px-3 py-2 text-xs border-b shrink-0"
-          style={{ background: "#FEF2F2", borderColor: "#FECACA", color: "#991B1B" }}
-        >
-          <span>{state.errorMessage}</span>
-          <button
-            onClick={() => dispatch({ type: "CLEAR_ERROR" })}
-            className="ml-4 underline shrink-0"
-          >
-            Dismiss
-          </button>
-        </div>
+        <NoticeBar
+          tone="error"
+          message={state.errorMessage}
+          onDismiss={() => dispatch({ type: "CLEAR_ERROR" })}
+        />
       )}
 
       <ErrorBoundary>{renderContent()}</ErrorBoundary>

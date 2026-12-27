@@ -15,13 +15,15 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Loading state, 100k rows in under 3 s             | F09         |
 | Notice above 1,000,000 rows, dismiss, close       | F10         |
 | Unreadable file                                   | F11         |
+| Rows that do not fit the columns                  | F13         |
 | Window title                                      | F12         |
 | Switch tabs by click and `⌘1`–`⌘9`                | T01         |
 | Close tabs by button and `⌘W`, free the session   | T02         |
-| Per-tab state, scroll position                    | T03 T04     |
+| Per-tab state, scroll position                    | T03 T04 T05 |
 | Virtual scrolling                                 | G01         |
 | Sort: numeric, text, clear, with a filter         | G02 G03 G05 |
 | File order after clearing a sort                  | G04         |
+| Sorting never applies the Where draft             | G08         |
 | Resize columns by dragging                        | G06         |
 | Auto-fit columns by double-click                  | G07         |
 | Text search: open/close, `⌘F`, `Esc`              | S01         |
@@ -33,7 +35,7 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Where: stacked filters                            | W03         |
 | Where: history with `↑`/`↓`                       | W04         |
 | Where: smart quotes                               | W05         |
-| Query errors: explanation, copy, dismiss          | W06 W07     |
+| Query errors: explanation, copy, dismiss          | W06 W07 W09 |
 | Drafts survive closing and mode switches          | W08 Q08     |
 | SQL: `⌘⇧F`, apply, new columns, Reset             | Q01         |
 | SQL: live preview, `Esc`                          | Q02         |

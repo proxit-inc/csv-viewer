@@ -86,7 +86,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
     if (mode !== "sql") inputRef.current?.focus();
   }, [mode]);
 
-  // Sync if the draft/query is reset externally (e.g. tab switch, Reset).
+  // Sync if the draft/query is reset externally (e.g. Reset clearing the text search).
   useEffect(() => {
     setLocalQuery(searchQuery);
   }, [searchQuery]);

@@ -42,6 +42,8 @@ describe("useFileOpen", () => {
       encodingConfident: true,
       delimiter: ",",
       headers: ["id", "name"],
+      skippedRows: 0,
+      skippedLines: [],
     };
     invokeMock.mockResolvedValue(metadata);
     const dispatch = vi.fn();
@@ -93,6 +95,8 @@ describe("useFileOpen", () => {
       encodingConfident: true,
       delimiter: ",",
       headers: ["id", "name"],
+      skippedRows: 0,
+      skippedLines: [],
     };
     invokeMock.mockResolvedValue(metadata);
     const dispatch = vi.fn();
@@ -123,6 +127,8 @@ describe("useFileOpen", () => {
       encodingConfident: true,
       delimiter: ",",
       headers: ["id", "name"],
+      skippedRows: 0,
+      skippedLines: [],
     };
     invokeMock.mockResolvedValue(metadata);
     const dispatch = vi.fn();

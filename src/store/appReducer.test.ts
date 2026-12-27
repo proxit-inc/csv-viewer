@@ -25,7 +25,7 @@ function makeTab(id: string, overrides: Partial<CsvTab> = {}): CsvTab {
     queryHistory: { where: [], sql: [] },
     connectionError: null,
     encodingOverride: null,
-    dismissedNotices: { encoding: false, largeRows: false },
+    dismissedNotices: { encoding: false, largeRows: false, skippedRows: false },
     ...overrides,
   };
 }
@@ -125,6 +125,8 @@ describe("appReducer", () => {
       encodingConfident: true,
       delimiter: ",",
       headers: ["id", "name"],
+      skippedRows: 0,
+      skippedLines: [],
     };
     const state = appReducer(stateWithTabs(tabs, "a"), {
       type: "TAB_METADATA_LOADED",
@@ -227,13 +229,12 @@ describe("appReducer", () => {
     const tabs = [makeTab("a")];
     const state = appReducer(stateWithTabs(tabs, "a"), {
       type: "QUERY_RUN_ERROR",
-      payload: { tabId: "a", message: "syntax error", position: 4 },
+      payload: { tabId: "a", message: "syntax error" },
     });
 
     expect(state.tabs[0].queryStatus).toEqual({
       state: "error",
       message: "syntax error",
-      position: 4,
     });
     expect(state.errorMessage).toBeNull();
   });
@@ -264,6 +265,15 @@ describe("appReducer", () => {
       busy: false,
       error: "bad predicate",
     });
+  });
+
+  it("QUERY_PREVIEW_ERROR shows the error even before any preview has succeeded", () => {
+    const state = appReducer(stateWithTabs([makeTab("a")], "a"), {
+      type: "QUERY_PREVIEW_ERROR",
+      payload: { tabId: "a", message: "bad predicate" },
+    });
+
+    expect(state.tabs[0].preview).toMatchObject({ columns: [], rows: [], error: "bad predicate" });
   });
 
   it("QUERY_CLEAR reverts generation/resultView, drops the preview, and clears sort", () => {
@@ -346,7 +356,7 @@ describe("appReducer", () => {
     });
   });
 
-  it("TAB_CLOSE no longer touches any global search flag", () => {
+  it("TAB_CLOSE leaves the other tabs' search state alone", () => {
     const tabs = [makeTab("a", { isSearchOpen: true }), makeTab("b")];
     const state = appReducer(stateWithTabs(tabs, "a"), {
       type: "TAB_CLOSE",
@@ -478,8 +488,12 @@ describe("appReducer", () => {
 
     const tabA = state.tabs.find((t) => t.id === "a")!;
     const tabB = state.tabs.find((t) => t.id === "b")!;
-    expect(tabA.dismissedNotices).toEqual({ encoding: false, largeRows: true });
-    expect(tabB.dismissedNotices).toEqual({ encoding: false, largeRows: false });
+    expect(tabA.dismissedNotices).toEqual({ encoding: false, largeRows: true, skippedRows: false });
+    expect(tabB.dismissedNotices).toEqual({
+      encoding: false,
+      largeRows: false,
+      skippedRows: false,
+    });
   });
 
   it("TAB_RELOAD_START resets generation, resultView, searchHits and sort so the grid does not discard the new session's responses", () => {
@@ -496,6 +510,8 @@ describe("appReducer", () => {
           encodingConfident: false,
           delimiter: ",",
           headers: ["a"],
+          skippedRows: 0,
+          skippedLines: [],
         },
         generation: 3,
         resultView: makeOutcome({ generation: 3 }),
@@ -508,7 +524,7 @@ describe("appReducer", () => {
         sort: [{ column: "a", descending: true }],
         scrollOffset: 42,
         connectionError: "boom",
-        dismissedNotices: { encoding: true, largeRows: true },
+        dismissedNotices: { encoding: true, largeRows: true, skippedRows: true },
       }),
     ];
     const state = appReducer(stateWithTabs(tabs, "a"), {
@@ -531,6 +547,10 @@ describe("appReducer", () => {
     expect(tabA.scrollOffset).toBe(0);
     expect(tabA.connectionError).toBeNull();
     expect(tabA.encodingOverride).toBe("windows-1252");
-    expect(tabA.dismissedNotices).toEqual({ encoding: false, largeRows: false });
+    expect(tabA.dismissedNotices).toEqual({
+      encoding: false,
+      largeRows: false,
+      skippedRows: false,
+    });
   });
 });

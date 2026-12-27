@@ -15,6 +15,9 @@ export function rowsToTsv(columns: string[], rows: string[][]): string {
 // mid-typing would fight that (see docs/SEARCH_ARCHITECTURE.md §3-3).
 export function QueryPreviewPanel({ preview }: QueryPreviewPanelProps) {
   if (!preview) return null;
+  // Every successful preview has columns; without them there is only an error.
+  const hasResult = preview.busy || preview.columns.length > 0;
+  if (!hasResult && !preview.error) return null;
 
   return (
     <div
@@ -34,7 +37,7 @@ export function QueryPreviewPanel({ preview }: QueryPreviewPanelProps) {
           <CopyButton text={preview.error} label="Copy error" />
         </div>
       )}
-      {preview.busy ? (
+      {!hasResult ? null : preview.busy ? (
         <div className="px-3 py-2" style={{ color: "var(--col-text3)" }}>
           Busy…
         </div>

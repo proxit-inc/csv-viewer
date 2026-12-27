@@ -11,9 +11,7 @@ export interface CsvTab {
   searchHits: SearchHit[];
   searchHitIndex: number;
   searchTruncated: boolean;
-  /// Per-tab now (was global AppState.isSearchOpen) — switching tabs no
-  /// longer opens/closes the search bar for whatever tab happens to be
-  /// active next.
+  /// Per tab, so switching tabs never opens or closes another tab's bar.
   isSearchOpen: boolean;
   /// Bumped by the backend on every apply_query/clear_query; 0 means the
   /// grid is reading csv_data directly. Threaded into DataGrid's key so a
@@ -33,12 +31,11 @@ export interface CsvTab {
   /// otherwise reset to unsorted on every apply/clear.
   sort: SortSpec[];
   /// Most-recently-applied predicate/SQL first, capped at 50 entries per
-  /// mode. In-memory only — there is no persistence layer in this app (see
-  /// docs/SEARCH_ARCHITECTURE.md §9), so history does not survive closing
-  /// the tab.
+  /// mode. In-memory only — there is no persistence layer in this app, so
+  /// history does not survive closing the tab.
   queryHistory: { where: string[]; sql: string[] };
   /// Set when a per-tab IPC call fails in a way that indicates the tab's
-  /// DuckDB session is unusable (docs/IMPLEMENTATION.md §4.5). Drives the ⚠
+  /// DuckDB session is unusable (docs/ARCHITECTURE.md, "Error Handling"). Drives the ⚠
   /// icon on the tab. Deliberately NOT queryStatus: that one is scoped to
   /// apply/preview and is auto-cleared by QUERY_DRAFT_SET and friends.
   connectionError: string | null;
@@ -46,12 +43,14 @@ export interface CsvTab {
   /// keeps the encoding notice reachable so a wrong manual pick is
   /// recoverable, and changes its wording to reflect the override.
   encodingOverride: string | null;
-  dismissedNotices: { encoding: boolean; largeRows: boolean };
+  dismissedNotices: Record<Notice, boolean>;
 }
+
+export type Notice = "encoding" | "largeRows" | "skippedRows";
 
 export const MAX_QUERY_HISTORY = 50;
 
-/// docs/IMPLEMENTATION.md §4.5's "1,000,000 行超" warning threshold.
+/// Files with more rows than this get the large-file notice.
 /// Numerically equal to the backend's sql::MAX_RESULT_ROWS but unrelated to
 /// it — that one caps query-result materialization; this one is a UX notice
 /// shown for the source file itself.
@@ -76,7 +75,6 @@ export const ENCODING_OPTIONS = [
 export interface QueryStatus {
   state: "idle" | "running" | "error";
   message?: string;
-  position?: number;
 }
 
 export interface SortSpec {
@@ -124,13 +122,17 @@ export interface FileMetadata {
   encodingConfident: boolean;
   delimiter: string;
   headers: string[];
+  /// Rows that could not be read and are missing from the grid.
+  skippedRows: number;
+  /// Line numbers in the file of the first few skipped rows.
+  skippedLines: number[];
 }
 
 export interface DataRange {
   rows: string[][];
   totalRows: number;
-  /// Echoed back from the request; a response whose generation doesn't
-  /// match the generation the caller asked for should be silently discarded
+  /// The generation of the view these rows came from; a response that
+  /// doesn't match the generation asked for should be silently discarded
   /// (see docs/SEARCH_ARCHITECTURE.md §2-3 — not an error, just a stale
   /// scroll/apply race).
   generation: number;
@@ -178,7 +180,7 @@ export type AppAction =
   | { type: "QUERY_PREVIEW_ERROR"; payload: { tabId: string; message: string } }
   | { type: "QUERY_RUN_START"; payload: { tabId: string } }
   | { type: "QUERY_RUN_SUCCESS"; payload: { tabId: string; outcome: QueryOutcome } }
-  | { type: "QUERY_RUN_ERROR"; payload: { tabId: string; message: string; position?: number } }
+  | { type: "QUERY_RUN_ERROR"; payload: { tabId: string; message: string } }
   | { type: "QUERY_CLEAR"; payload: { tabId: string; outcome: QueryOutcome } }
   | { type: "SORT_SET"; payload: { tabId: string; sort: SortSpec[] } }
   | { type: "QUERY_STATUS_CLEAR"; payload: { tabId: string } }
@@ -188,4 +190,4 @@ export type AppAction =
   | { type: "TAB_ERROR_SET"; payload: { tabId: string; message: string } }
   | { type: "TAB_ERROR_CLEAR"; payload: { tabId: string } }
   | { type: "TAB_RELOAD_START"; payload: { tabId: string; encoding: string | null } }
-  | { type: "NOTICE_DISMISS"; payload: { tabId: string; notice: "encoding" | "largeRows" } };
+  | { type: "NOTICE_DISMISS"; payload: { tabId: string; notice: Notice } };
