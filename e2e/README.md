@@ -54,6 +54,13 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Search and Reset failure banners                  | E02         |
 | Rendering crash screen                            | E03         |
 
+## Recording the README's GIFs
+
+`pnpm e2e:build && pnpm demo` records `docs/assets/*.gif` from the real app
+with made-up data (`e2e/demo/`). Run it after changing how a recorded feature
+looks. It needs `ffmpeg`. The mouse pointer, the key names and the clipboard
+card are drawn on top; everything else is the app.
+
 ## Checked only up to the native boundary
 
 - The file picker and Finder drag: the specs supply the chosen paths.

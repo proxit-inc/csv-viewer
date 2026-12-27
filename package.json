@@ -14,7 +14,8 @@
     "fmt:check": "oxfmt --check src e2e",
     "test": "vitest run",
     "e2e:build": "tauri build --debug --no-bundle --features e2e --config src-tauri/tauri.e2e.conf.json",
-    "e2e": "wdio run e2e/wdio.conf.ts"
+    "e2e": "wdio run e2e/wdio.conf.ts",
+    "demo": "wdio run e2e/demo/wdio.conf.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

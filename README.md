@@ -8,7 +8,7 @@ A fast, local CSV file viewer for macOS. View large files (100k+ rows) across mu
 
 Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 
-![CSV Viewer showing a 100,000-row CSV file with full-text search highlighting](docs/assets/screenshot.png)
+![Opening a Shift_JIS CSV file: the Japanese text is readable and the codes keep their leading zeros](docs/assets/open.gif)
 
 ---
 
@@ -19,7 +19,7 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 - **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS, EUC-JP) detected automatically; if the encoding is uncertain, a notice lets you reopen the file with the right one
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid
-- **Filter with SQL `WHERE`** — type a predicate like `amount > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
+- **Filter with SQL `WHERE`** — type a predicate like `amount::INT > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
 - **Query with SQL** — run any `SELECT` against the loaded file (`SELECT city, count(*) AS n FROM csv_data GROUP BY city`) in a built-in editor with column autocomplete
 - **Copy cells** — select cells by dragging, whole rows from the row numbers, or a column by right-clicking its header, then `⌘C`; right-click to copy with headers or as a Markdown table
 - **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
@@ -28,7 +28,7 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 
 ---
 
-## Searching, Filtering & Querying
+## Searching, Filtering, Querying & Copying
 
 `⌘F` opens the search bar on the active tab. It has three modes, switched with the **Text / Where / SQL** buttons on its left (or `⌘⇧F` to jump straight to SQL, or the toolbar's **Filter** button for Where).
 
@@ -36,14 +36,19 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 
 Type a term; every matching cell is highlighted in the grid and the counter shows `3 / 128`. `Enter` / `Shift+Enter` step through hits. Searches stop after 10,000 hits, marked with a trailing `+` (`3 / 10000+`).
 
+![Searching for a word and stepping through the highlighted cells with Enter](docs/assets/search.gif)
+
 ### Where — filter rows
 
 Type a SQL `WHERE` fragment. A preview of the first matching rows appears below the input as you type; press `⌘Enter` to apply it to the grid.
 
 ```sql
-amount > 1000 AND city LIKE '%Tokyo%'
+amount::INT > 1000 AND city LIKE '%Tokyo%'
 ```
 
+![Filtering 100,000 rows with a WHERE condition: a preview while typing, then the filtered grid](docs/assets/filter.gif)
+
+- Every column is read as text, so values such as `00123` keep their zeros. To compare numbers, convert the column: `amount::INT > 1000`, or `TRY_CAST(amount AS DOUBLE) > 1000` if some values aren't numbers.
 - The bar above the grid reports the result — `100,000 rows → filtered (1,234 rows) · 42ms` — with a **Reset** link back to the full file.
 - The `#` column keeps showing each row's **original** row number, counted without the header.
 - `↑` / `↓` in the input recall your recent predicates for that tab (last 50, kept in memory only).
@@ -56,6 +61,8 @@ A full editor for arbitrary `SELECT` statements. **The loaded file is the table 
 SELECT city, count(*) AS n FROM csv_data GROUP BY city ORDER BY n DESC
 ```
 
+![Adding up a column per city with a SELECT statement](docs/assets/sql.gif)
+
 - `⌘Enter` applies, same preview / result bar / **Reset** flow as Where mode.
 - `Ctrl+Space` autocompletes your file's actual column names.
 - Results can have entirely different columns from the file (an aggregation, a projection); when a query doesn't preserve original rows, `#` falls back to numbering the result.
@@ -63,6 +70,12 @@ SELECT city, count(*) AS n FROM csv_data GROUP BY city ORDER BY n DESC
 ### Chaining and Reset
 
 A Where filter applies to **what's currently on screen**, so filters stack — filter, then filter again to narrow further. Sorting a filtered view keeps the filter, and filtering a sorted view keeps the sort. In SQL mode the current filtered result is available as the table `csv_result`, so you can query on top of a filter with `FROM csv_result`. **Reset** always returns to the full, unfiltered file.
+
+### Copy
+
+Drag over cells to select them, then press `⌘C`, or right-click to copy with headers or as a Markdown table. Select whole rows from the row numbers, and a column by right-clicking its header.
+
+![Selecting cells by dragging and copying them as a Markdown table](docs/assets/copy.gif)
 
 ### Read-only, always
 
