@@ -86,6 +86,8 @@ export type QueryRequest =
   | { mode: "where"; predicate: string; sort: SortSpec[] }
   | { mode: "sql"; sql: string };
 
+export type CopyFormat = "tsv" | "tsvWithHeaders" | "markdown";
+
 export interface QueryOutcome {
   generation: number;
   columns: string[];

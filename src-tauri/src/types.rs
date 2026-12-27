@@ -53,6 +53,27 @@ pub struct SearchResponse {
     pub truncated: bool,
 }
 
+/// The selected cells, as half-open ranges in the view of `generation`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyRequest {
+    pub generation: u64,
+    pub start_row: usize,
+    pub end_row: usize,
+    pub start_column: usize,
+    pub end_column: usize,
+    pub format: CopyFormat,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CopyFormat {
+    Tsv,
+    TsvWithHeaders,
+    /// Always has the column names: a Markdown table can't do without them.
+    Markdown,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "mode", rename_all = "camelCase")]
 pub enum QueryRequest {
@@ -105,6 +126,8 @@ pub enum CsvError {
     DuckDbError(String),
     #[error("Invalid query: {message}")]
     QueryError { message: String },
+    #[error("Can't copy: {message}")]
+    CopyError { message: String },
     #[error("Query timed out after {0} ms")]
     QueryTimeout(u64),
 }

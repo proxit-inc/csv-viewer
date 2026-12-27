@@ -21,6 +21,7 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 - **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid
 - **Filter with SQL `WHERE`** — type a predicate like `amount > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
 - **Query with SQL** — run any `SELECT` against the loaded file (`SELECT city, count(*) AS n FROM csv_data GROUP BY city`) in a built-in editor with column autocomplete
+- **Copy cells** — select cells by dragging, whole rows from the row numbers, or a column by right-clicking its header, then `⌘C`; right-click to copy with headers or as a Markdown table
 - **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
 - **Column resizing** — drag headers to resize, double-click to auto-fit
 - **Offline & private** — no network calls, no telemetry, no cloud; queries are read-only and cannot modify your CSV or reach any other file
@@ -106,6 +107,7 @@ You only need to do this once for each version you install. On macOS 12 or earli
 | `⌘Enter` | Apply the query (in the Where input / SQL editor) |
 | `↑` / `↓` | Previous / next query history entry (in the Where input) |
 | `Ctrl+Space` | Column-name autocomplete (in the SQL editor) |
+| `⌘C` | Copy the selected cells |
 | `⌘W` | Close active tab |
 | `⌘1`–`⌘9` | Switch to tab N |
 | `⌘Q` | Quit |

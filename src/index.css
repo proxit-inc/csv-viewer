@@ -53,6 +53,7 @@
   --col-row-even: #ffffff;
   --col-row-hover: #f0f5ff;
   --col-row-num: #f5f5f5;
+  --col-selection: rgb(37 99 235 / 0.16);
   --col-cell-border: #e8e8e8;
 
   /* Heights */

@@ -26,6 +26,9 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Sorting never applies the Where draft             | G08         |
 | Resize columns by dragging                        | G06         |
 | Auto-fit columns by double-click                  | G07         |
+| Copy cells: click, drag, `⇧`-click, rows, `⌘C`    | C01 C02     |
+| Copy menu: headers, Markdown, whole column        | C03 C04     |
+| Copy: filtered and sorted views, too many cells   | C05 C06     |
 | Text search: open/close, `⌘F`, `Esc`              | S01         |
 | Hits: count, highlight, `Enter`/`⇧Enter`, buttons | S02 S03     |
 | 10,000-hit cap, scroll to a hit                   | S04         |
