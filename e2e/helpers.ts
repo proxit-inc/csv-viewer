@@ -115,7 +115,7 @@ export const statusBar = () =>
   );
 
 export const textInput = () => $('input[placeholder="Search..."]');
-export const whereInput = () => $('input[placeholder^="amount >"]');
+export const whereInput = () => $('input[placeholder^="amount"]');
 export const sqlEditor = () => $(".cm-content");
 export const mode = (label: "Text" | "Where" | "SQL") => $(`button=${label}`);
 export const apply = () => browser.keys([Key.Command, Key.Enter]);

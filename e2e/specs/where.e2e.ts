@@ -101,6 +101,13 @@ describe("where filter", () => {
     expect(await app.pageHas("No rows")).toBe(false);
   });
 
+  it("W10 explains how to compare a column with a number", async () => {
+    await app.whereInput().setValue("amount > 90");
+    await app.expectText("write ::DOUBLE after its name");
+    await app.applyWhere("amount::DOUBLE > 90");
+    await app.expectColumn(3, ["100", "1000", "250"]);
+  });
+
   it("W08 closes on Esc and keeps the draft", async () => {
     await app.whereInput().setValue("id = '1'");
     await browser.keys(Key.Escape);

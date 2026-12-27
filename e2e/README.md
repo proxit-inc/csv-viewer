@@ -40,6 +40,7 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Where: history with `↑`/`↓`                       | W04         |
 | Where: smart quotes                               | W05         |
 | Query errors: explanation, copy, dismiss          | W06 W07 W09 |
+| Query errors: how to compare with a number        | W10         |
 | Drafts survive closing and mode switches          | W08 Q08     |
 | SQL: `⌘⇧F`, apply, new columns, Reset             | Q01         |
 | SQL: live preview, `Esc`                          | Q02         |

@@ -318,18 +318,58 @@ fn friendly_message_for_double_quoted_string(message: &str, original_sql: &str) 
     ))
 }
 
+/// True when DuckDB refused to use text as a number: `amount > 1000`,
+/// `amount + 1`, `sum(amount)`. Every column is loaded as text, so these are
+/// the natural first things to write, and DuckDB's own answer ("an explicit
+/// cast is required", or a page of candidate functions) doesn't say how.
+fn uses_text_as_a_number(message: &str) -> bool {
+    let Some(message) = message.strip_prefix("Binder Error: ") else {
+        return false;
+    };
+    if let Some(call) =
+        message.strip_prefix("No function matches the given name and argument types '")
+    {
+        return call.split_once('(').is_some_and(|(name, rest)| {
+            let arguments = rest.split(")'").next().unwrap_or_default();
+            ["sum", "avg", "+", "-", "*", "/", "%"].contains(&name)
+                && arguments.split(", ").any(|t| t == "VARCHAR")
+        });
+    }
+    let is_number = |t: &str| {
+        t.contains("INT") && t != "INTERVAL"
+            || ["DECIMAL", "DOUBLE", "FLOAT"]
+                .iter()
+                .any(|n| t.starts_with(n))
+    };
+    message
+        .strip_prefix("Cannot compare values of type ")
+        .or_else(|| message.strip_prefix("Cannot mix values of type "))
+        .and_then(|types| types.split(" - ").next()?.split_once(" and "))
+        .is_some_and(|(left, right)| {
+            let right = right
+                .trim_start_matches("type ")
+                .trim_end_matches(" in BETWEEN clause");
+            left == "VARCHAR" && is_number(right) || right == "VARCHAR" && is_number(left)
+        })
+}
+
+// DOUBLE rather than INT, which would round 1000.4 to 1000.
+const NUMBER_CAST_HINT: &str = "every column is read as text — to use one as a number, \
+     write ::DOUBLE after its name, for example: amount::DOUBLE > 1000";
+
 /// Runs `f` (whatever DuckDB call actually executes/binds `original_sql`),
 /// and if it fails, converts the error via the usual `CsvError::from`
 /// (which already strips the internal-SQL trailer — see
 /// `types::strip_location_trailer`), then — using the *original*,
 /// user-typed predicate/SQL as context that the generic
 /// `From<duckdb::Error>` conversion doesn't have access to — swaps in a
-/// `friendly_message_for_double_quoted_string` result when one applies.
+/// `friendly_message_for_double_quoted_string` result or `NUMBER_CAST_HINT`
+/// when one applies.
 /// `CsvError::QueryError`, not `DuckDbError`, on that path: from the user's
 /// perspective this is "something about the query you wrote", not a
 /// mysterious backend failure, and `QueryError`'s `Invalid query: {message}`
 /// prefix is the same one the sql::validate gate's messages already use.
-fn run_with_quote_hint<T>(
+fn run_with_hints<T>(
     original_sql: &str,
     f: impl FnOnce() -> Result<T, duckdb::Error>,
 ) -> Result<T, CsvError> {
@@ -338,7 +378,9 @@ fn run_with_quote_hint<T>(
         let CsvError::DuckDbError(message) = &err else {
             return err;
         };
-        match friendly_message_for_double_quoted_string(message, original_sql) {
+        let hint = friendly_message_for_double_quoted_string(message, original_sql)
+            .or_else(|| uses_text_as_a_number(message).then(|| NUMBER_CAST_HINT.to_string()));
+        match hint {
             Some(message) => CsvError::QueryError { message },
             None => err,
         }
@@ -361,7 +403,7 @@ pub(crate) fn apply(session: &TabSession, req: &QueryRequest) -> Result<QueryOut
         // filter further), `inner`'s `FROM csv_result` must still see the
         // old table while the new one is being computed. A `DROP` here
         // would destroy that source out from under the CTAS.
-        run_with_quote_hint(&inner, || conn.execute_batch(&ctas))?;
+        run_with_hints(&inner, || conn.execute_batch(&ctas))?;
 
         // `SELECT * FROM csv_result` carries the previous view's unsorted
         // order along, but a sql result defines a new order of its own.
@@ -465,7 +507,7 @@ pub(crate) fn preview(
     // not affected by ROLLBACK.
     conn.execute_batch("BEGIN TRANSACTION")?;
     let result = (|| -> Result<QueryPreview, CsvError> {
-        let mut stmt = run_with_quote_hint(&inner, || conn.prepare(&wrapped))?;
+        let mut stmt = run_with_hints(&inner, || conn.prepare(&wrapped))?;
         let mut rows = stmt.query([])?;
         let raw_columns = rows
             .as_ref()
@@ -720,6 +762,34 @@ mod tests {
             message,
             "\"Sapporo\" is being read as a column name, not text — for a text value, use single quotes: 'Sapporo'"
         );
+    }
+
+    #[test]
+    fn using_text_as_a_number_explains_the_cast() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../test-data/small.csv");
+        let session = session_for(path);
+        let explained = |req: &QueryRequest| match apply(&session, req) {
+            Err(CsvError::QueryError { message }) => message == NUMBER_CAST_HINT,
+            _ => false,
+        };
+
+        for predicate in [
+            "value > 1000",
+            "1000 < value",
+            "value >= 10.5",
+            "value > 1e3",
+            "value BETWEEN 1 AND 5",
+            "value + 1 > 5",
+        ] {
+            assert!(explained(&where_req(predicate)), "{predicate}");
+        }
+        assert!(explained(&sql_req("SELECT sum(value) FROM csv_data")));
+
+        // Failures a number cast would not solve.
+        for predicate in ["date > DATE '2024-01-01'", "value LIKE 5", "city::INT > 5"] {
+            assert!(!explained(&where_req(predicate)), "{predicate}");
+        }
+        assert!(apply(&session, &where_req("value::DOUBLE > 1000")).is_ok());
     }
 
     #[test]

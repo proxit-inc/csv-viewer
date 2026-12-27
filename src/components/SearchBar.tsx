@@ -236,7 +236,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
                   e.preventDefault();
                 }
               }}
-              placeholder="amount > 1000 AND city LIKE '%Tokyo%'"
+              placeholder="amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'"
               className="flex-1 bg-transparent outline-hidden text-sm"
               style={{ color: "var(--col-text)", fontFamily: "var(--font-mono)" }}
             />

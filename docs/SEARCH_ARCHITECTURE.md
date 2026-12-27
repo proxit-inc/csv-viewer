@@ -69,7 +69,7 @@ flowchart LR
 | モード | 入力 | 結果の形 | グリッドへの反映 |
 |---|---|---|---|
 | `text`（既定・現状） | `Tokyo` | `SearchHit[]`（row, column） | セルをハイライト、Enterで移動 |
-| `where` | `amount > 1000 AND city LIKE '%Tokyo%'` | 元行の部分集合（列は同じ） | グリッドを**絞り込み表示** |
+| `where` | `amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'` | 元行の部分集合（列は同じ） | グリッドを**絞り込み表示** |
 | `sql` | `SELECT city, sum(amount) FROM csv_data GROUP BY 1` | 任意の列・行 | グリッドを**結果集合に差し替え** |
 
 **第1イテレーション（推奨スコープ）**: `text`モードの単一クエリ化（見た目の変更なし）＋ `where`モード（WHERE句断片のみ入力、結果は絞り込み表示、`#`列には元ファイルの行番号）＋ 入力中のインクリメンタルなプレビュー。
