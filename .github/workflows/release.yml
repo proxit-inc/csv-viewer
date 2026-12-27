@@ -12,7 +12,10 @@ concurrency:
 jobs:
   release:
     name: Build & Release (macOS Universal)
-    runs-on: macos-latest
+    # Re-runs use Intel in case no arm64 runner is available (see test-macos in
+    # ci-rust.yml). Both build the same Universal Binary; keep the macOS version
+    # equal to macos-latest so the app is built with the same SDK.
+    runs-on: ${{ github.run_attempt > 1 && 'macos-26-intel' || 'macos-latest' }}
     permissions:
       contents: write
     steps:
