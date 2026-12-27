@@ -51,6 +51,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
     metadata,
     resultView,
     queryHistory,
+    sort,
   } = tab;
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -65,7 +66,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
 
   const [localWhere, setLocalWhere] = useState(queryDrafts.where);
   const debouncedWherePreview = useDebounce(
-    (predicate: string) => previewQuery(tabId, { mode: "where", predicate, sort: [] }),
+    (predicate: string) => previewQuery(tabId, { mode: "where", predicate, sort }),
     200,
   );
 
@@ -150,7 +151,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
 
   const applyWhere = () => {
     if (!localWhere.trim()) return;
-    applyQuery(tabId, { mode: "where", predicate: localWhere, sort: [] });
+    applyQuery(tabId, { mode: "where", predicate: localWhere, sort });
   };
 
   const applySql = () => {

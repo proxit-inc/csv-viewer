@@ -184,6 +184,9 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 generation: outcome.generation,
                 resultView: outcome,
                 queryStatus: { state: "idle" },
+                // A sql result has the order its query gave it. Keeping the
+                // old sort would re-sort it on the next filter.
+                sort: outcome.description === "sql" ? [] : t.sort,
                 // Hits are cell coordinates into whatever view was active
                 // when the search ran — they no longer line up once the
                 // view changes underneath them.

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use duckdb::{Connection, InterruptHandle};
 
 use crate::{
-    commands::view::{self, BASE_TABLE, RESULT_TABLE, SRC_ROW_ID},
+    commands::view::{self, BASE_TABLE, RESULT_TABLE, SRC_ROW_ID, UNSORTED_ROW_ID},
     sql,
     state::{DuckDBState, ResultView, TabSession},
     types::{CsvError, QueryOutcome, QueryPreview, QueryRequest},
@@ -75,11 +75,7 @@ async fn run_with_timeout<T>(
 where
     T: Send + 'static,
 {
-    let interrupt_handle = {
-        let conn = session.conn.lock().unwrap();
-        conn.interrupt_handle()
-    };
-    let watchdog = Watchdog::start(interrupt_handle, timeout_ms);
+    let watchdog = Watchdog::start(Arc::clone(&session.interrupt_handle), timeout_ms);
 
     let result = tauri::async_runtime::spawn_blocking(move || f(&session))
         .await
@@ -181,6 +177,9 @@ fn in_transaction<T>(
 /// - `table == csv_data`: `csv_data`'s own ordinal is renamed to `SRC_ROW_ID`.
 /// - `table == csv_result`: any `SRC_ROW_ID` the view already carries passes
 ///   through unchanged via `SELECT *`.
+///
+/// `sort` is the complete sort wanted, not a change to the current one: an
+/// empty `sort` puts the rows back in their order from before any sorting.
 pub(crate) fn build_inner_sql(
     conn: &Connection,
     table: &str,
@@ -197,11 +196,34 @@ pub(crate) fn build_inner_sql(
                 String::new()
             };
 
+            let already_sorted = view::raw_columns(conn, table)?
+                .iter()
+                .any(|c| c == UNSORTED_ROW_ID);
+            let unsorted_order = if already_sorted {
+                UNSORTED_ROW_ID
+            } else {
+                ordinal
+            };
+            let (exclude, unsorted_select) = match (sort.is_empty(), already_sorted) {
+                (true, true) => (
+                    format!("\"{ordinal_q}\", \"{UNSORTED_ROW_ID}\""),
+                    String::new(),
+                ),
+                (false, false) => (
+                    format!("\"{ordinal_q}\""),
+                    format!(", \"{ordinal_q}\" AS \"{UNSORTED_ROW_ID}\""),
+                ),
+                _ => (format!("\"{ordinal_q}\""), String::new()),
+            };
+
             let mut sql = format!(
-                "SELECT * EXCLUDE (\"{ordinal_q}\"){src_select} FROM {table} WHERE ({predicate})"
+                "SELECT * EXCLUDE ({exclude}){src_select}{unsorted_select} \
+                 FROM {table} WHERE ({predicate})"
             );
 
-            if !sort.is_empty() {
+            if sort.is_empty() {
+                sql.push_str(&format!(" ORDER BY \"{unsorted_order}\""));
+            } else {
                 let display_cols = view::display_columns(conn, table)?;
                 let mut clauses = Vec::with_capacity(sort.len());
                 for spec in sort {
@@ -347,6 +369,14 @@ pub(crate) fn apply(session: &TabSession, req: &QueryRequest) -> Result<QueryOut
         // old table while the new one is being computed. A `DROP` here
         // would destroy that source out from under the CTAS.
         run_with_quote_hint(&inner, || conn.execute_batch(&ctas))?;
+
+        // `SELECT * FROM csv_result` carries the previous view's unsorted
+        // order along, but a sql result defines a new order of its own.
+        if matches!(req, QueryRequest::Sql { .. }) {
+            conn.execute_batch(&format!(
+                "ALTER TABLE {RESULT_TABLE} DROP COLUMN IF EXISTS \"{UNSORTED_ROW_ID}\""
+            ))?;
+        }
 
         let raw_count: usize =
             conn.query_row(&format!("SELECT COUNT(*) FROM {RESULT_TABLE}"), [], |r| {
@@ -982,6 +1012,79 @@ mod tests {
         // same chaining semantics as any other apply), not reset to all 100
         // rows.
         assert!(outcome.total_rows > 0 && outcome.total_rows < 100);
+    }
+
+    /// First-column values of the whole current view, top to bottom.
+    fn first_column(session: &TabSession, rows: usize) -> Vec<String> {
+        get_range_for_session(session, 0, rows)
+            .unwrap()
+            .rows
+            .into_iter()
+            .map(|mut r| r.remove(0))
+            .collect()
+    }
+
+    fn numbers_session() -> TabSession {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE csv_data AS \
+             SELECT * FROM (VALUES (0, '9'), (1, '100'), (2, '10'), (3, '50')) AS t(__row_id, n)",
+        )
+        .unwrap();
+        TabSession::new(conn, 4, vec!["n".to_string()])
+    }
+
+    #[test]
+    fn clearing_a_sort_restores_file_order_and_keeps_the_filter() {
+        let session = numbers_session();
+        apply(&session, &sorted_where_req("1=1", "n", false)).unwrap();
+        apply(&session, &sorted_where_req("n::INT < 100", "n", true)).unwrap();
+        assert_eq!(first_column(&session, 3), ["50", "10", "9"]);
+
+        let outcome = apply(&session, &where_req("1=1")).unwrap();
+        assert_eq!(outcome.columns, ["n"]);
+        assert_eq!(first_column(&session, 3), ["9", "10", "50"]);
+    }
+
+    #[test]
+    fn clearing_a_sort_restores_a_sql_results_own_order() {
+        let session = numbers_session();
+        // Sorted first, so the sql query sees (and must not keep) that
+        // view's unsorted order.
+        apply(&session, &sorted_where_req("1=1", "n", false)).unwrap();
+        let by_text = sql_req("SELECT * FROM csv_result ORDER BY n DESC");
+        apply(&session, &by_text).unwrap();
+        assert_eq!(first_column(&session, 4), ["9", "50", "100", "10"]);
+
+        apply(&session, &sorted_where_req("1=1", "n", false)).unwrap();
+        assert_eq!(first_column(&session, 4), ["9", "10", "50", "100"]);
+        apply(&session, &where_req("1=1")).unwrap();
+        assert_eq!(first_column(&session, 4), ["9", "50", "100", "10"]);
+    }
+
+    #[test]
+    fn selecting_everything_from_csv_result_shows_no_internal_columns() {
+        let session = numbers_session();
+        apply(&session, &where_req("n::INT < 100")).unwrap();
+        let select_all = sql_req("SELECT * FROM csv_result");
+        // Twice: the second query reads a view that a sql query produced.
+        for _ in 0..2 {
+            let outcome = apply(&session, &select_all).unwrap();
+            assert_eq!(outcome.columns, ["n"]);
+            assert!(outcome.has_source_row_id);
+        }
+        assert_eq!(first_column(&session, 3), ["9", "10", "50"]);
+    }
+
+    #[test]
+    fn preview_reports_busy_while_the_connection_is_in_use() {
+        let session = Arc::new(numbers_session());
+        let conn = Arc::clone(&session.conn);
+        let _apply_in_progress = conn.lock().unwrap();
+        let result = tauri::async_runtime::block_on(run_with_timeout(session, 5_000, |s| {
+            preview(s, &where_req("1=1"), 1)
+        }));
+        assert!(result.unwrap().busy);
     }
 
     #[test]

@@ -66,20 +66,16 @@ describe("files", () => {
     expect(await app.statusBar()).toMatch(/^Ready\s+100 rows total\s+1 tab\s+v/);
   });
 
-  app.knownBug(
-    "F12 shows the file name in the window title",
-    /Received: "CSV Viewer"/,
-    async () => {
-      await app.openFile(app.testData("small.csv"));
-      await app.eventually(
-        () =>
-          browser.tauri.execute(({ core }) =>
-            core.invoke<string>("plugin:window|title", { label: "main" }),
-          ),
-        "small.csv — CSV Viewer",
-      );
-    },
-  );
+  it("F12 shows the file name in the window title", async () => {
+    await app.openFile(app.testData("small.csv"));
+    await app.eventually(
+      () =>
+        browser.tauri.execute(({ core }) =>
+          core.invoke<string>("plugin:window|title", { label: "main" }),
+        ),
+      "small.csv — CSV Viewer",
+    );
+  });
 
   it("F06 detects tab and semicolon delimiters", async () => {
     await app.openFile(app.testData("tab_delimited.tsv"));

@@ -62,7 +62,7 @@ describe("sql query", () => {
     await app.eventually(() => app.sqlEditor().getText(), "SELECT csv_data.amount");
   });
 
-  app.knownBug("Q10 completes unqualified column names", /Received: false/, async () => {
+  it("Q10 completes unqualified column names", async () => {
     await completeAtEnd("SELECT * FROM csv_data WHERE am");
     await app.eventually(async () => (await completions()).includes("amount"), true, 3_000);
   });
@@ -103,16 +103,23 @@ describe("sql query", () => {
     await app.expectText("Query timed out after 10000 ms", 15_000);
   });
 
-  app.knownBug(
-    "Q09 shows a busy preview while a query is applying",
-    /Received: false/,
-    async () => {
-      await app.applySql("SELECT count(*) FROM range(1000000) a, range(1000000) b");
-      await app.expectText("Applying…");
-      await app.typeSql("SELECT 1");
-      await app.expectText("Busy…", 5_000);
-    },
-  );
+  it("Q09 shows a busy preview while a query is applying", async () => {
+    await app.applySql("SELECT count(*) FROM range(1000000) a, range(1000000) b");
+    await app.expectText("Applying…");
+    await app.typeSql("SELECT 1");
+    await app.expectText("Busy…", 5_000);
+  });
+
+  it("Q11 shows only the file's columns for SELECT * FROM csv_result", async () => {
+    await app.mode("Where").click();
+    await app.applyWhere("city = 'Tokyo'");
+    await app.expectResultBar("6 rows → filtered (3 rows)");
+    await app.mode("SQL").click();
+    await app.applySql("SELECT * FROM csv_result");
+    await app.expectResultBar("6 rows → sql (3 rows)");
+    await app.eventually(app.headers, ["id", "name", "city", "amount"]);
+    await app.expectColumn("#", ["1", "3", "5"]);
+  });
 
   it("Q08 keeps separate drafts per mode", async () => {
     await app.typeSql("SELECT 1");

@@ -2,6 +2,9 @@ import { useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { AppAction, PreviewState, QueryOutcome, QueryRequest } from "../types";
 
+// How soon to retry a preview that was skipped because an apply was running.
+const BUSY_RETRY_MS = 300;
+
 export function useQuery(dispatch: React.Dispatch<AppAction>) {
   // Persisted across renders (unlike a plain closure variable) so a preview
   // response arriving after a newer one was requested can still be detected
@@ -40,6 +43,11 @@ export function useQuery(dispatch: React.Dispatch<AppAction>) {
         type: "QUERY_PREVIEW_UPDATE",
         payload: { tabId, preview: { ...preview, error: null } },
       });
+      if (preview.busy) {
+        setTimeout(() => {
+          if (requestId === latestRequestIdRef.current) previewQuery(tabId, request);
+        }, BUSY_RETRY_MS);
+      }
     } catch (err) {
       if (requestId !== latestRequestIdRef.current) return;
       const msg = err instanceof Error ? err.message : String(err);

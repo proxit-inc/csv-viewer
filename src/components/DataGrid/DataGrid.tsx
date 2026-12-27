@@ -4,6 +4,7 @@ import {
   ModuleRegistry,
   CellStyleModule,
   ColumnApiModule,
+  ColumnAutoSizeModule,
   InfiniteRowModelModule,
   RenderApiModule,
   ScrollApiModule,
@@ -22,6 +23,7 @@ import { createDatasource } from "./datasource";
 //   InfiniteRowModelModule — `rowModelType="infinite"` below
 //   CellStyleModule        — the `cellStyle` entries in `columnDefs`
 //   ColumnApiModule        — `api.getColumnState()` in `handleSortChanged`
+//   ColumnAutoSizeModule   — auto-fit when a header edge is double-clicked
 //   RenderApiModule        — `api.refreshCells()` on search-hit changes
 //   ScrollApiModule        — `api.ensureIndexVisible()` / `api.getVerticalPixelRange()`
 // Adding an api call or grid option here may need another module; DataGrid.test.tsx
@@ -30,6 +32,7 @@ ModuleRegistry.registerModules([
   InfiniteRowModelModule,
   CellStyleModule,
   ColumnApiModule,
+  ColumnAutoSizeModule,
   RenderApiModule,
   ScrollApiModule,
 ]);

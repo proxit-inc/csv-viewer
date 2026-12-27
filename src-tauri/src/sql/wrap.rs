@@ -49,11 +49,14 @@ pub(crate) fn wrap_select(user_sql: &str, limit: usize) -> Result<String, CsvErr
 /// validated as a single statement before being returned. `__view_row_id` is
 /// deliberately distinct from `csv_data`'s own `__row_id` so a plain
 /// `SELECT * FROM csv_data` as `inner_sql` doesn't collide with it (see
-/// docs/SEARCH_ARCHITECTURE.md §2-4).
+/// docs/SEARCH_ARCHITECTURE.md §2-4). A `__view_row_id` that `inner_sql` itself
+/// returns (`SELECT * FROM csv_result`) is left out: DuckDB would rename the
+/// duplicate to `__view_row_id_1`, which users would see as a column.
 pub(crate) fn wrap_ctas(inner_sql: &str) -> Result<String, CsvError> {
     let sql = format!(
         "CREATE OR REPLACE TABLE {RESULT_TABLE} AS \
-         SELECT (row_number() OVER () - 1) AS \"{view_row_id}\", * \
+         SELECT (row_number() OVER () - 1) AS \"{view_row_id}\", \
+         COLUMNS(lambda c: c != '{VIEW_ROW_ID}') \
          FROM ({inner_sql}) LIMIT {limit}",
         view_row_id = quote_ident(VIEW_ROW_ID),
         limit = MAX_RESULT_ROWS + 1
