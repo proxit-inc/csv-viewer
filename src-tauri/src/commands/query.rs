@@ -81,7 +81,6 @@ where
         .await
         .map_err(|e| CsvError::QueryError {
             message: format!("internal task error: {e}"),
-            position: None,
         })?;
 
     let timed_out = watchdog.stop();
@@ -146,8 +145,7 @@ impl Watchdog {
 }
 
 /// Runs `f` inside an explicit `BEGIN`/`COMMIT`/`ROLLBACK`, rolling back on
-/// any `Err`. Used for both `apply` (commit on success) and `preview`
-/// (caller always returns before the rollback path — see `preview` below).
+/// any `Err`. `preview` doesn't use this: it must always roll back.
 fn in_transaction<T>(
     conn: &Connection,
     f: impl FnOnce(&Connection) -> Result<T, CsvError>,
@@ -230,7 +228,6 @@ pub(crate) fn build_inner_sql(
                     if !display_cols.iter().any(|c| c == &spec.column) {
                         return Err(CsvError::QueryError {
                             message: format!("unknown sort column: {}", spec.column),
-                            position: None,
                         });
                     }
                     let quoted = view::quote_ident(&spec.column);
@@ -238,8 +235,7 @@ pub(crate) fn build_inner_sql(
                     // The column is app-generated SQL (the user clicked a
                     // header, they didn't type this), so it's safe to numify
                     // it here in a way user-authored WHERE predicates
-                    // deliberately are not (see docs/SEARCH_ARCHITECTURE.md
-                    // §8's two-track VARCHAR policy): every column is
+                    // deliberately are not: every column is
                     // VARCHAR (`all_varchar=true` at load), so an unadorned
                     // `ORDER BY "value"` would sort "100.5" before "9" —
                     // lexicographically, not numerically. `TRY_CAST` yields
@@ -343,10 +339,7 @@ fn run_with_quote_hint<T>(
             return err;
         };
         match friendly_message_for_double_quoted_string(message, original_sql) {
-            Some(message) => CsvError::QueryError {
-                message,
-                position: None,
-            },
+            Some(message) => CsvError::QueryError { message },
             None => err,
         }
     })
@@ -392,7 +385,7 @@ pub(crate) fn apply(session: &TabSession, req: &QueryRequest) -> Result<QueryOut
         }
 
         // Catalog assertion: confirm the query didn't mutate csv_data itself
-        // (e.g. via a bypass of the Step 2a gate). DuckDB's transactional
+        // (e.g. via a bypass of `assert_single_statement`). DuckDB's transactional
         // DDL means an early return here rolls back the CTAS/DELETE above
         // too, not just this check.
         let base_rows: usize =
@@ -402,7 +395,6 @@ pub(crate) fn apply(session: &TabSession, req: &QueryRequest) -> Result<QueryOut
         if base_rows != session.base_total_rows {
             return Err(CsvError::QueryError {
                 message: "query modified the source table".into(),
-                position: None,
             });
         }
 
@@ -450,7 +442,7 @@ pub(crate) fn preview(
         Err(_) => {
             // A long-running apply_query is holding the connection. Tell the
             // frontend to keep showing its last successful preview rather
-            // than queuing behind it (see docs/SEARCH_ARCHITECTURE.md §5.1).
+            // than queuing behind it (see docs/SEARCH_ARCHITECTURE.md §3-3).
             return Ok(QueryPreview {
                 request_id,
                 columns: vec![],
@@ -465,7 +457,7 @@ pub(crate) fn preview(
     let wrapped = sql::wrap_select(&inner, PREVIEW_ROWS)?;
 
     // Always rolled back, as defense in depth (docs/SEARCH_ARCHITECTURE.md
-    // §1 decision 5) — DDL/DML can't appear in `wrap_select`'s `FROM (...)`
+    // §4-2) — DDL/DML can't appear in `wrap_select`'s `FROM (...)`
     // subquery position at all, so this mainly guards against a future
     // relaxation of that shape rather than anything reachable today. Note
     // this does NOT roll back every possible side effect: DuckDB sequences

@@ -46,7 +46,7 @@ pub struct TabSession {
     generation: AtomicU64,
     /// Row count of `csv_data` captured at load time, used by `apply_query`'s
     /// post-execution catalog check to detect a query that mutated the
-    /// source table (see docs/SEARCH_ARCHITECTURE.md §1 decision 5).
+    /// source table (see docs/SEARCH_ARCHITECTURE.md §4-2).
     pub base_total_rows: usize,
     pub base_columns: Vec<String>,
 }

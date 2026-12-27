@@ -146,7 +146,7 @@ fn get_data_range_in(
 }
 
 /// Fetches from `csv_data` directly — a thin shim over `get_data_range_in`
-/// kept for the existing test suite (generation 0, `csv_data`'s own
+/// for the tests (generation 0, `csv_data`'s own
 /// `__row_id` doubling as the source-row-id column since there's no view
 /// pipeline narrowing anything).
 #[cfg(test)]

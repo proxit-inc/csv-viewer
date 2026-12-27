@@ -45,7 +45,6 @@
 
   /* Accent */
   --col-accent: #2563eb;
-  --col-accent-light: #eff6ff;
   --col-accent-hover: #1d4ed8;
 
   /* Grid */
@@ -53,7 +52,6 @@
   --col-row-odd: #fafafa;
   --col-row-even: #ffffff;
   --col-row-hover: #f0f5ff;
-  --col-row-selected: #dbeafe;
   --col-row-num: #f5f5f5;
   --col-cell-border: #e8e8e8;
 
@@ -65,7 +63,6 @@
   --h-header-row: 34px;
   --h-data-row: 28px;
   --h-statusbar: 24px;
-  --w-row-num: 52px;
 }
 
 * {

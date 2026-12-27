@@ -10,7 +10,7 @@ use crate::types::{strip_location_trailer, CsvError};
 /// connection: `duckdb::Connection`'s raw handle is a private field with no
 /// public accessor, so there is no way to reach a tab's own
 /// `duckdb_connection` for this purpose (see
-/// docs/SEARCH_ARCHITECTURE.md Rev.3 correction C2). `duckdb_extract_statements`
+/// docs/SEARCH_ARCHITECTURE.md §4-2(a)). `duckdb_extract_statements`
 /// is parse-only — it never touches a catalog or binds parameters — so
 /// counting against this connection (which has no `csv_data` table at all)
 /// is equivalent to counting against the tab's own connection; the
@@ -101,7 +101,6 @@ struct ExtractOutcome {
 fn extract_statements(sql: &str) -> Result<ExtractOutcome, CsvError> {
     let query = CString::new(sql).map_err(|_| CsvError::QueryError {
         message: "query contains an embedded NUL byte".into(),
-        position: None,
     })?;
 
     let parser = PARSER.get_or_init(|| Mutex::new(ParserConn::new()));
@@ -160,11 +159,8 @@ pub(crate) fn statement_count(sql: &str) -> Result<usize, CsvError> {
 /// For a parse failure (`count == 0`), DuckDB's own parser error text is
 /// surfaced directly rather than a generic "found 0" message: this
 /// validator's rejection is the *only* place a parse failure is ever
-/// reported to the user. An earlier version of this comment assumed the
-/// real syntax error would surface later from `Connection::prepare()` — but
-/// `wrap_ctas`/`wrap_select` call this function and return `Err` *before*
-/// the string ever reaches `prepare()`, so for `count == 0` there is no
-/// "later"; the count-only message was the only thing the user ever saw.
+/// reported to the user. `wrap_ctas`/`wrap_select` return its `Err` *before*
+/// the string ever reaches `Connection::prepare()`.
 pub(crate) fn assert_single_statement(sql: &str) -> Result<(), CsvError> {
     let outcome = extract_statements(sql)?;
     match outcome.count {
@@ -173,13 +169,11 @@ pub(crate) fn assert_single_statement(sql: &str) -> Result<(), CsvError> {
             message: outcome
                 .error_text
                 .unwrap_or_else(|| "could not parse SQL".to_string()),
-            position: None,
         }),
         n => Err(CsvError::QueryError {
             message: format!(
                 "only one SQL statement is allowed (found {n} — check for a stray semicolon)"
             ),
-            position: None,
         }),
     }
 }

@@ -1,20 +1,20 @@
-# CSV Viewer — Search & SQL Architecture Proposal
+# CSV Viewer — Search & SQL Architecture
 
-> **Language note:** This document is written in Japanese. For the existing Phase 1 architecture see [`ARCHITECTURE.md`](ARCHITECTURE.md) / [`IMPLEMENTATION.md`](IMPLEMENTATION.md).
+> **Language note:** This document is written in Japanese. For the current architecture see [`ARCHITECTURE.md`](ARCHITECTURE.md).
 >
-> **Summary (EN):** Architecture proposal for extending the current text-only search (`search_csv`, per-column `LIKE` loop) with a WHERE-clause filter mode and a raw-SQL query mode against the per-tab in-memory DuckDB `csv_data` table. Introduces a backend "view pipeline" (`csv_result` materialized table + `generation` counter) shared by search, the planned Phase 2 sort/filter, and future SQL search, so all three land on one mechanism instead of three. Includes a from-scratch security review: the originally proposed "single-statement `prepare()`" safety boundary was verified against the actual `duckdb-rs` crate source and found to be ineffective (intermediate statements in a multi-statement input are executed before the final statement is prepared) — see §4 for the corrected mitigation. Status: **proposal / not yet implemented**. Step 1 (backend refactor of existing text search into a single query) carries no user-visible change and no new risk; later steps are gated as described in §5.
+> **Summary (EN):** Architecture proposal for extending the current text-only search (`search_csv`, per-column `LIKE` loop) with a WHERE-clause filter mode and a raw-SQL query mode against the per-tab in-memory DuckDB `csv_data` table. Introduces a backend "view pipeline" (`csv_result` materialized table + `generation` counter) shared by search, the planned Phase 2 sort/filter, and future SQL search, so all three land on one mechanism instead of three. Includes a from-scratch security review: the originally proposed "single-statement `prepare()`" safety boundary was verified against the actual `duckdb-rs` crate source and found to be ineffective (intermediate statements in a multi-statement input are executed before the final statement is prepared) — see §4 for the corrected mitigation. Status: **implemented** (Steps 1–5 in §5). Kept as the design record: where it differs from the code, the code and `ARCHITECTURE.md` win.
 
 ---
 
-# CSV Viewer 検索機能アーキテクチャ提案（SQL検索を含む）
+# CSV Viewer 検索機能アーキテクチャ（SQL検索を含む）
 
 **バージョン**: Rev.2
 **作成日**: 2026年8月
-**ステータス**: 提案（未実装）
+**ステータス**: 実装済み。設計時の提案と判断理由の記録として残している。現在の実装と違う点は「実装メモ」に書き、最新の構成は [`ARCHITECTURE.md`](ARCHITECTURE.md) とコードを正とする。
 
-## 背景
+## 背景（提案時点）
 
-現在の検索機能（⌘F）は `src-tauri/src/commands/search.rs` の `search_csv` が、列ごとに `LIKE` クエリを逐次実行し `(row, column)` のヒット一覧を返す方式。Phase 2 として計画されているソート・フィルタは `Toolbar.tsx` に disabled のボタンとして存在するのみで未実装。
+当時の検索機能（⌘F）は `src-tauri/src/commands/search.rs` の `search_csv` が、列ごとに `LIKE` クエリを逐次実行し `(row, column)` のヒット一覧を返す方式。Phase 2 として計画されているソート・フィルタは `Toolbar.tsx` に disabled のボタンとして存在するのみで未実装。
 
 本ドキュメントは、[DuckDB Instant SQL / Local UI](https://dev.classmethod.jp/articles/instant-sql-duckdb-local-ui/) を参考に、検索機能へ SQL（WHERE句フィルタ・生SQL）対応を追加するための設計を提案する。設計は Opus モデルによる初期提案を Fable モデルが独立レビューし、実装クレートのソースコード検証に基づく修正を反映した Rev.2。
 
@@ -103,6 +103,8 @@ pub struct ResultView {
 pub struct DuckDBState { pub tabs: Mutex<HashMap<String, Arc<TabSession>>> }
 ```
 
+**実装メモ**：`generation`は`TabSession`側に置いた（`csv_data`の表示中も使うため）。`ResultView`は`table`／`total_rows`／`src_row_id_col`だけを持つ。`TabSession`には`interrupt_handle`／`base_total_rows`／`base_columns`を加えた。
+
 ### 2-2. 新規・変更IPCコマンド
 
 ```rust
@@ -123,7 +125,7 @@ pub enum QueryRequest { Where { predicate: String, sort: Vec<SortSpec> }, Sql { 
 
 ```rust
 pub fn get_csv_data_range(tab_id: String, start_row: usize, end_row: usize,
-                          generation: u64, state: State<DuckDBState>) -> Result<DataRange, String>
+                          generation: u64, state: State<DuckDBState>) -> Result<DataRange, CommandError>
 ```
 
 `key={tabId}:{generation}`でAG-Gridインスタンスを再作成する設計を採るため、旧グリッドのコールバックはAG-Grid側で実質無視され、既存`datasource.ts`の`latestReqId`ガードも既にレースを潰している。サーバ側でgeneration不一致を**エラーとして返す**設計は、`failCallback`経由のAG-Gridリトライや`SET_ERROR`の誤発火を誘発しかねない。
@@ -146,13 +148,13 @@ FROM ( <ユーザークエリ> )
 LIMIT 1000001;   -- MAX_RESULT_ROWS + 1 でtruncated検出（後述、外側LIMITは防御目的ではない）
 ```
 
-`has_source_row_id`は結果列に（`csv_data`由来の）`__row_id`が残っているかを実行後に見るだけで判定する（AST解析しない。`SELECT *`なら残る、`GROUP BY`なら消える）。`where`モードでは引き続き元の`__row_id`を`__src_row_id`として持ち回す。
+`has_source_row_id`は結果列に（`csv_data`由来の）`__row_id`が残っているかを実行後に見るだけで判定する（AST解析しない。`SELECT *`なら残る、`GROUP BY`なら消える）。`where`モードでは引き続き元の`__row_id`を`__src_row_id`として持ち回す。ソートした`csv_result`は、ソート前の並びも`__unsorted_row_id`として持つ（ソートの解除で戻すため）。
 
-メモリは最悪ケース（全行マッチ）で`csv_data`+`csv_result`の2倍。100k行なら200MB目標に余裕があるが、新結果作成前に古い`csv_result`をDROPする。将来100万行規模を扱う場合は要再検討。
+メモリは最悪ケース（全行マッチ）で`csv_data`+`csv_result`の2倍。100k行なら200MB目標に余裕があるが、古い`csv_result`は事前にDROPしない（絞り込みを重ねるとき、新しい結果の計算中も元の`csv_result`を読むため、`CREATE OR REPLACE TABLE`で置き換える）。将来100万行規模を扱う場合は要再検討。
 
 ### 2-5. テキスト検索の単一クエリ化
 
-N回の逐次クエリを1クエリに畳む。全列VARCHARのため`CAST`は不要。
+N回の逐次クエリを1クエリに畳む。
 
 ```sql
 WITH exploded AS (
@@ -164,11 +166,13 @@ SELECT rn, col FROM exploded WHERE val LIKE $1 ESCAPE '\' ORDER BY rn, col LIMIT
 
 1スキャン・1往復。並び替え/打ち切りをエンジン側で行うため列偏りバグも消える。列名は現状どおり`"`二重化でエスケープ、パターンはバインドパラメータのまま。`unnest`のzip展開が期待通りでない場合のフォールバックは「列ごとのSELECTを`UNION ALL`で1ステートメントに連結」。実装時に両方を計測して選択する。検索対象は**現在のビュー**（`csv_result`があればそちら）にすることで、フィルタ後の検索が自然に動作する。`SearchResponse`に`truncated: bool`を追加。
 
+**実装メモ**：計測の結果、列が多い表で速い`UNION ALL`方式を採用した。`csv_result`はVARCHAR以外の列も持つため、各列を`CAST(... AS VARCHAR)`して比べる。
+
 ### 2-6. Send/Sync とタイムアウト・キャンセル（実クレート検証済み）
 
-実際にプロジェクトが使う`duckdb`クレート（`duckdb-1.10502.0`）のソースを直接確認した結果：
+実際にプロジェクトが使う`duckdb`クレート（検証時は`duckdb-1.10502.0`）のソースを直接確認した結果：
 
-- `src/lib.rs:240`に`unsafe impl Send for Connection {}`が明示されている。**CLAUDE.mdの「`Connection` is not `Send`」は誤記で、正しくは`!Sync`。** `Arc<Mutex<Connection>>` + `spawn_blocking`によるasync化は技術的に妥当。
+- `src/lib.rs:240`に`unsafe impl Send for Connection {}`が明示されている。`!Sync`ではあるが、`Arc<Mutex<Connection>>` + `spawn_blocking`によるasync化は技術的に妥当。
 - `Connection::interrupt_handle() -> Arc<InterruptHandle>`が存在し、`InterruptHandle: Send + Sync`（`inner_connection.rs:300-301`）。クエリ実行中でもMutexを握ったまま、別スレッドのウォッチャーからハンドル経由でinterrupt可能。
 
 ```rust
@@ -189,11 +193,11 @@ let handle = conn.interrupt_handle();
 | バンドル | core + `@codemirror/lang-sql`で~60–80KB gz | ~1MB gz超 + Web Worker群 |
 | 初期化 | 数ms | 数十〜数百ms、worker起動あり |
 
-起動2秒・メモリ200MBという目標を持つ「軽量CSVビューア」にMonacoは明確に過剰。`import()`で遅延ロードし、SQLモードを初めて開くまでコストを払わない構成にする。`@codemirror/lang-sql`の`schema`オプションに`{csv_data: metadata.headers}`を渡すだけで列名補完が効く（実装コストほぼゼロで効果大）。Step 2（`where`モード、1行入力）は素の`<input>`のままでよく、CodeMirrorはStep 3で導入。
+起動2秒・メモリ200MBという目標を持つ「軽量CSVビューア」にMonacoは明確に過剰。`import()`で遅延ロードし、SQLモードを初めて開くまでコストを払わない構成にする。`@codemirror/lang-sql`の`schema`オプションに`{csv_data: metadata.headers}`を渡すだけで列名補完が効く（実装コストほぼゼロで効果大）。実装では`csv_result`の列も渡し、`defaultTable`で表名なしの補完も有効にしている。Step 2（`where`モード、1行入力）は素の`<input>`のままでよく、CodeMirrorはStep 3で導入。
 
 ### 3-2. 状態設計
 
-`CsvTab`に`searchMode`／`queryDraft`／`query`／`queryStatus`／`resultView`／`preview`を追加。アクション：`SEARCH_MODE_SET`／`QUERY_DRAFT_SET`／`QUERY_PREVIEW_UPDATE`／`QUERY_RUN_START/SUCCESS/ERROR`／`QUERY_CLEAR`。
+`CsvTab`に`searchMode`／`queryDrafts`（where／sql別）／`queryStatus`／`resultView`／`preview`／`sort`／`queryHistory`を追加。アクション：`SEARCH_MODE_SET`／`QUERY_DRAFT_SET`／`QUERY_PREVIEW_UPDATE`／`QUERY_RUN_START/SUCCESS/ERROR`／`QUERY_CLEAR`。
 
 **併せて`AppState.isSearchOpen`をタブごと（`CsvTab.isSearchOpen`）へ移すことを推奨** — SQLパネルの開閉はタブ固有のはずで、グローバルのままだとタブ切替のたびに他タブのSQLパネルが開く挙動になる。Step 2で同時に直す。
 
@@ -237,7 +241,7 @@ sequenceDiagram
 4. `#`列は`row_ids`があれば元ファイル行番号、なければ結果内序数
 5. ハイライトは現在のビューに対して検索するので無変更で動作
 
-グリッド上部に薄い**結果バー**（`1,234 rows · 42 ms · filtered` + Resetボタン + 打ち切り警告）を追加。プレビューはエディタ直下の別パネル（先頭100行）に出し、本体グリッドはコミット後に変える方式を推奨（本体を打鍵中に書き換えるとスクロール位置が飛ぶ）。
+グリッド上部に薄い**結果バー**（`100,000 rows → filtered (1,234 rows) · 42ms` + Resetボタン + 打ち切り警告）を追加。プレビューはエディタ直下の別パネル（先頭100行）に出し、本体グリッドはコミット後に変える方式を推奨（本体を打鍵中に書き換えるとスクロール位置が飛ぶ）。
 
 ### 3-5. Phase 2のソート/フィルタとの関係
 
@@ -289,12 +293,14 @@ fn assert_single_statement(sql: &str) -> Result<(), CsvError> {
     let count = unsafe { /* duckdb_extract_statements 呼び出し */ };
     if count != 1 {
         return Err(CsvError::QueryError {
-            message: "複数のSQL文は実行できません".into(), position: None
+            message: "複数のSQL文は実行できません".into()
         });
     }
     Ok(())
 }
 ```
+
+**実装メモ**：`duckdb::ffi`から呼ぶため、`libduckdb-sys`への直接の依存は加えていない。`duckdb::Connection`は内部のハンドルを公開していないので、タブの接続ではなく解析専用の別の接続を使う。
 
 これをラッピングの**前**に必ず通す。`prepare()`自体を安全境界だと信用しない。
 
@@ -307,19 +313,19 @@ SET enable_external_access = false;  -- ファイル/HTTP読み書き、拡張�
 SET lock_configuration = true;       -- ユーザークエリからの再有効化を禁止
 ```
 
-`read_csv`/`ATTACH`（ファイル）/`httpfs`/`INSTALL`・`LOAD`を封じ、「ネットワーク通信なし」の製品保証をエンジンレベルでも担保する。ただし(a)の穴がある限り、in-memory内の`DROP`/`CREATE`自体は防げない点に注意（ローカル単独アプリのため実害は「そのタブのデータ破壊」に留まる）。
+`read_csv`/`ATTACH`（ファイル）/`httpfs`/`INSTALL`・`LOAD`を封じ、「ネットワーク通信なし」の製品保証をエンジンレベルでも担保する。in-memory内の`DROP`/`CREATE`はこの設定では防げないため、(a)で防ぐ。加えて、適用後に`csv_data`の行数が変わっていないことを確かめ、変わっていればロールバックする。
 
 **(d) `sqlparser-rs`は非採用**：DuckDB方言（`SELECT * EXCLUDE`、`QUALIFY`、`PIVOT`等）を`GenericDialect`は完全にはパースできず、正当なクエリを誤って拒否するリスクがある。セキュリティ境界としてではなくUX目的でも第1段階では導入せず、DuckDBのエラーメッセージをそのまま返す（`LINE 1: ... ^`形式で位置も出るため十分正確）。
 
-**(e) CTE（`WITH ... SELECT`）のラップ互換性は実装時に要検証**：括弧内サブクエリで`WITH`が使えるかを実装着手時にテストで確認する。通らない場合は先頭`WITH`を検出する特別扱いが必要。
+**(e) CTE（`WITH ... SELECT`）**：括弧内のサブクエリでもそのまま使えることをテストで確認済み。特別扱いは不要。
 
 ### 4-3. エラー表面
 
-`search.rs`が生`String`を返している現状を、既存の`types::CsvError`に寄せる。SQL用にvariantを追加：
+backend内部のエラーは`types::CsvError`に寄せる。IPC境界では、`get_csv_data_range`だけが`CommandError { code, message }`を、ほかは`String`を返す。SQL用にvariantを追加：
 
 ```rust
 #[error("Invalid query: {message}")]
-QueryError { message: String, position: Option<usize> },
+QueryError { message: String },
 #[error("Query timed out after {0} ms")]
 QueryTimeout(u64),
 ```
@@ -328,7 +334,7 @@ SQLの構文エラーは入力中に常時起きるため、**グローバルな
 
 ---
 
-## 5. 移行・段階計画
+## 5. 移行・段階計画（実施済み）
 
 ```mermaid
 flowchart LR
@@ -359,7 +365,9 @@ Step 2.5を独立ステップとして新設したのは、安全性に関する
 
 ---
 
-## 6. 判断が分かれる論点（要フィードバック）
+## 6. 判断が分かれた論点
+
+**結論**：1＝専用パネル、2＝実体化、3＝入れない、4＝非対応、5＝低レベルAPI、6＝残す。
 
 1. **プレビューの出し先**：エディタ下の専用パネル（推奨）か、本体グリッドを直接書き換えるか。後者のほうがInstant SQLに忠実だがスクロール位置が飛ぶ。
 2. **結果の実体化 vs VIEW**：実体化を推奨（ページング安定・COUNT高速）だが最悪ケースでメモリ2倍。100k行なら問題ないが、将来100万行を扱うなら再検討が必要。
@@ -367,14 +375,6 @@ Step 2.5を独立ステップとして新設したのは、安全性に関する
 4. **タブ横断JOIN**：現在の「タブ=独立コネクション」を諦めれば実現できるが、Step 2のメモリ解放モデル（タブを閉じたら即解放）が崩れる。今回は非対応。
 5. **`duckdb_extract_statements`をどこで検証するか**：Rust側で`libduckdb-sys`の低レベルFFIを直接叩く実装コストが発生する。代替として「セミコロン区切りで文字列split → 空白除去後の要素数が1か」という簡易ヒューリスティックで一旦済ませる案もあるが、文字列リテラル内の`;`（例: `WHERE note = 'a;b'`）を誤検知する。低レベルAPIを使う方を推奨するが、実装コストは要見積もり。
 6. **テキスト検索モードを残すか**：SQLで代替可能だが、⌘Fでの「ざっと探してハイライト」は別UXなので残す判断。
-
----
-
-## 変更が必要な主なファイル
-
-`src-tauri/src/commands/{search.rs, data.rs, file.rs}`、`src-tauri/src/{state.rs, types.rs, lib.rs}`、`src/store/appReducer.ts`、`src/components/{SearchBar.tsx, Toolbar.tsx, DataGrid/{DataGrid.tsx, datasource.ts}}`、`src/hooks/useSearch.ts`、`src/types/index.ts`、`src/App.tsx`
-
-（Step 2.5向けに追加: `src-tauri/Cargo.toml`に`libduckdb-sys`への直接依存を明示的に追加する可能性あり — 現状`duckdb`クレート経由の間接依存のみ）
 
 ---
 
