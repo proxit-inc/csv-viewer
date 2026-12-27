@@ -62,9 +62,18 @@ jobs:
           prerelease: false
           generateReleaseNotes: true
           releaseBody: |
-            **Download:** `CSV-Viewer-__VERSION__-macOS.dmg` (Intel and Apple Silicon). To open the app for the first time, see [First launch](https://github.com/proxit-inc/csv-viewer#first-launch).
+            **Download:** `CSV-Viewer-__VERSION__-macOS.dmg` (Intel and Apple Silicon). `CSV-Viewer-macOS.dmg` is the same file under a name that stays the same in every release. To open the app for the first time, see [First launch](https://github.com/proxit-inc/csv-viewer#first-launch).
           # Named by hand: GitHub would turn the space in "CSV Viewer" into a dot.
           # Only the DMG is published; the app has no updater that needs the
           # .app.tar.gz.
           releaseAssetNamePattern: 'CSV-Viewer-[version]-macOS[ext]'
           args: --target universal-apple-darwin --bundles dmg
+
+      # The name never changes, so releases/latest/download/CSV-Viewer-macOS.dmg
+      # always gets the newest version.
+      - name: Attach the DMG under a fixed name too
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg "$RUNNER_TEMP/CSV-Viewer-macOS.dmg"
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/CSV-Viewer-macOS.dmg" --clobber
