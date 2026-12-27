@@ -22,6 +22,10 @@ interface SqlEditorProps {
 // Without a default table, column names are only completed after `csv_data.`.
 const sqlLanguage = (schema: SQLNamespace) => sql({ schema, defaultTable: "csv_data" });
 
+// CodeMirror adds its styles in a <style> element, which the app's CSP blocks
+// without this nonce. `tauri dev` has no CSP, so only a built app shows it.
+const styleNonce = () => document.querySelector<HTMLStyleElement>("#style-nonce")?.nonce ?? "";
+
 // Loaded via dynamic import only once the user opens sql mode (see
 // SearchBar.tsx) so the ~60-80KB gz CodeMirror cost is never paid by users
 // who never touch it (docs/SEARCH_ARCHITECTURE.md §3-1).
@@ -47,6 +51,7 @@ export function SqlEditor({ value, onChange, onApply, onClose, schema }: SqlEdit
     const state = EditorState.create({
       doc: value,
       extensions: [
+        EditorView.cspNonce.of(styleNonce()),
         history(),
         closeBrackets(),
         autocompletion(),

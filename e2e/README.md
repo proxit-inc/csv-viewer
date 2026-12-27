@@ -46,6 +46,7 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | SQL: `csv_result` chaining                        | Q03 Q11     |
 | SQL: column completion, `csv_data.` prefix        | Q04         |
 | SQL: column completion, bare names                | Q10         |
+| SQL: editor and completion styles under the CSP   | Q12         |
 | Read-only: writes and other files rejected        | Q05         |
 | 1,000,000-row result cap                          | Q06         |
 | Progress, 10 s timeout                            | Q07         |

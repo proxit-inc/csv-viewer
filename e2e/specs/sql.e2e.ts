@@ -67,6 +67,20 @@ describe("sql query", () => {
     await app.eventually(async () => (await completions()).includes("amount"), true, 3_000);
   });
 
+  it("Q12 styles the editor and the completion popup under the app's CSP", async () => {
+    await completeAtEnd("SELECT csv_data.am");
+    await app.eventually(async () => (await completions())[0], "amount");
+    const styles = await browser.execute(() => {
+      const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+      return {
+        font: style(".cm-content").fontFamily.includes("mono"),
+        padding: style(".cm-content").padding,
+        popup: style(".cm-tooltip-autocomplete").position,
+      };
+    });
+    expect(styles).toEqual({ font: true, padding: "6px 8px", popup: "fixed" });
+  });
+
   it("Q05 rejects writes and other files, and leaves the CSV untouched", async () => {
     const before = hash();
     for (const sql of [
