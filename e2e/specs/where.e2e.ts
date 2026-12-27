@@ -95,6 +95,12 @@ describe("where filter", () => {
     expect(error).toContain('Referenced column "nope" not found');
   });
 
+  it("W09 shows an error in the very first preview", async () => {
+    await app.whereInput().setValue("nope = 1");
+    await app.expectText('Referenced column "nope" not found');
+    expect(await app.pageHas("No rows")).toBe(false);
+  });
+
   it("W08 closes on Esc and keeps the draft", async () => {
     await app.whereInput().setValue("id = '1'");
     await browser.keys(Key.Escape);

@@ -69,6 +69,29 @@ describe("tabs", () => {
     await expect(app.whereInput()).toHaveValue("city = 'Tokyo'");
   });
 
+  it("T05 starts each tab at its own most recent history entry", async () => {
+    for (const [name, older, newer] of [
+      [B, "1 = 1", "2 = 2"],
+      [A, "3 = 3", "4 = 4"],
+    ]) {
+      await app.tab(name).click();
+      await app.openWhere();
+      await app.applyWhere(older);
+      await app.expectText("→ filtered");
+      await $("button=Reset").click();
+      await app.applyWhere(newer);
+      await app.expectText("→ filtered");
+    }
+    await browser.keys(Key.ArrowUp);
+    await browser.keys(Key.ArrowUp);
+    await expect(app.whereInput()).toHaveValue("3 = 3");
+    await app.tab(B).click();
+    await expect(app.whereInput()).toHaveValue("2 = 2");
+    await app.whereInput().click();
+    await browser.keys(Key.ArrowUp);
+    await expect(app.whereInput()).toHaveValue("2 = 2");
+  });
+
   it("T04 restores the scroll position when returning to a tab", async () => {
     await app.openFile(app.testData("small.csv"));
     const viewport = () =>

@@ -32,6 +32,47 @@ fn resolve_encoding(
 
 const DELIMITER_SAMPLE_BYTES: usize = 8_192;
 
+/// How many skipped rows are reported by line number.
+const MAX_SKIPPED_LINES: usize = 5;
+
+/// Counts the rows `ignore_errors` left out of `csv_data` and finds the first
+/// few in the file, then drops DuckDB's reject tables so that user queries
+/// can't see them. `content` is the text DuckDB read: its own `line` counts
+/// records, which differs from the file's lines once a quoted value contains a
+/// newline, so line numbers are derived from the byte position instead.
+fn take_skipped_rows(
+    conn: &Connection,
+    content: &[u8],
+) -> Result<(usize, Vec<usize>), duckdb::Error> {
+    let count: usize =
+        conn.query_row("SELECT COUNT(DISTINCT line) FROM reject_errors", [], |r| {
+            r.get(0)
+        })?;
+    let positions: Vec<usize> = conn
+        .prepare(&format!(
+            "SELECT MIN(line_byte_position) FROM reject_errors \
+             WHERE line_byte_position IS NOT NULL \
+             GROUP BY line ORDER BY line LIMIT {MAX_SKIPPED_LINES}"
+        ))?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    conn.execute_batch("DROP TABLE reject_errors; DROP TABLE reject_scans;")?;
+
+    let lines = positions
+        .into_iter()
+        .map(|position| {
+            // One-based, and after a CRLF or a blank line it can be that of the
+            // preceding `\n` instead of the row itself.
+            let mut start = position.saturating_sub(1).min(content.len());
+            while matches!(content.get(start), Some(b'\r' | b'\n')) {
+                start += 1;
+            }
+            content[..start].iter().filter(|&&b| b == b'\n').count() + 1
+        })
+        .collect();
+    Ok((count, lines))
+}
+
 /// Removes its temp file on drop, regardless of which branch returns early.
 struct TempFile(std::path::PathBuf);
 
@@ -116,10 +157,19 @@ pub(crate) fn load_csv(
     conn.execute_batch(&format!(
         "CREATE TABLE csv_data AS \
          SELECT (row_number() OVER () - 1) AS __row_id, * \
-         FROM read_csv_auto('{}', delim='{}', header=true, ignore_errors=true, all_varchar=true)",
+         FROM read_csv_auto('{}', delim='{}', header=true, ignore_errors=true, \
+         store_rejects=true, all_varchar=true)",
         escaped_path, delim_str
     ))
     .map_err(|e| format!("DuckDB load error: {}", e))?;
+
+    let content = if temp_file.is_some() {
+        decoded.as_bytes()
+    } else {
+        &raw
+    };
+    let (skipped_rows, skipped_lines) =
+        take_skipped_rows(&conn, content).map_err(|e| format!("DuckDB load error: {}", e))?;
 
     drop(temp_file);
 
@@ -167,6 +217,8 @@ pub(crate) fn load_csv(
             encoding_confident: confident,
             delimiter: delimiter_str,
             headers,
+            skipped_rows,
+            skipped_lines,
         },
     ))
 }
@@ -199,6 +251,96 @@ fn close(state: &DuckDBState, tab_id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn load_bytes(content: &[u8]) -> (Connection, FileMetadata) {
+        let file = TempFile(
+            std::env::temp_dir().join(format!("csv-viewer-test-{}.csv", uuid::Uuid::new_v4())),
+        );
+        std::fs::write(&file.0, content).unwrap();
+        load_csv(file.0.to_str().unwrap(), None).unwrap()
+    }
+
+    #[test]
+    fn reports_rows_that_do_not_fit_the_columns() {
+        let (conn, metadata) = load_bytes(b"id,name\n1,a\n2,b,EXTRA\n3,c\n4\n5,d\n");
+        assert_eq!(metadata.total_rows, 3);
+        assert_eq!(metadata.skipped_rows, 2);
+        assert_eq!(metadata.skipped_lines, [3, 5]);
+        assert!(conn.prepare("SELECT * FROM reject_errors").is_err());
+        assert!(conn.prepare("SELECT * FROM reject_scans").is_err());
+    }
+
+    #[test]
+    fn reports_no_skipped_rows_for_a_well_formed_file() {
+        let (_, metadata) = load_bytes(b"id,name\n1,a\n2,b\n");
+        assert_eq!(metadata.skipped_rows, 0);
+        assert!(metadata.skipped_lines.is_empty());
+    }
+
+    #[test]
+    fn skipped_line_numbers_are_those_of_the_file() {
+        let cases: [(&str, Vec<u8>, usize); 8] = [
+            (
+                "newline in quotes",
+                b"id,name\n1,\"a\nb\"\n2,x,EXTRA\n3,y\n".to_vec(),
+                4,
+            ),
+            (
+                "CRLF",
+                b"id,name\r\n1,a\r\n2,b,EXTRA\r\n3,c\r\n".to_vec(),
+                3,
+            ),
+            ("missing column", b"id,name\n1,a\n2\n3,c\n".to_vec(), 3),
+            (
+                "missing column, CRLF",
+                b"id,name\r\n1,a\r\n2\r\n3,c\r\n".to_vec(),
+                3,
+            ),
+            (
+                "blank line",
+                b"id,name\n1,a\n\n2,b,EXTRA\n3,c\n".to_vec(),
+                4,
+            ),
+            (
+                "BOM",
+                b"\xEF\xBB\xBFid,name\n1,a\n2,b,EXTRA\n3,c\n".to_vec(),
+                3,
+            ),
+            (
+                "Shift_JIS",
+                {
+                    let text = "番号,都市\n1,東京都千代田区\n2,大阪府大阪市,余分\n3,福岡県福岡市\n";
+                    encoding_rs::SHIFT_JIS.encode(text).0.into_owned()
+                },
+                3,
+            ),
+            (
+                "far into the file",
+                {
+                    let mut text = String::from("id,name\n");
+                    for i in 1..=300_000 {
+                        let extra = if i == 250_000 { ",EXTRA" } else { "" };
+                        text.push_str(&format!("{i},name {i}{extra}\n"));
+                    }
+                    text.into_bytes()
+                },
+                250_001,
+            ),
+        ];
+        for (name, content, line) in cases {
+            let (_, metadata) = load_bytes(&content);
+            assert_eq!(metadata.skipped_rows, 1, "{name}");
+            assert_eq!(metadata.skipped_lines, [line], "{name}");
+        }
+    }
+
+    #[test]
+    fn lists_only_the_first_skipped_lines() {
+        let content = format!("a,b\n1,2\n{}1,2\n", "1,2,3\n".repeat(8));
+        let (_, metadata) = load_bytes(content.as_bytes());
+        assert_eq!(metadata.skipped_rows, 8);
+        assert_eq!(metadata.skipped_lines, [3, 4, 5, 6, 7]);
+    }
 
     #[test]
     fn an_explicit_encoding_override_wins_over_detection() {

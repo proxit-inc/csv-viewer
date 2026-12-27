@@ -139,6 +139,17 @@ describe("files", () => {
     await app.eventually(app.tabNames, ["large.csv"]);
   });
 
+  it("F13 warns about rows that do not fit the columns, with dismiss", async () => {
+    const broken = path.join(dir, "broken.csv");
+    writeFileSync(broken, "id,name\n1,a\n2,b,EXTRA\n3,c\n4\n5,d\n");
+    const warning = "2 rows could not be read and are not shown (lines 3, 5)";
+    await app.openFile(broken);
+    await app.expectText(warning);
+    await app.expectColumn(0, ["1", "3", "5"]);
+    await $("button=Dismiss").click();
+    await app.eventually(() => app.pageHas(warning), false);
+  });
+
   it("F11 reports a file that cannot be read and closes its tab", async () => {
     await app.pickInDialog(path.join(dir, "missing.csv"));
     await app.toolbar("Open").click();

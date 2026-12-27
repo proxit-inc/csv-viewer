@@ -50,7 +50,7 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>) {
           queryHistory: { where: [], sql: [] },
           connectionError: null,
           encodingOverride: null,
-          dismissedNotices: { encoding: false, largeRows: false },
+          dismissedNotices: { encoding: false, largeRows: false, skippedRows: false },
         },
       });
     }

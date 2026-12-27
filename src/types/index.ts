@@ -46,8 +46,10 @@ export interface CsvTab {
   /// keeps the encoding notice reachable so a wrong manual pick is
   /// recoverable, and changes its wording to reflect the override.
   encodingOverride: string | null;
-  dismissedNotices: { encoding: boolean; largeRows: boolean };
+  dismissedNotices: Record<Notice, boolean>;
 }
+
+export type Notice = "encoding" | "largeRows" | "skippedRows";
 
 export const MAX_QUERY_HISTORY = 50;
 
@@ -124,6 +126,10 @@ export interface FileMetadata {
   encodingConfident: boolean;
   delimiter: string;
   headers: string[];
+  /// Rows that could not be read and are missing from the grid.
+  skippedRows: number;
+  /// Line numbers in the file of the first few skipped rows.
+  skippedLines: number[];
 }
 
 export interface DataRange {
@@ -188,4 +194,4 @@ export type AppAction =
   | { type: "TAB_ERROR_SET"; payload: { tabId: string; message: string } }
   | { type: "TAB_ERROR_CLEAR"; payload: { tabId: string } }
   | { type: "TAB_RELOAD_START"; payload: { tabId: string; encoding: string | null } }
-  | { type: "NOTICE_DISMISS"; payload: { tabId: string; notice: "encoding" | "largeRows" } };
+  | { type: "NOTICE_DISMISS"; payload: { tabId: string; notice: Notice } };

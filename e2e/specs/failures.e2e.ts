@@ -49,6 +49,8 @@ describe("backend failures", () => {
       encodingConfident: true,
       delimiter: ",",
       headers: null,
+      skippedRows: 0,
+      skippedLines: [],
     });
     await app.pickInDialog("/broken.csv");
     await app.toolbar("Open").click();
