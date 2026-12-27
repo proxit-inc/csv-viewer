@@ -15,6 +15,8 @@ const metadata: FileMetadata = {
   encodingConfident: true,
   delimiter: ",",
   headers: ["id", "name", "city", "category", "value", "date"],
+  skippedRows: 0,
+  skippedLines: [],
 };
 
 describe("ResultBar", () => {

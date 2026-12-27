@@ -1,4 +1,4 @@
-import { browser, expect } from "@wdio/globals";
+import { $, browser, expect } from "@wdio/globals";
 import * as app from "../helpers";
 
 const width = (name: string) => app.headerCell(name).getSize("width");
@@ -62,6 +62,20 @@ describe("grid", () => {
     await app.sortBy("amount");
     await app.expectColumn(3, ["250", "25", "9"]);
     await app.expectResultBar("6 rows → filtered (3 rows)");
+  });
+
+  it("G08 sorts without bringing back a filter that was reset or never applied", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    await app.openWhere();
+    await app.applyWhere("city = 'Tokyo'");
+    await app.expectResultBar("6 rows → filtered (3 rows)");
+    await $("button=Reset").click();
+    await app.expectResultBar("csv_data (6 rows)");
+    await app.sortBy("amount");
+    await app.expectColumn(3, ["3", "9", "25", "100", "250", "1000"]);
+    await app.whereInput().setValue("city = 'Osaka'");
+    await app.sortBy("amount");
+    await app.expectColumn(3, ["1000", "250", "100", "25", "9", "3"]);
   });
 
   it("G06 resizes a column by dragging its header edge", async () => {

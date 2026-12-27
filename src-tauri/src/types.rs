@@ -16,6 +16,11 @@ pub struct FileMetadata {
     pub encoding_confident: bool,
     pub delimiter: String,
     pub headers: Vec<String>,
+    /// Rows DuckDB could not fit into the table (e.g. too many or too few
+    /// columns). They are missing from the grid, so the user must be told.
+    pub skipped_rows: usize,
+    /// Line numbers in the file of the first few skipped rows.
+    pub skipped_lines: Vec<usize>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
