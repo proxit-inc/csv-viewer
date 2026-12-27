@@ -1,9 +1,14 @@
 mod commands;
 mod csv;
+mod settings;
 mod sql;
 mod state;
 mod types;
 
+use tauri::Manager;
+
+use commands::open::PendingFiles;
+use settings::SettingsStore;
 use state::DuckDBState;
 
 // The e2e feature embeds a WebDriver server that can run arbitrary script in
@@ -18,24 +23,17 @@ pub fn run() {
     #[cfg(feature = "e2e")]
     let builder = builder
         .plugin(tauri_plugin_wdio::init())
-        .plugin(tauri_plugin_wdio_webdriver::init())
-        // WebKit stops rendering (and so scrolling) in a covered window, which
-        // would make the suite depend on what else is on screen.
-        .setup(|app| {
-            use tauri::Manager;
-            for window in app.webview_windows().values() {
-                window.set_always_on_top(true)?;
-                window.set_visible_on_all_workspaces(true)?;
-            }
-            Ok(())
-        });
+        .plugin(tauri_plugin_wdio_webdriver::init());
 
     builder
         .manage(DuckDBState::new())
+        .manage(PendingFiles::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::file::open_csv_file,
             commands::file::close_tab,
+            commands::open::take_pending_files,
+            commands::open::get_recent_files,
             commands::data::get_csv_data_range,
             commands::copy::copy_cells,
             commands::search::search_csv,
@@ -43,6 +41,35 @@ pub fn run() {
             commands::query::preview_query,
             commands::query::clear_query,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .setup(|app| {
+            let settings = app.path().app_config_dir()?.join("settings.json");
+            app.manage(SettingsStore::load(settings));
+            commands::open::set_up_menu(app.handle())?;
+
+            // WebKit stops rendering (and so scrolling) in a covered window, which
+            // would make the suite depend on what else is on screen.
+            #[cfg(feature = "e2e")]
+            for window in app.webview_windows().values() {
+                window.set_always_on_top(true)?;
+                window.set_visible_on_all_workspaces(true)?;
+            }
+            Ok(())
+        })
+        .on_menu_event(commands::open::on_menu_event)
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Finder's "Open With", a double-click, or a drop on the Dock icon.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = event {
+                let paths = urls
+                    .iter()
+                    .filter_map(|url| url.to_file_path().ok())
+                    .map(|path| path.to_string_lossy().into_owned())
+                    .collect();
+                commands::open::request_open(app, paths);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

@@ -36,6 +36,29 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "fileAssociations": [
+      {
+        "ext": ["csv"],
+        "name": "CSV file",
+        "contentTypes": ["public.comma-separated-values-text"],
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": ["tsv"],
+        "name": "TSV file",
+        "contentTypes": ["public.tab-separated-values-text"],
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": ["txt"],
+        "name": "Text file",
+        "contentTypes": ["public.plain-text"],
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ],
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": "-"

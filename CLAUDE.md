@@ -91,6 +91,8 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `apply_query(tab_id, request)` | Run a `where` predicate (+ optional sort) or a `sql` SELECT against the current view, materialize it as `csv_result` via CTAS, bump `generation` → return `QueryOutcome` |
 | `preview_query(tab_id, request, request_id)` | Same query, run read-only (`SELECT … LIMIT 100` inside a rolled-back transaction) for the live preview panel → return `QueryPreview` |
 | `clear_query(tab_id)` | Drop `csv_result`, revert the view to `csv_data`, bump `generation` |
+| `take_pending_files()` | Hand over the files the OS or the Open Recent menu asked to open. The backend emits `open-files` when there are any; the frontend also asks once on start, because a double-click in Finder that starts the app arrives before the page can listen |
+| `get_recent_files()` | Paths of the last 10 opened files. The backend emits `recent-files` when the list changes |
 | `close_tab(tab_id)` | Drop the `TabSession` (and its connection), free memory |
 
 `apply_query`/`preview_query` are `async` and run the blocking DB work on `spawn_blocking` with a watchdog that calls `InterruptHandle::interrupt()` on timeout (10 s apply / 2 s preview). Every user-authored SQL string must pass through `sql::validate::assert_single_statement` + `sql::wrap_ctas`/`wrap_select` — `Connection::prepare()` alone is *not* a security boundary (it executes all but the last statement of a multi-statement input).
@@ -127,7 +129,7 @@ src/
 │   ├── LoadingState.tsx           # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx          # catches render errors
 │   └── StatusBar.tsx
-├── hooks/{useFileOpen,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
+├── hooks/{useFileOpen,useOpenRequests,useRecentFiles,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
 ├── store/appReducer.ts
 └── types/index.ts
 ```
@@ -137,10 +139,12 @@ src/
 ```
 src-tauri/src/
 ├── main.rs / lib.rs
+├── settings.rs      # settings.json in the app config folder (recent files)
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
 ├── commands/
 │   ├── {mod,file,data,copy,search}.rs
+│   ├── open.rs      # files opened from Finder/Dock, File > Open Recent menu
 │   ├── query.rs     # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs      # csv_data / csv_result table + internal column-name rules
 ├── sql/{mod,validate,wrap}.rs   # single-statement gate + CTAS/SELECT wrapping

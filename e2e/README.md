@@ -8,6 +8,8 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Empty state, disabled actions, app version        | F01         |
 | Open: empty state, toolbar, `+`, `⌘O`, cancel     | F02 F03     |
 | Open by drag and drop, extension filter           | F04         |
+| Recent files, one that is gone                    | F14         |
+| Open from Finder, switch to a file already open   | F15         |
 | File info, status bar, cells                      | F05         |
 | Delimiter detection: comma, tab, semicolon        | F05 F06     |
 | Encoding detection: UTF-8, Shift_JIS, EUC-JP      | F05 F07     |
@@ -65,6 +67,11 @@ card are drawn on top; everything else is the app.
 ## Checked only up to the native boundary
 
 - The file picker and Finder drag: the specs supply the chosen paths.
+- Opening from Finder: `F15` starts where macOS has handed over the paths. To
+  check the rest, build the app (`pnpm tauri build --bundles app`) and run
+  `open -a <path to the .app> file.csv` twice: with the app closed, and with it
+  running and minimized. The file should open in front both times.
+- The File > Open Recent menu, which shares its list with the start screen.
 - The clipboard: writes are captured in the page, so a run leaves the user's
   clipboard alone. `C07` has LibreOffice read the copied text and compares the
   cells with `test-data/copy_cells.xlsx`; it is skipped when LibreOffice is not
