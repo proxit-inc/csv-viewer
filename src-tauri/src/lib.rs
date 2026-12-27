@@ -35,6 +35,7 @@ pub fn run() {
             commands::open::take_pending_files,
             commands::open::get_recent_files,
             commands::data::get_csv_data_range,
+            commands::copy::copy_cells,
             commands::search::search_csv,
             commands::query::apply_query,
             commands::query::preview_query,

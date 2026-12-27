@@ -1,0 +1,156 @@
+import { useCallback, useEffect, useRef } from "react";
+import type { GridApi } from "ag-grid-community";
+
+/** Half-open ranges of view row and display column indexes. */
+export interface CellRange {
+  startRow: number;
+  endRow: number;
+  startColumn: number;
+  endColumn: number;
+}
+
+const union = (a: CellRange, b: CellRange): CellRange => ({
+  startRow: Math.min(a.startRow, b.startRow),
+  endRow: Math.max(a.endRow, b.endRow),
+  startColumn: Math.min(a.startColumn, b.startColumn),
+  endColumn: Math.max(a.endColumn, b.endColumn),
+});
+
+const contains = (outer: CellRange, inner: CellRange) =>
+  JSON.stringify(union(outer, inner)) === JSON.stringify(outer);
+
+/** What a click on `target` selects: a cell, or from "#" a whole row. */
+export function cellRangeAt(target: EventTarget | null, columnCount: number): CellRange | null {
+  const cell = (target as Element | null)?.closest?.(".ag-cell");
+  const row = Number(cell?.closest("[row-index]")?.getAttribute("row-index") ?? NaN);
+  if (!cell || Number.isNaN(row)) return null;
+  return { startRow: row, endRow: row + 1, ...columnsOf(cell, columnCount) };
+}
+
+/** What a right-click on a header selects: a column, or from "#" everything. */
+export function headerRangeAt(
+  target: EventTarget | null,
+  columnCount: number,
+  rowCount: number,
+): CellRange | null {
+  const header = (target as Element | null)?.closest?.(".ag-header-cell");
+  if (!header || rowCount === 0) return null;
+  return { startRow: 0, endRow: rowCount, ...columnsOf(header, columnCount) };
+}
+
+function columnsOf(element: Element, columnCount: number) {
+  const id = element.getAttribute("col-id") ?? "";
+  if (!id.startsWith("col_")) return { startColumn: 0, endColumn: columnCount };
+  const column = Number(id.replace("col_", ""));
+  return { startColumn: column, endColumn: column + 1 };
+}
+
+const AUTO_SCROLL_INTERVAL_MS = 50;
+const AUTO_SCROLL_ROWS = 3;
+
+interface Options {
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  getApi: () => GridApi | undefined;
+  columnCount: number;
+  rowCount: number;
+  headerHeight: number;
+}
+
+/**
+ * Cell range selection by mouse; AG-Grid only has it in its paid edition.
+ * Kept in a ref and painted through `cellStyle`, like the search hits, so
+ * dragging doesn't re-render React or rebuild the columns.
+ */
+export function useCellSelection(options: Options) {
+  const optionsRef = useRef(options);
+  useEffect(() => {
+    optionsRef.current = options;
+  });
+
+  const rangeRef = useRef<CellRange | null>(null);
+  // Where the selection started: dragging and Shift-click extend from here.
+  const anchorRef = useRef<CellRange | null>(null);
+  const stopDragRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopDragRef.current?.(), []);
+
+  const select = useCallback((range: CellRange, anchor?: CellRange) => {
+    if (anchor) anchorRef.current = anchor;
+    if (JSON.stringify(range) === JSON.stringify(rangeRef.current)) return;
+    rangeRef.current = range;
+    optionsRef.current.getApi()?.refreshCells({ force: true });
+  }, []);
+
+  const isSelected = useCallback((row: number, column: number) => {
+    const r = rangeRef.current;
+    return (
+      r !== null &&
+      row >= r.startRow &&
+      row < r.endRow &&
+      column >= r.startColumn &&
+      column < r.endColumn
+    );
+  }, []);
+
+  const startDrag = (anchor: CellRange) => {
+    let pointerY = 0;
+    let last = anchor;
+    const extendTo = (range: CellRange) => {
+      last = range;
+      select(union(anchor, range));
+    };
+    const onMove = (e: MouseEvent) => {
+      pointerY = e.clientY;
+      const range = cellRangeAt(e.target, optionsRef.current.columnCount);
+      if (range) extendTo(range);
+    };
+    // Past the top or bottom edge no more mouse events name a new row, so keep
+    // scrolling for as long as the button is held.
+    const timer = setInterval(() => {
+      const { containerRef, getApi, headerHeight, rowCount } = optionsRef.current;
+      const box = containerRef.current?.getBoundingClientRect();
+      if (!box || pointerY === 0) return;
+      const step =
+        pointerY > box.bottom
+          ? AUTO_SCROLL_ROWS
+          : pointerY < box.top + headerHeight
+            ? -AUTO_SCROLL_ROWS
+            : 0;
+      if (step === 0) return;
+      const row = Math.max(0, Math.min(rowCount - 1, last.startRow + step));
+      getApi()?.ensureIndexVisible(row);
+      extendTo({ ...last, startRow: row, endRow: row + 1 });
+    }, AUTO_SCROLL_INTERVAL_MS);
+    const stop = () => {
+      clearInterval(timer);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", stop);
+      stopDragRef.current = null;
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", stop);
+    stopDragRef.current = stop;
+  };
+
+  const onMouseDown = (e: React.MouseEvent) => {
+    // Ctrl-click is a right-click on macOS.
+    if (e.button !== 0 || e.ctrlKey) return;
+    const range = cellRangeAt(e.target, options.columnCount);
+    if (!range) return;
+    stopDragRef.current?.();
+    const anchor = e.shiftKey && anchorRef.current ? anchorRef.current : range;
+    select(union(anchor, range), anchor);
+    startDrag(anchor);
+  };
+
+  /** Selects what was right-clicked, unless it is already selected. */
+  const selectForMenu = (target: EventTarget | null): boolean => {
+    const range =
+      cellRangeAt(target, options.columnCount) ??
+      headerRangeAt(target, options.columnCount, options.rowCount);
+    if (!range) return false;
+    if (!rangeRef.current || !contains(rangeRef.current, range)) select(range, range);
+    return true;
+  };
+
+  return { rangeRef, isSelected, onMouseDown, selectForMenu };
+}

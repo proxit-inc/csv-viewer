@@ -151,6 +151,9 @@ export const captureClipboard = () =>
     const w = window as unknown as { __copied: string[] };
     w.__copied = [];
     navigator.clipboard.writeText = async (text) => void w.__copied.push(text);
+    navigator.clipboard.write = async ([item]) => {
+      w.__copied.push(await (await item.getType("text/plain")).text());
+    };
   });
 export const copied = () =>
   browser.execute(() => (window as unknown as { __copied: string[] }).__copied);

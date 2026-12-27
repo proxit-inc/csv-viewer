@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useRef } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import { AgGridReact } from "ag-grid-react";
 import {
   ModuleRegistry,
@@ -12,8 +12,11 @@ import {
 import type { ColDef, GridReadyEvent, CellClassParams, SortChangedEvent } from "ag-grid-community";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
-import type { SearchHit, SortSpec } from "../../types";
+import type { CopyFormat, SearchHit, SortSpec } from "../../types";
+import { ContextMenu } from "../ContextMenu";
+import { copyCells } from "./copyCells";
 import { createDatasource } from "./datasource";
+import { useCellSelection } from "./useCellSelection";
 
 // AG-Grid v33+ made module registration mandatory: an unregistered feature is
 // simply absent at runtime (the grid renders nothing, or an api call is a
@@ -24,7 +27,7 @@ import { createDatasource } from "./datasource";
 //   CellStyleModule        — the `cellStyle` entries in `columnDefs`
 //   ColumnApiModule        — `api.getColumnState()` in `handleSortChanged`
 //   ColumnAutoSizeModule   — auto-fit when a header edge is double-clicked
-//   RenderApiModule        — `api.refreshCells()` on search-hit changes
+//   RenderApiModule        — `api.refreshCells()` on search-hit and selection changes
 //   ScrollApiModule        — `api.ensureIndexVisible()` / `api.getVerticalPixelRange()`
 // Adding an api call or grid option here may need another module; DataGrid.test.tsx
 // asserts console.error stays empty, which is where AG-Grid reports the failure.
@@ -41,6 +44,15 @@ ModuleRegistry.registerModules([
 // all columns and discard user-resized widths (issue #7). Defined once at module scope.
 const DEFAULT_COL_DEF: ColDef = { resizable: true, sortable: true };
 
+const HEADER_HEIGHT = 34;
+
+// A layer over the cell's own background, so search hits stay visible.
+const selectionStyle = (selected: boolean) => ({
+  backgroundImage: selected
+    ? "linear-gradient(var(--col-selection), var(--col-selection))"
+    : "none",
+});
+
 interface DataGridProps {
   columns: string[];
   totalRows: number;
@@ -53,6 +65,7 @@ interface DataGridProps {
   sort: SortSpec[];
   onSortChange: (sort: SortSpec[]) => void;
   onFetchStatus: (tabId: string, error: string | null) => void;
+  onError: (message: string) => void;
 }
 
 export function DataGrid({
@@ -67,6 +80,7 @@ export function DataGrid({
   sort,
   onSortChange,
   onFetchStatus,
+  onError,
 }: DataGridProps) {
   const gridRef = useRef<AgGridReact>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -128,6 +142,40 @@ export function DataGrid({
     }
   }, [searchHits, currentHitIndex]);
 
+  const { rangeRef, isSelected, onMouseDown, selectForMenu } = useCellSelection({
+    containerRef,
+    getApi: () => gridRef.current?.api,
+    columnCount: columns.length,
+    rowCount: totalRows,
+    headerHeight: HEADER_HEIGHT,
+  });
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+
+  const copySelection = (format: CopyFormat) => {
+    if (!rangeRef.current) return;
+    copyCells(tabId, generation, rangeRef.current, format).catch((err) => {
+      console.error("Failed to copy:", err);
+      onError(err instanceof Error ? `Can't copy: ${err.message}` : String(err));
+    });
+  };
+  const copySelectionRef = useRef(copySelection);
+  useEffect(() => {
+    copySelectionRef.current = copySelection;
+  });
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (!e.metaKey || e.shiftKey || e.altKey || e.key.toLowerCase() !== "c") return;
+      // Text selected elsewhere, or an input: leave ⌘C to the system.
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      if (window.getSelection()?.toString() || !rangeRef.current) return;
+      e.preventDefault();
+      copySelectionRef.current("tsv");
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [rangeRef]);
+
   const columnDefs = useMemo<ColDef[]>(
     () => [
       {
@@ -137,7 +185,7 @@ export function DataGrid({
         pinned: "left" as const,
         resizable: false,
         sortable: false,
-        cellStyle: {
+        cellStyle: (params: CellClassParams) => ({
           fontFamily: "var(--font-mono)",
           fontSize: "11px",
           color: "var(--col-text3)",
@@ -146,7 +194,8 @@ export function DataGrid({
           alignItems: "center",
           justifyContent: "flex-end",
           paddingRight: "10px",
-        },
+          ...selectionStyle(columns.every((_, idx) => isSelected(params.rowIndex, idx))),
+        }),
       },
       ...columns.map((column, idx) => {
         // Seeds AG-Grid's sort indicator from the tracked sort state. This
@@ -171,8 +220,12 @@ export function DataGrid({
           sort: sortDirection,
           sortIndex: activeSort ? sort.indexOf(activeSort) : null,
           cellStyle: (params: CellClassParams) => {
-            const base = { fontFamily: "var(--font-mono)", fontSize: "12px" };
             const rowIdx = params.rowIndex;
+            const base = {
+              fontFamily: "var(--font-mono)",
+              fontSize: "12px",
+              ...selectionStyle(isSelected(rowIdx, idx)),
+            };
             const hits = searchHitsRef.current;
             const curIdx = currentHitIndexRef.current;
             const currentHit = hits[curIdx];
@@ -188,7 +241,7 @@ export function DataGrid({
         };
       }),
     ],
-    [columns, sort],
+    [columns, sort, isSelected],
   );
 
   const handleSortChanged = (e: SortChangedEvent) => {
@@ -230,6 +283,12 @@ export function DataGrid({
     <div
       ref={containerRef}
       className="ag-theme-alpine flex-1"
+      onMouseDown={onMouseDown}
+      onContextMenu={(e) => {
+        if (!selectForMenu(e.target)) return;
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      }}
       style={
         {
           "--ag-header-background-color": "var(--col-header-bg)",
@@ -262,9 +321,8 @@ export function DataGrid({
         infiniteInitialRowCount={totalRows}
         maxBlocksInCache={20}
         rowHeight={28}
-        headerHeight={34}
+        headerHeight={HEADER_HEIGHT}
         suppressCellFocus={true}
-        enableCellTextSelection={true}
         onGridReady={onGridReady}
         onSortChanged={handleSortChanged}
         onBodyScroll={(e) => {
@@ -280,6 +338,17 @@ export function DataGrid({
           onScrollSaveRef.current(tabIdRef.current, px);
         }}
       />
+      {menu && (
+        <ContextMenu
+          {...menu}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: "Copy", shortcut: "⌘C", onSelect: () => copySelection("tsv") },
+            { label: "Copy with headers", onSelect: () => copySelection("tsvWithHeaders") },
+            { label: "Copy as Markdown table", onSelect: () => copySelection("markdown") },
+          ]}
+        />
+      )}
     </div>
   );
 }

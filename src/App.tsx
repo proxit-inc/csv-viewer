@@ -161,6 +161,7 @@ export default function App() {
         sort={activeTab.sort}
         onSortChange={handleSortChange}
         onFetchStatus={handleFetchStatus}
+        onError={(message) => dispatch({ type: "SET_ERROR", payload: message })}
       />
     );
   };
