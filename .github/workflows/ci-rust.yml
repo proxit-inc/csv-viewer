@@ -38,6 +38,10 @@ env:
   # rust-cache can only reuse on an exact Cargo.lock match; sccache reuses them
   # even when a dependency bump invalidates that cache.
   SCCACHE_GHA_ENABLED: "true"
+  # Only main saves caches, here and in rust-cache below. Other pull requests
+  # can't read what a pull request saves, but it counts towards the
+  # repository's 10 GB limit and pushes out the caches of main.
+  SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
   RUSTC_WRAPPER: "sccache"
   # The cc crate recognizes `sccache` as a compiler wrapper, so the DuckDB
   # C/C++ build-script compiles route through sccache too.
@@ -92,16 +96,13 @@ jobs:
           # the test job's cache (and vice versa).
           key: clippy
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Format check (cargo fmt)
         run: cargo fmt --check
 
       - name: Lint (cargo clippy)
         run: cargo clippy --all-targets -- -D warnings
-
-      - name: Disk space (measurement)
-        if: always()
-        run: df -h / && du -sh target
 
   test:
     name: Test
@@ -137,13 +138,10 @@ jobs:
           workspaces: src-tauri -> target
           key: test
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run tests (cargo test)
         run: cargo test
-
-      - name: Disk space (measurement)
-        if: always()
-        run: df -h / && du -sh target
 
       # Confirms that sccache serves the DuckDB C/C++ compiles whenever
       # rust-cache misses: compare "Cache hits" with "Compile requests".
@@ -180,13 +178,10 @@ jobs:
           workspaces: src-tauri -> target
           key: test-macos
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run tests (cargo test)
         run: cargo test
-
-      - name: Disk space (measurement)
-        if: always()
-        run: df -h / && du -sh target
 
       - name: sccache stats
         if: always()
