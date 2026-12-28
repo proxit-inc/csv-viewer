@@ -6,6 +6,8 @@
 
 A fast, local CSV file viewer for macOS. View large files (100k+ rows) across multiple tabs with instant search, SQL filtering, and sorting — no data ever leaves your machine.
 
+**[Download for macOS](https://github.com/proxit-inc/csv-viewer/releases/latest/download/CSV-Viewer-macOS.dmg)** — free, for Intel and Apple Silicon. macOS blocks the first launch, so see [First launch](#first-launch).
+
 Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 
 ![Opening a Shift_JIS CSV file: the Japanese text is readable and the codes keep their leading zeros](docs/assets/open.gif)
@@ -93,7 +95,7 @@ Queries can only read. `INSERT` / `UPDATE` / `DELETE` / `CREATE` are rejected, t
 
 ## Download
 
-1. Download `CSV-Viewer-<version>-macOS.dmg` from the [latest release](https://github.com/proxit-inc/csv-viewer/releases/latest). The same file works on Intel and Apple Silicon Macs.
+1. Download [CSV-Viewer-macOS.dmg](https://github.com/proxit-inc/csv-viewer/releases/latest/download/CSV-Viewer-macOS.dmg), always the latest version. The same file works on Intel and Apple Silicon Macs. Older versions are on the [Releases page](https://github.com/proxit-inc/csv-viewer/releases).
 2. Open it and drag **CSV Viewer** to your **Applications** folder.
 
 ### First launch
