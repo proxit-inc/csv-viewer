@@ -44,7 +44,7 @@ DuckDBState {
 
 ## IPC Commands
 
-Ten commands, registered in `src-tauri/src/lib.rs`, implemented under `src-tauri/src/commands/`.
+Eleven commands, registered in `src-tauri/src/lib.rs`, implemented under `src-tauri/src/commands/`.
 
 | Command | Signature | Purpose |
 |---|---|---|
@@ -52,6 +52,7 @@ Ten commands, registered in `src-tauri/src/lib.rs`, implemented under `src-tauri
 | `get_csv_data_range` | `(tab_id, start_row, end_row, generation) → DataRange` | Page the tab's *current view* (`csv_data` or `csv_result`), ordered by that view's ordinal column. Returns rows, the current `generation`, and the original `row_ids` when the view still carries them |
 | `copy_cells` | `(tab_id, request) → String` | Build the selected cells of the current view as clipboard text: TSV with or without headers, or a Markdown table. Capped at 1,000,000 cells. A stale `generation` is an error here, because row and column numbers mean something else in another view |
 | `search_csv` | `(tab_id, query) → SearchResponse` | Text search over the current view in a single `UNION ALL` statement, capped at 10,000 hits; returns `(row, column)` hits for highlighting |
+| `count_values` | `(tab_id, column) → ColumnValues` | The 200 most frequent values of a column in the current view, with row counts and the number of different values. 5 s timeout. Empty and NULL count as one value, `""`, as they look the same in the grid |
 | `apply_query` | `(tab_id, request) → QueryOutcome` | Run a `where` predicate (+ optional sort) or a `sql` SELECT against the current view, materialize it as `csv_result` via CTAS, bump `generation` |
 | `preview_query` | `(tab_id, request, request_id) → QueryPreview` | The same query run read-only (`SELECT … LIMIT 100` inside a rolled-back transaction) to feed the live preview panel |
 | `clear_query` | `(tab_id) → QueryOutcome` | Drop `csv_result`, revert the view to `csv_data`, bump `generation` |
@@ -168,7 +169,7 @@ src/                                   # React frontend
 │   ├── ResultBar.tsx                  # "csv_data (100,000 rows)" → "… → filtered (n rows)" + Reset
 │   ├── CopyButton.tsx
 │   ├── ContextMenu.tsx
-│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts}
+│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,ValuesMenu.tsx}
 │   ├── EmptyState.tsx
 │   ├── LoadingState.tsx               # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx              # catches render errors
@@ -183,7 +184,7 @@ src-tauri/src/                         # Rust backend
 ├── state.rs                           # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs                           # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, CommandError
 ├── commands/
-│   ├── {mod,file,data,copy,search}.rs
+│   ├── {mod,file,data,copy,search,values}.rs
 │   ├── open.rs                        # files opened from Finder/Dock, File > Open Recent menu
 │   ├── query.rs                       # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs                        # csv_data / csv_result table + internal column-name rules

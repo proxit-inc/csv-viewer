@@ -553,4 +553,27 @@ describe("appReducer", () => {
       skippedRows: false,
     });
   });
+
+  it("FILTER_CHOSEN shows the condition in the where bar without the old preview", () => {
+    const preview = {
+      requestId: 1,
+      columns: ["a"],
+      rows: [],
+      elapsedMs: 0,
+      busy: false,
+      error: null,
+    };
+    const tabs = [makeTab("a", { queryDrafts: { where: "x", sql: "keep" }, preview })];
+    const state = appReducer(stateWithTabs(tabs, "a"), {
+      type: "FILTER_CHOSEN",
+      payload: { tabId: "a", predicate: "\"a\" = '1'" },
+    });
+
+    expect(state.tabs[0]).toMatchObject({
+      isSearchOpen: true,
+      searchMode: "where",
+      queryDrafts: { where: "\"a\" = '1'", sql: "keep" },
+      preview: null,
+    });
+  });
 });

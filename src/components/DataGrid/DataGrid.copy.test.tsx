@@ -53,6 +53,7 @@ async function renderGrid() {
       onScrollSave={vi.fn()}
       sort={[]}
       onSortChange={vi.fn()}
+      onFilter={vi.fn()}
       onFetchStatus={vi.fn()}
       onError={onError}
     />,

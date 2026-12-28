@@ -105,6 +105,7 @@ function renderGrid(overrides: Partial<Parameters<typeof DataGrid>[0]> = {}) {
       onScrollSave={onScrollSave}
       sort={[]}
       onSortChange={onSortChange}
+      onFilter={vi.fn()}
       onFetchStatus={onFetchStatus}
       onError={vi.fn()}
       {...overrides}
@@ -164,6 +165,7 @@ describe("DataGrid render smoke test", () => {
         onScrollSave={vi.fn()}
         sort={[]}
         onSortChange={vi.fn()}
+        onFilter={vi.fn()}
         onFetchStatus={vi.fn()}
         onError={vi.fn()}
       />,
@@ -241,6 +243,7 @@ describe("DataGrid render smoke test", () => {
         onScrollSave={vi.fn()}
         sort={[]}
         onSortChange={vi.fn()}
+        onFilter={vi.fn()}
         onFetchStatus={vi.fn()}
         onError={vi.fn()}
       />,

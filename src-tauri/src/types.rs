@@ -74,6 +74,22 @@ pub enum CopyFormat {
     Markdown,
 }
 
+/// The most frequent values of one column, most frequent first.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnValues {
+    pub values: Vec<ValueCount>,
+    /// How many different values there are, including the ones left out.
+    pub distinct_count: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ValueCount {
+    pub value: String,
+    pub count: usize,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "mode", rename_all = "camelCase")]
 pub enum QueryRequest {
