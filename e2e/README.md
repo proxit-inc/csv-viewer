@@ -24,6 +24,7 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Per-tab state, scroll position                    | T03 T04 T05 |
 | Virtual scrolling                                 | G01         |
 | Sort: numeric, text, clear, with a filter         | G02 G03 G05 |
+| Sort arrow under the CSP                          | G09         |
 | File order after clearing a sort                  | G04         |
 | Sorting never applies the Where draft             | G08         |
 | Resize columns by dragging                        | G06         |

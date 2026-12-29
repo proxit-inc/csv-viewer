@@ -33,6 +33,15 @@ describe("grid", () => {
     await app.eventually(() => sortDirection("amount"), "none");
   });
 
+  it("G09 loads the font of the sort arrow under the app's CSP", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    await app.sortBy("amount");
+    await app.eventually(
+      () => browser.execute(() => [...document.fonts].map((f) => `${f.family}: ${f.status}`)),
+      ["agGridAlpine: loaded"],
+    );
+  });
+
   it("G03 sorts text columns alphabetically and clears from the toolbar", async () => {
     await app.openFile(app.fixture("items.csv"));
     await app.sortBy("name");
