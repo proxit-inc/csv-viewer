@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 
 export interface ContextMenuItem {
   label: string;
+  /** Shown on the right: a key, or a count. */
   shortcut?: string;
+  /** Draws a line above the item. */
+  separated?: boolean;
   onSelect: () => void;
 }
 
@@ -10,10 +13,13 @@ interface ContextMenuProps {
   x: number;
   y: number;
   items: ContextMenuItem[];
+  title?: string;
+  /** A line under the items, or in their place. */
+  note?: string;
   onClose: () => void;
 }
 
-export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
+export function ContextMenu({ x, y, items, title, note, onClose }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -22,7 +28,8 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
     menu.style.left = `${Math.max(0, Math.min(x, window.innerWidth - width - 4))}px`;
     menu.style.top = `${Math.max(0, Math.min(y, window.innerHeight - height - 4))}px`;
     menu.focus();
-  }, [x, y]);
+    // The size changes when items arrive later.
+  }, [x, y, items.length, note]);
 
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -60,29 +67,51 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed z-50 py-1 rounded-md border shadow-lg text-xs outline-none"
+      aria-label={title}
+      className="fixed z-50 flex flex-col py-1 rounded-md border shadow-lg text-xs outline-none"
       style={{
         minWidth: "200px",
+        maxWidth: "360px",
+        maxHeight: "min(360px, calc(100vh - 8px))",
         fontFamily: "var(--font-sans)",
         background: "var(--col-bg)",
         borderColor: "var(--col-border2)",
         color: "var(--col-text)",
       }}
     >
-      {items.map((item) => (
-        <button
-          key={item.label}
-          role="menuitem"
-          onClick={() => {
-            onClose();
-            item.onSelect();
-          }}
-          className="flex w-full items-center justify-between gap-6 px-3 py-1 text-left outline-none hover:bg-blue-600 hover:text-white focus:bg-blue-600 focus:text-white"
-        >
-          {item.label}
-          {item.shortcut && <span className="opacity-60">{item.shortcut}</span>}
-        </button>
-      ))}
+      {title && (
+        <div className="shrink-0 truncate px-3 py-1 font-semibold" title={title}>
+          {title}
+        </div>
+      )}
+      <div className="overflow-y-auto">
+        {items.map((item, index) => (
+          <div
+            key={index}
+            className={item.separated ? "mt-1 border-t pt-1" : undefined}
+            style={{ borderColor: "var(--col-border)" }}
+          >
+            <button
+              role="menuitem"
+              onClick={() => {
+                onClose();
+                item.onSelect();
+              }}
+              className="flex w-full items-center justify-between gap-6 px-3 py-1 text-left outline-none hover:bg-blue-600 hover:text-white focus:bg-blue-600 focus:text-white"
+            >
+              <span className="truncate" title={item.label}>
+                {item.label}
+              </span>
+              {item.shortcut && <span className="shrink-0 opacity-60">{item.shortcut}</span>}
+            </button>
+          </div>
+        ))}
+      </div>
+      {note && (
+        <div className="shrink-0 px-3 py-1" style={{ color: "var(--col-text3)" }}>
+          {note}
+        </div>
+      )}
     </div>
   );
 }

@@ -88,6 +88,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `get_csv_data_range(tab_id, start_row, end_row, generation)` | Page the tab's *current view* (`csv_data` or `csv_result`) ordered by its ordinal column → return `DataRange` (rows, `generation`, original `row_ids` when the view still carries them). A stale request `generation` is ignored, not an error — the frontend discards mismatched responses. The only command whose error crosses IPC as a discriminated `CommandError { code, message }` rather than a bare string — `code` is `tabNotFound` (an ordinary close/switch race, not shown to the user) or `connection`/`internal` (drives the tab's ⚠ icon) |
 | `copy_cells(tab_id, request)` | Build the selected cells of the current view as clipboard text (TSV with or without headers, or a Markdown table; capped at 1,000,000 cells). Unlike paging, a stale `generation` is an error, because row and column numbers mean something else in another view |
 | `search_csv(tab_id, query)` | Text search over the current view (capped at 10,000 hits) → return `SearchResponse` |
+| `count_values(tab_id, column)` | The 200 most frequent values of a column in the current view, with row counts and the number of different values (5 s timeout). Empty and NULL count as one value, `""` |
 | `apply_query(tab_id, request)` | Run a `where` predicate (+ optional sort) or a `sql` SELECT against the current view, materialize it as `csv_result` via CTAS, bump `generation` → return `QueryOutcome` |
 | `preview_query(tab_id, request, request_id)` | Same query, run read-only (`SELECT … LIMIT 100` inside a rolled-back transaction) for the live preview panel → return `QueryPreview` |
 | `clear_query(tab_id)` | Drop `csv_result`, revert the view to `csv_data`, bump `generation` |
@@ -124,7 +125,7 @@ src/
 │   ├── ResultBar.tsx              # "csv_data (100,000 rows)" → "… → filtered (n rows)" + Reset
 │   ├── CopyButton.tsx
 │   ├── ContextMenu.tsx
-│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts}
+│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,ValuesMenu.tsx}
 │   ├── EmptyState.tsx
 │   ├── LoadingState.tsx           # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx          # catches render errors
@@ -143,7 +144,7 @@ src-tauri/src/
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
 ├── commands/
-│   ├── {mod,file,data,copy,search}.rs
+│   ├── {mod,file,data,copy,search,values}.rs
 │   ├── open.rs      # files opened from Finder/Dock, File > Open Recent menu
 │   ├── query.rs     # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs      # csv_data / csv_result table + internal column-name rules

@@ -23,6 +23,7 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid
 - **Filter with SQL `WHERE`** — type a predicate like `amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
+- **Filter without SQL** — right-click a cell to keep or exclude the rows with its value, or a column header to pick from its values, listed with how many rows have each
 - **Query with SQL** — run any `SELECT` against the loaded file (`SELECT city, count(*) AS n FROM csv_data GROUP BY city`) in a built-in editor with column autocomplete
 - **Copy cells** — select cells by dragging, whole rows from the row numbers, or a column by right-clicking its header, then `⌘C`; right-click to copy with headers or as a Markdown table
 - **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
@@ -55,6 +56,13 @@ amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'
 - The bar above the grid reports the result — `100,000 rows → filtered (1,234 rows) · 42ms` — with a **Reset** link back to the full file.
 - The `#` column keeps showing each row's **original** row number, counted without the header.
 - `↑` / `↓` in the input recall your recent predicates for that tab (last 50, kept in memory only).
+
+#### Without writing a condition
+
+- Right-click a cell and choose **Filter by "Tokyo"** or **Exclude "Tokyo"**.
+- Right-click a column header and choose **Filter by value…** to see the column's values with the number of rows for each, most frequent first (up to 200). Click one to filter by it.
+
+Both show the condition they applied in the Where input, so you can adjust it, and stack like any other filter.
 
 ### SQL — query
 

@@ -93,6 +93,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
 
   useEffect(() => {
     setLocalWhere(queryDrafts.where);
+    setWhereHistoryIndex(null);
   }, [queryDrafts.where]);
 
   useEffect(() => {

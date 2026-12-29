@@ -55,6 +55,15 @@ export default function App() {
     [activeTab, dispatch, applyQuery],
   );
 
+  const handleFilter = useCallback(
+    (predicate: string) => {
+      if (!activeTab) return;
+      dispatch({ type: "FILTER_CHOSEN", payload: { tabId: activeTab.id, predicate } });
+      applyQuery(activeTab.id, { mode: "where", predicate, sort: activeTab.sort });
+    },
+    [activeTab, dispatch, applyQuery],
+  );
+
   const handleCloseTab = useCallback(
     (tabId: string) => {
       dispatch({ type: "TAB_CLOSE", payload: { tabId } });
@@ -160,6 +169,7 @@ export default function App() {
         onScrollSave={handleScrollSave}
         sort={activeTab.sort}
         onSortChange={handleSortChange}
+        onFilter={handleFilter}
         onFetchStatus={handleFetchStatus}
         onError={(message) => dispatch({ type: "SET_ERROR", payload: message })}
       />

@@ -135,6 +135,25 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       };
     }
 
+    case "FILTER_CHOSEN": {
+      const { tabId, predicate } = action.payload;
+      return {
+        ...state,
+        tabs: state.tabs.map((t): CsvTab =>
+          t.id === tabId
+            ? {
+                ...t,
+                isSearchOpen: true,
+                searchMode: "where",
+                queryDrafts: { ...t.queryDrafts, where: predicate },
+                // Belongs to whatever was typed before.
+                preview: null,
+              }
+            : t,
+        ),
+      };
+    }
+
     case "QUERY_STATUS_CLEAR": {
       const { tabId } = action.payload;
       return {

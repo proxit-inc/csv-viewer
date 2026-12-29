@@ -7,6 +7,7 @@ import {
   ColumnAutoSizeModule,
   InfiniteRowModelModule,
   RenderApiModule,
+  RowApiModule,
   ScrollApiModule,
 } from "ag-grid-community";
 import type { ColDef, GridReadyEvent, CellClassParams, SortChangedEvent } from "ag-grid-community";
@@ -14,9 +15,12 @@ import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
 import type { CopyFormat, SearchHit, SortSpec } from "../../types";
 import { ContextMenu } from "../ContextMenu";
+import type { ContextMenuItem } from "../ContextMenu";
 import { copyCells } from "./copyCells";
 import { createDatasource } from "./datasource";
+import { excludePredicate, filterPredicate, valueLabel } from "./filterPredicate";
 import { useCellSelection } from "./useCellSelection";
+import { ValuesMenu } from "./ValuesMenu";
 
 // AG-Grid v33+ made module registration mandatory: an unregistered feature is
 // simply absent at runtime (the grid renders nothing, or an api call is a
@@ -28,6 +32,7 @@ import { useCellSelection } from "./useCellSelection";
 //   ColumnApiModule        — `api.getColumnState()` in `handleSortChanged`
 //   ColumnAutoSizeModule   — auto-fit when a header edge is double-clicked
 //   RenderApiModule        — `api.refreshCells()` on search-hit and selection changes
+//   RowApiModule           — `api.getDisplayedRowAtIndex()` for the cell menu's filters
 //   ScrollApiModule        — `api.ensureIndexVisible()` / `api.getVerticalPixelRange()`
 // Adding an api call or grid option here may need another module; DataGrid.test.tsx
 // asserts console.error stays empty, which is where AG-Grid reports the failure.
@@ -37,6 +42,7 @@ ModuleRegistry.registerModules([
   ColumnApiModule,
   ColumnAutoSizeModule,
   RenderApiModule,
+  RowApiModule,
   ScrollApiModule,
 ]);
 
@@ -53,6 +59,15 @@ const selectionStyle = (selected: boolean) => ({
     : "none",
 });
 
+interface GridMenu {
+  x: number;
+  y: number;
+  /** What was right-clicked; no column for the row numbers. */
+  column?: string;
+  /** Only for a cell whose row has loaded. */
+  value?: string;
+}
+
 interface DataGridProps {
   columns: string[];
   totalRows: number;
@@ -64,6 +79,7 @@ interface DataGridProps {
   onScrollSave: (tabId: string, offset: number) => void;
   sort: SortSpec[];
   onSortChange: (sort: SortSpec[]) => void;
+  onFilter: (predicate: string) => void;
   onFetchStatus: (tabId: string, error: string | null) => void;
   onError: (message: string) => void;
 }
@@ -79,6 +95,7 @@ export function DataGrid({
   onScrollSave,
   sort,
   onSortChange,
+  onFilter,
   onFetchStatus,
   onError,
 }: DataGridProps) {
@@ -149,7 +166,46 @@ export function DataGrid({
     rowCount: totalRows,
     headerHeight: HEADER_HEIGHT,
   });
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<GridMenu | null>(null);
+  const [valuesMenu, setValuesMenu] = useState<{ x: number; y: number; column: string } | null>(
+    null,
+  );
+
+  const menuTarget = (target: EventTarget): Pick<GridMenu, "column" | "value"> => {
+    const element = (target as Element).closest(".ag-cell, .ag-header-cell");
+    const field = element?.getAttribute("col-id") ?? "";
+    if (!field.startsWith("col_")) return {};
+    const column = columns[Number(field.replace("col_", ""))];
+    const row = element!.closest(".ag-row")?.getAttribute("row-index");
+    if (!row) return { column };
+    // Not the cell's text: a row that is still loading looks empty.
+    const data = gridRef.current?.api.getDisplayedRowAtIndex(Number(row))?.data;
+    return { column, value: data?.[field] };
+  };
+
+  const filterItems = ({ x, y, column, value }: GridMenu): ContextMenuItem[] => {
+    if (column === undefined) return [];
+    if (value === undefined) {
+      return [
+        {
+          label: "Filter by value…",
+          separated: true,
+          onSelect: () => setValuesMenu({ x, y, column }),
+        },
+      ];
+    }
+    return [
+      {
+        label: `Filter by ${valueLabel(value)}`,
+        separated: true,
+        onSelect: () => onFilter(filterPredicate(column, value)),
+      },
+      {
+        label: `Exclude ${valueLabel(value)}`,
+        onSelect: () => onFilter(excludePredicate(column, value)),
+      },
+    ];
+  };
 
   const copySelection = (format: CopyFormat) => {
     if (!rangeRef.current) return;
@@ -287,7 +343,7 @@ export function DataGrid({
       onContextMenu={(e) => {
         if (!selectForMenu(e.target)) return;
         e.preventDefault();
-        setMenu({ x: e.clientX, y: e.clientY });
+        setMenu({ x: e.clientX, y: e.clientY, ...menuTarget(e.target) });
       }}
       style={
         {
@@ -340,13 +396,23 @@ export function DataGrid({
       />
       {menu && (
         <ContextMenu
-          {...menu}
+          x={menu.x}
+          y={menu.y}
           onClose={() => setMenu(null)}
           items={[
             { label: "Copy", shortcut: "⌘C", onSelect: () => copySelection("tsv") },
             { label: "Copy with headers", onSelect: () => copySelection("tsvWithHeaders") },
             { label: "Copy as Markdown table", onSelect: () => copySelection("markdown") },
+            ...filterItems(menu),
           ]}
+        />
+      )}
+      {valuesMenu && (
+        <ValuesMenu
+          {...valuesMenu}
+          tabId={tabId}
+          onClose={() => setValuesMenu(null)}
+          onSelect={(value) => onFilter(filterPredicate(valuesMenu.column, value))}
         />
       )}
     </div>

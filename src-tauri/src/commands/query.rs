@@ -102,13 +102,13 @@ enum WatchdogState {
 /// error `f` might return around the same time — string-matching DuckDB's
 /// interrupt error text would be fragile across versions, so this tracks the
 /// outcome structurally instead.
-struct Watchdog {
+pub(crate) struct Watchdog {
     state: Arc<(Mutex<WatchdogState>, Condvar)>,
     thread: std::thread::JoinHandle<()>,
 }
 
 impl Watchdog {
-    fn start(handle: Arc<InterruptHandle>, timeout_ms: u64) -> Self {
+    pub(crate) fn start(handle: Arc<InterruptHandle>, timeout_ms: u64) -> Self {
         let state = Arc::new((Mutex::new(WatchdogState::Waiting), Condvar::new()));
         let state2 = Arc::clone(&state);
         let thread = std::thread::spawn(move || {
@@ -129,7 +129,7 @@ impl Watchdog {
 
     /// Cancels the watchdog if it hasn't fired yet and returns whether it did
     /// fire (i.e. whether the interrupt was actually sent).
-    fn stop(self) -> bool {
+    pub(crate) fn stop(self) -> bool {
         {
             let (lock, cvar) = &*self.state;
             let mut guard = lock.lock().unwrap();

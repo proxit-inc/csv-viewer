@@ -86,6 +86,13 @@ export type QueryRequest =
   | { mode: "where"; predicate: string; sort: SortSpec[] }
   | { mode: "sql"; sql: string };
 
+export interface ColumnValues {
+  /// Most frequent first. An empty string stands for empty and missing cells.
+  values: { value: string; count: number }[];
+  /// How many different values there are, including the ones left out.
+  distinctCount: number;
+}
+
 export type CopyFormat = "tsv" | "tsvWithHeaders" | "markdown";
 
 export interface QueryOutcome {
@@ -178,6 +185,8 @@ export type AppAction =
       type: "QUERY_DRAFT_SET";
       payload: { tabId: string; mode: "where" | "sql"; draft: string };
     }
+  /// A filter chosen from a menu: shows its condition in the search bar.
+  | { type: "FILTER_CHOSEN"; payload: { tabId: string; predicate: string } }
   | { type: "QUERY_PREVIEW_UPDATE"; payload: { tabId: string; preview: PreviewState } }
   | { type: "QUERY_PREVIEW_ERROR"; payload: { tabId: string; message: string } }
   | { type: "QUERY_RUN_START"; payload: { tabId: string } }
