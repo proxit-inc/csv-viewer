@@ -177,5 +177,5 @@ export function useCellSelection(options: Options) {
     return true;
   };
 
-  return { isSelected, onMouseDown, selectForMenu };
+  return { isSelected, onMouseDown, select, selectForMenu };
 }

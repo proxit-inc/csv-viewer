@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use duckdb::{Connection, InterruptHandle};
 
 use crate::commands::view::{BASE_TABLE, ROW_ID};
+use crate::csv::quotes::BrokenQuotes;
 use crate::types::CsvError;
 
 pub struct DuckDBState {
@@ -58,6 +59,8 @@ pub struct TabSession {
     pub base_columns: Vec<String>,
     /// The file the tab was loaded from; `None` only in tests.
     pub source: Option<PathBuf>,
+    /// Found at load, for `diagnose`.
+    pub broken_quotes: BrokenQuotes,
 }
 
 /// A materialized `csv_result` — the outcome of the most recently applied
@@ -86,6 +89,7 @@ impl TabSession {
             base_total_rows,
             base_columns,
             source: None,
+            broken_quotes: BrokenQuotes::default(),
         }
     }
 

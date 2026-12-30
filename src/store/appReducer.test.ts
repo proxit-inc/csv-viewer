@@ -9,6 +9,7 @@ function makeTab(id: string, overrides: Partial<CsvTab> = {}): CsvTab {
     filePath: `/tmp/${id}.csv`,
     filename: `${id}.csv`,
     metadata: null,
+    diagnosis: null,
     isLoading: true,
     scrollOffset: 0,
     searchQuery: "",
@@ -480,6 +481,17 @@ describe("appReducer", () => {
     });
   });
 
+  it("TAB_DIAGNOSED ignores a check of what the tab showed before a reload", () => {
+    const [before, now] = [{ totalRows: 1 }, { totalRows: 2 }] as FileMetadata[];
+    const diagnosis = { findings: [], complete: true };
+    const state = stateWithTabs([makeTab("a", { metadata: now })], "a");
+    const diagnosed = (metadata: FileMetadata) =>
+      appReducer(state, { type: "TAB_DIAGNOSED", payload: { tabId: "a", metadata, diagnosis } })
+        .tabs[0].diagnosis;
+    expect(diagnosed(before)).toBeNull();
+    expect(diagnosed(now)).toBe(diagnosis);
+  });
+
   it("NOTICE_DISMISS sets only the named notice for the named tab", () => {
     const tabs = [makeTab("a"), makeTab("b")];
     const state = appReducer(stateWithTabs(tabs, "a"), {
@@ -521,7 +533,7 @@ describe("appReducer", () => {
         sort: [{ column: "a", descending: true }],
         scrollOffset: 42,
         connectionError: "boom",
-        dismissedNotices: { encoding: true, largeRows: true, skippedRows: true, firstLine: true },
+        dismissedNotices: { encoding: true, largeRows: true, diagnosis: true, firstLine: true },
       }),
     ];
     const state = appReducer(stateWithTabs(tabs, "a"), {

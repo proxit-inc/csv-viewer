@@ -1,3 +1,4 @@
+use crate::csv::quotes::BrokenQuotes;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -21,6 +22,48 @@ pub struct FileMetadata {
     pub skipped_rows: usize,
     /// Line numbers in the file of the first few skipped rows.
     pub skipped_lines: Vec<usize>,
+    /// Kept in the tab's session for `diagnose`, which reports them.
+    #[serde(skip)]
+    pub broken_quotes: BrokenQuotes,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FindingKind {
+    BrokenQuotes,
+    Unreadable,
+    Formula,
+    LeadingZeros,
+    LongNumber,
+    PlusSign,
+    Exponent,
+    Date,
+    MonthName,
+}
+
+/// One problem in one column, or the broken quotes of the whole file.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Finding {
+    pub kind: FindingKind,
+    pub column: Option<usize>,
+    /// How many values have it.
+    pub count: usize,
+    /// Line numbers of the first few; only for broken quotes, whose rows may
+    /// be missing.
+    pub lines: Vec<usize>,
+    /// Row (from 0) of the first one in `csv_data`, if it is there.
+    pub row: Option<usize>,
+    /// The first one.
+    pub example: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Diagnosis {
+    pub findings: Vec<Finding>,
+    /// False when it took too long and some columns weren't looked at.
+    pub complete: bool,
 }
 
 /// How to read a file, where the user doesn't want the defaults.

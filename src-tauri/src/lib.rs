@@ -44,6 +44,7 @@ pub fn run() {
             commands::export::cancel_export,
             commands::search::search_csv,
             commands::values::count_values,
+            commands::diagnose::diagnose,
             commands::query::apply_query,
             commands::query::preview_query,
             commands::query::clear_query,

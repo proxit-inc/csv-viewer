@@ -5,6 +5,8 @@ export interface CsvTab {
   filePath: string;
   filename: string;
   metadata: FileMetadata | null;
+  /// Null until the check of the data, which starts after loading, is done.
+  diagnosis: Diagnosis | null;
   isLoading: boolean;
   scrollOffset: number;
   searchQuery: string;
@@ -72,7 +74,7 @@ export const DELIMITER_NAMES: Record<string, string> = {
   "|": "Pipe (|)",
 };
 
-export type Notice = "encoding" | "largeRows" | "skippedRows" | "firstLine";
+export type Notice = "encoding" | "largeRows" | "diagnosis" | "firstLine";
 
 export const MAX_QUERY_HISTORY = 50;
 
@@ -181,6 +183,34 @@ export interface FileMetadata {
   skippedLines: number[];
 }
 
+export interface Finding {
+  kind:
+    | "brokenQuotes"
+    | "unreadable"
+    | "formula"
+    | "leadingZeros"
+    | "longNumber"
+    | "plusSign"
+    | "exponent"
+    | "date"
+    | "monthName";
+  /// Null for broken quotes whose row could not be read.
+  column: number | null;
+  count: number;
+  /// Line numbers of the first few; only for broken quotes.
+  lines: number[];
+  /// Row (from 0) of the first one in the unfiltered file.
+  row: number | null;
+  /// The first one.
+  example: string;
+}
+
+export interface Diagnosis {
+  findings: Finding[];
+  /// False when it took too long and some columns weren't looked at.
+  complete: boolean;
+}
+
 export interface DataRange {
   rows: string[][];
   totalRows: number;
@@ -216,6 +246,11 @@ export type AppAction =
   | { type: "TAB_CLOSE"; payload: { tabId: string } }
   | { type: "TAB_SWITCH"; payload: { tabId: string } }
   | { type: "TAB_METADATA_LOADED"; payload: { tabId: string; metadata: FileMetadata } }
+  /// `metadata` tells which load of the tab was checked.
+  | {
+      type: "TAB_DIAGNOSED";
+      payload: { tabId: string; metadata: FileMetadata; diagnosis: Diagnosis };
+    }
   | { type: "TAB_SCROLL_SAVE"; payload: { tabId: string; offset: number } }
   | { type: "SEARCH_OPEN"; payload: { tabId: string } }
   | { type: "SEARCH_CLOSE"; payload: { tabId: string } }

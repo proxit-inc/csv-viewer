@@ -44,7 +44,7 @@ DuckDBState {
 
 ## IPC Commands
 
-Fifteen commands, registered in `src-tauri/src/lib.rs`, implemented under `src-tauri/src/commands/`.
+Sixteen commands, registered in `src-tauri/src/lib.rs`, implemented under `src-tauri/src/commands/`.
 
 | Command | Signature | Purpose |
 |---|---|---|
@@ -60,6 +60,7 @@ Fifteen commands, registered in `src-tauri/src/lib.rs`, implemented under `src-t
 | `clear_query` | `(tab_id) → QueryOutcome` | Drop `csv_result`, revert the view to `csv_data`, bump `generation` |
 | `take_pending_files` | `() → Vec<String>` | Hand over the files the OS or the Open Recent menu asked to open. The backend emits `open-files` when there are any; the frontend also asks once on start, because a double-click in Finder that starts the app arrives before the page can listen |
 | `get_default_encoding`, `set_default_encoding` | `() → Option<String>`, `(encoding?) → ()` | The encoding for files whose detection is in doubt, kept in `settings.json` |
+| `diagnose` | `(tab_id) → Diagnosis` | Look through `csv_data` for quotes that are not closed, unreadable characters, and values that Excel can change on opening the file. Called after the file is shown; runs on a connection of its own (10 s timeout, after which it returns what it has) |
 | `get_recent_files` | `() → Vec<String>` | Paths of the last 10 opened files. The backend emits `recent-files` when the list changes |
 | `close_tab` | `(tab_id) → ()` | Drop the `TabSession` (and its connection), free memory |
 
@@ -147,7 +148,7 @@ Tab lifecycle logic lives **in the reducer itself** (`TAB_ADD` / `TAB_CLOSE` / `
 |---|---|
 | File cannot be opened | Dismissible banner (`SET_ERROR`), and the tab closes |
 | Encoding detection is uncertain | `EncodingNotice`, with a "Reopen as" picker |
-| Rows that don't fit the columns | `SkippedRowsNotice`, with their number and first line numbers |
+| Rows that don't fit the columns, and what `diagnose` finds | `DiagnosisNotice`: one bar for everything, with the details under it |
 | More than 1,000,000 rows | `LargeFileNotice`; the file stays usable |
 | Search or Reset fails | Dismissible banner (`SET_ERROR`) |
 | Query fails to apply | Inline message under the editor (`queryStatus`), cleared by the next edit |
@@ -166,7 +167,7 @@ src/                                   # React frontend
 │   ├── NoticeBar.tsx                  # shared notice-strip shell
 │   ├── EncodingNotice.tsx             # manual encoding re-load when detection was unsure
 │   ├── LargeFileNotice.tsx            # > 1M rows warning
-│   ├── SkippedRowsNotice.tsx          # rows that could not be read
+│   ├── DiagnosisNotice.tsx            # skipped rows, broken quotes, values Excel could change
 │   ├── SearchBar.tsx                  # text/where/sql mode switch, shown only when ⌘F active
 │   ├── SqlEditor.tsx                  # CodeMirror 6, lazy-loaded on first sql-mode open
 │   ├── QueryPreviewPanel.tsx          # ≤100-row live preview under the editor

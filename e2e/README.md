@@ -19,6 +19,9 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Reading options: per tab, clears the view         | R03         |
 | Reading options: a reload that fails              | R04         |
 | Default encoding for unclear files                | R05         |
+| Values that Excel could change, going to them     | V01 V02     |
+| Quotes that are not closed, unreadable characters | V03         |
+| No notice for a file without problems             | V04         |
 | Notice above 1,000,000 rows, dismiss, close       | F10         |
 | Unreadable file                                   | F11         |
 | Rows that do not fit the columns                  | F13         |

@@ -7,7 +7,7 @@ use tauri::Manager;
 
 use crate::{
     commands::view,
-    csv::{delimiter::detect_delimiter, encoding::detect_encoding},
+    csv::{delimiter::detect_delimiter, encoding::detect_encoding, quotes::find_broken_quotes},
     settings::SettingsStore,
     state::{DuckDBState, TabSession},
     types::{CsvError, FileMetadata, ReadOptions},
@@ -279,7 +279,8 @@ fn load_csv_with(
     };
     let (skipped_rows, mut skipped_lines) =
         take_skipped_rows(&conn, content).map_err(|e| format!("DuckDB load error: {}", e))?;
-    for line in &mut skipped_lines {
+    let mut broken_quotes = find_broken_quotes(decoded, delimiter);
+    for line in skipped_lines.iter_mut().chain(&mut broken_quotes.lines) {
         *line += options.first_line.saturating_sub(1);
     }
 
@@ -331,6 +332,7 @@ fn load_csv_with(
             headers,
             skipped_rows,
             skipped_lines,
+            broken_quotes,
         },
     ))
 }
@@ -354,6 +356,7 @@ pub fn open_csv_file(
 
     let mut session = TabSession::new(conn, metadata.total_rows, metadata.headers.clone());
     session.source = Some(path.into());
+    session.broken_quotes = metadata.broken_quotes.clone();
     state.tabs.lock().unwrap().insert(tab_id, Arc::new(session));
 
     Ok(metadata)

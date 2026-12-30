@@ -12,6 +12,7 @@ import {
 } from "ag-grid-community";
 import type {
   ColDef,
+  GridApi,
   GridReadyEvent,
   CellClassParams,
   SortChangedEvent,
@@ -97,6 +98,9 @@ interface DataGridProps {
   onDetailOpenChange: (isOpen: boolean) => void;
   /** Holds the selected cells; empty again whenever the view changes. */
   selectionRef: React.RefObject<CellRange | null>;
+  /** A cell to scroll to and select. */
+  goTo?: { row: number; column: number } | null;
+  onWentTo?: () => void;
 }
 
 export function DataGrid({
@@ -116,6 +120,8 @@ export function DataGrid({
   isDetailOpen,
   onDetailOpenChange,
   selectionRef: rangeRef,
+  goTo,
+  onWentTo,
 }: DataGridProps) {
   const gridRef = useRef<AgGridReact>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -178,7 +184,7 @@ export function DataGrid({
   }, [searchHits, currentHitIndex]);
 
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
-  const { isSelected, onMouseDown, selectForMenu } = useCellSelection({
+  const { isSelected, onMouseDown, select, selectForMenu } = useCellSelection({
     containerRef,
     getApi: () => gridRef.current?.api,
     columnCount: columns.length,
@@ -190,6 +196,22 @@ export function DataGrid({
         prev?.row === row && prev.column === column ? prev : { row, column },
       ),
   });
+  const isReadyRef = useRef(false);
+  const goToCell = (api: GridApi) => {
+    if (!goTo) return;
+    const { row, column } = goTo;
+    api.ensureIndexVisible(row, "middle");
+    api.ensureColumnVisible(`col_${column}`);
+    const cell = { startRow: row, endRow: row + 1, startColumn: column, endColumn: column + 1 };
+    select(cell, cell);
+    setDetailTarget({ row, column });
+    onWentTo?.();
+  };
+  useEffect(() => {
+    // Before that, onGridReady does it.
+    if (goTo && isReadyRef.current && gridRef.current) goToCell(gridRef.current.api);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo]);
   const [menu, setMenu] = useState<GridMenu | null>(null);
   const [valuesMenu, setValuesMenu] = useState<{ x: number; y: number; column: string } | null>(
     null,
@@ -339,7 +361,10 @@ export function DataGrid({
 
   const onGridReady = (params: GridReadyEvent) => {
     params.api.setGridOption("datasource", datasource);
-    if (initialScrollOffset > 0) {
+    isReadyRef.current = true;
+    if (goTo) {
+      goToCell(params.api);
+    } else if (initialScrollOffset > 0) {
       ignoreScrollUntilRef.current = Date.now() + 500;
       currentScrollPxRef.current = initialScrollOffset;
       // Restore by setting scrollTop directly — pixel-perfect, no row-index rounding.

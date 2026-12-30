@@ -24,7 +24,7 @@ import { NoticeBar } from "./components/NoticeBar";
 import { LargeFileNotice } from "./components/LargeFileNotice";
 import { EncodingNotice } from "./components/EncodingNotice";
 import { ReadOptionsDialog } from "./components/ReadOptionsDialog";
-import { SkippedRowsNotice } from "./components/SkippedRowsNotice";
+import { DiagnosisNotice } from "./components/DiagnosisNotice";
 import { useFileOpen } from "./hooks/useFileOpen";
 import { useOpenRequests } from "./hooks/useOpenRequests";
 import { useQuery } from "./hooks/useQuery";
@@ -105,6 +105,13 @@ export default function App() {
   const optionsTab = state.tabs.find((t) => t.id === optionsTabId && t.metadata);
   const reload = (tab: CsvTab, change: Partial<ReadOptions>) =>
     openFile(tab.id, tab.filePath, { ...tab.readOptions, ...change });
+
+  // A cell of the unfiltered file to show, until the grid has done so.
+  const [goTo, setGoTo] = useState<{ tabId: string; row: number; column: number } | null>(null);
+  const handleGoTo = (tab: CsvTab, row: number, column: number) => {
+    setGoTo({ tabId: tab.id, row, column });
+    if (tab.resultView) clearQuery(tab.id);
+  };
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -219,6 +226,8 @@ export default function App() {
         isDetailOpen={isDetailOpen}
         onDetailOpenChange={setIsDetailOpen}
         selectionRef={selectionRef}
+        goTo={goTo?.tabId === activeTab.id && !activeTab.resultView ? goTo : null}
+        onWentTo={() => setGoTo(null)}
       />
     );
   };
@@ -294,20 +303,22 @@ export default function App() {
           />
         )}
 
-      {activeTab?.metadata &&
-        activeTab.metadata.skippedRows > 0 &&
-        !activeTab.dismissedNotices.skippedRows && (
-          <SkippedRowsNotice
-            count={activeTab.metadata.skippedRows}
-            lines={activeTab.metadata.skippedLines}
-            onDismiss={() =>
-              dispatch({
-                type: "NOTICE_DISMISS",
-                payload: { tabId: activeTab.id, notice: "skippedRows" },
-              })
-            }
-          />
-        )}
+      {activeTab?.metadata && !activeTab.dismissedNotices.diagnosis && (
+        <DiagnosisNotice
+          // Not the plain ID, which is the search bar's key.
+          key={`diagnosis:${activeTab.id}`}
+          metadata={activeTab.metadata}
+          diagnosis={activeTab.diagnosis}
+          hasView={activeTab.resultView !== null}
+          onGoTo={(row, column) => handleGoTo(activeTab, row, column)}
+          onDismiss={() =>
+            dispatch({
+              type: "NOTICE_DISMISS",
+              payload: { tabId: activeTab.id, notice: "diagnosis" },
+            })
+          }
+        />
+      )}
 
       {activeTab?.metadata &&
         activeTab.readOptions.firstLine > 1 &&
