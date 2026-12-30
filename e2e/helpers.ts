@@ -102,7 +102,23 @@ export const column = (index: number | "#") =>
 export const expectColumn = (index: number | "#", values: string[]) =>
   eventually(() => column(index), values);
 
-export const sortBy = (name: string) => headerCell(name).$(".ag-header-cell-text").click();
+/**
+ * Clicks a column header and waits for the sorted grid, which replaces the old
+ * one. The arrow shows on the old grid already, where a next click can get lost.
+ */
+export async function sortBy(name: string) {
+  await browser.execute(() =>
+    document.querySelector(".ag-root-wrapper")!.setAttribute("data-unsorted", ""),
+  );
+  await headerCell(name).$(".ag-header-cell-text").click();
+  await eventually(
+    () =>
+      browser.execute(
+        () => document.querySelector(".ag-root-wrapper:not([data-unsorted])") !== null,
+      ),
+    true,
+  );
+}
 export const headerCell = (name: string) =>
   $(`//div[contains(@class,"ag-header-cell") and @col-id][.//*[text()="${name}"]]`);
 
