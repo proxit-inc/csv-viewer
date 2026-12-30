@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { Tab } from "./Tab";
+import { useText } from "../../i18n";
 
 interface TabItem {
   id: string;
@@ -16,6 +17,7 @@ interface TabBarProps {
 }
 
 export function TabBar({ tabs, activeTabId, onSwitch, onClose, onAdd }: TabBarProps) {
+  const t = useText().tabs;
   return (
     <div
       className="flex items-end overflow-x-auto border-b"
@@ -42,7 +44,7 @@ export function TabBar({ tabs, activeTabId, onSwitch, onClose, onAdd }: TabBarPr
         onClick={onAdd}
         className="flex items-center justify-center w-8 h-6 shrink-0 rounded-sm hover:bg-black/10 transition-colors self-center ml-1"
         style={{ color: "var(--col-text3)" }}
-        title="Open new file"
+        title={t.open}
       >
         <Plus size={14} />
       </button>

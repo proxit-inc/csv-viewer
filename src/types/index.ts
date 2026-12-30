@@ -67,13 +67,6 @@ export const DEFAULT_READ_OPTIONS: ReadOptions = {
   firstLine: 1,
 };
 
-export const DELIMITER_NAMES: Record<string, string> = {
-  ",": "Comma (,)",
-  "\t": "Tab",
-  ";": "Semicolon (;)",
-  "|": "Pipe (|)",
-};
-
 export type Notice = "encoding" | "largeRows" | "diagnosis" | "firstLine";
 
 export const MAX_QUERY_HISTORY = 50;
@@ -88,16 +81,16 @@ export const LARGE_FILE_ROW_THRESHOLD = 1_000_000;
 /// `name` is what encoding_rs reports back in `FileMetadata.encoding`, so the
 /// currently-loaded encoding can be matched without a reverse lookup.
 export const ENCODING_OPTIONS = [
-  { label: "utf-8", name: "UTF-8", display: "UTF-8" },
-  { label: "shift_jis", name: "Shift_JIS", display: "Shift_JIS (CP932)" },
-  { label: "euc-jp", name: "EUC-JP", display: "EUC-JP" },
-  { label: "iso-2022-jp", name: "ISO-2022-JP", display: "ISO-2022-JP" },
-  { label: "utf-16le", name: "UTF-16LE", display: "UTF-16 LE" },
-  { label: "utf-16be", name: "UTF-16BE", display: "UTF-16 BE" },
-  { label: "windows-1252", name: "windows-1252", display: "Windows-1252 (Latin-1)" },
-  { label: "gbk", name: "GBK", display: "GBK (Simplified Chinese)" },
-  { label: "big5", name: "Big5", display: "Big5 (Traditional Chinese)" },
-  { label: "euc-kr", name: "EUC-KR", display: "EUC-KR (Korean)" },
+  { label: "utf-8", name: "UTF-8" },
+  { label: "shift_jis", name: "Shift_JIS" },
+  { label: "euc-jp", name: "EUC-JP" },
+  { label: "iso-2022-jp", name: "ISO-2022-JP" },
+  { label: "utf-16le", name: "UTF-16LE" },
+  { label: "utf-16be", name: "UTF-16BE" },
+  { label: "windows-1252", name: "windows-1252" },
+  { label: "gbk", name: "GBK" },
+  { label: "big5", name: "Big5" },
+  { label: "euc-kr", name: "EUC-KR" },
 ] as const;
 
 export interface QueryStatus {
@@ -148,7 +141,7 @@ export interface QueryOutcome {
   truncated: boolean;
   hasSourceRowId: boolean;
   elapsedMs: number;
-  description: string;
+  description: "csv_data" | "filtered" | "sql";
 }
 
 export interface PreviewState {

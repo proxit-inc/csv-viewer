@@ -1,4 +1,5 @@
 import type { FileMetadata, QueryOutcome } from "../types";
+import { useText } from "../i18n";
 
 interface ResultBarProps {
   metadata: FileMetadata;
@@ -12,6 +13,7 @@ interface ResultBarProps {
 // docs/SEARCH_ARCHITECTURE.md §3-3's "csv_data (100,000 rows) → filtered
 // (1,234 rows)" baseline-to-narrowed design.
 export function ResultBar({ metadata, resultView, onReset }: ResultBarProps) {
+  const t = useText();
   return (
     <div
       className="flex items-center justify-between px-3 py-1 text-xs border-b shrink-0"
@@ -23,21 +25,18 @@ export function ResultBar({ metadata, resultView, onReset }: ResultBarProps) {
     >
       {resultView ? (
         <span>
-          {metadata.totalRows.toLocaleString()} rows → {resultView.description} (
-          {resultView.totalRows.toLocaleString()} rows) · {resultView.elapsedMs}ms
+          {t.rows(metadata.totalRows)} → {t.result.kinds[resultView.description]} (
+          {t.rows(resultView.totalRows)}) · {resultView.elapsedMs}ms
           {resultView.truncated && (
-            <span style={{ color: "#B45309" }}>
-              {" "}
-              · truncated at {resultView.totalRows.toLocaleString()} rows
-            </span>
+            <span style={{ color: "#B45309" }}> · {t.result.truncated(resultView.totalRows)}</span>
           )}
         </span>
       ) : (
-        <span>csv_data ({metadata.totalRows.toLocaleString()} rows)</span>
+        <span>csv_data ({t.rows(metadata.totalRows)})</span>
       )}
       {resultView && (
         <button onClick={onReset} className="underline shrink-0">
-          Reset
+          {t.result.reset}
         </button>
       )}
     </div>

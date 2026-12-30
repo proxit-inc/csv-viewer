@@ -1,7 +1,8 @@
 # E2E feature coverage
 
 Every feature reachable from the UI, and the specs that cover it. Specs drive
-the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
+the real app and backend; run them with `pnpm e2e:build && pnpm e2e`. They run
+in English, whatever the language of the Mac.
 
 | Feature                                           | Specs       |
 | ------------------------------------------------- | ----------- |
@@ -25,6 +26,7 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Notice above 1,000,000 rows, dismiss, close       | F10         |
 | Unreadable file                                   | F11         |
 | Rows that do not fit the columns                  | F13         |
+| Language: Japanese and back, same view            | L01         |
 | Window title                                      | F12         |
 | Switch tabs by click and `⌘1`–`⌘9`                | T01         |
 | Close tabs by button and `⌘W`, free the session   | T02         |

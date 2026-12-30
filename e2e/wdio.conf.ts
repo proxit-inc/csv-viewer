@@ -1,4 +1,5 @@
 import path from "node:path";
+import { setLanguage } from "./language";
 
 const root = path.resolve(import.meta.dirname, "..");
 
@@ -26,4 +27,6 @@ export const config: WebdriverIO.Config = {
   framework: "mocha",
   reporters: ["spec"],
   mochaOpts: { ui: "bdd", timeout: 60_000 },
+  // The app starts in the system's language, and the specs look for English.
+  before: () => setLanguage("en"),
 };

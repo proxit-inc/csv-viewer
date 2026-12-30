@@ -1,4 +1,5 @@
 import { AlertTriangle, X } from "lucide-react";
+import { useText } from "../../i18n";
 
 interface TabProps {
   id: string;
@@ -10,6 +11,7 @@ interface TabProps {
 }
 
 export function Tab({ filename, isActive, errorMessage, onSwitch, onClose }: TabProps) {
+  const t = useText().tabs;
   return (
     <div
       onClick={onSwitch}
@@ -37,7 +39,7 @@ export function Tab({ filename, isActive, errorMessage, onSwitch, onClose }: Tab
           <AlertTriangle
             size={10}
             role="img"
-            aria-label="Connection error"
+            aria-label={t.connectionError}
             style={{ color: "#B45309" }}
           />
         </span>
@@ -49,7 +51,7 @@ export function Tab({ filename, isActive, errorMessage, onSwitch, onClose }: Tab
         }}
         className="flex items-center justify-center w-4 h-4 rounded-sm hover:bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
         style={{ color: "var(--col-text2)" }}
-        title="Close tab"
+        title={t.close}
       >
         <X size={10} />
       </button>

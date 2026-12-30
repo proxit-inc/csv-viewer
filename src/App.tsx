@@ -29,8 +29,10 @@ import { useFileOpen } from "./hooks/useFileOpen";
 import { useOpenRequests } from "./hooks/useOpenRequests";
 import { useQuery } from "./hooks/useQuery";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { useText } from "./i18n";
 
 export default function App() {
+  const t = useText();
   const [state, dispatch] = useReducer(appReducer, initialState);
   const { openFile } = useFileOpen(dispatch, state.tabs);
   const { applyQuery, clearQuery } = useQuery(dispatch);
@@ -94,9 +96,9 @@ export default function App() {
       totalRows,
       selectedColumns: range && { start: range.startColumn, end: range.endColumn },
       missing: resultView?.truncated
-        ? `The result was cut off at ${totalRows.toLocaleString()} rows. The rest won't be exported.`
+        ? t.export.resultCutOff(totalRows)
         : metadata.skippedRows > 0
-          ? `The file has ${metadata.skippedRows.toLocaleString()} more that don't fit the columns. They won't be exported.`
+          ? t.export.rowsSkipped(metadata.skippedRows)
           : null,
     });
   };
@@ -325,11 +327,7 @@ export default function App() {
         !activeTab.dismissedNotices.firstLine && (
           <NoticeBar
             tone="warning"
-            message={
-              activeTab.readOptions.firstLine === 2
-                ? "Line 1 is left out, as set in the reading options."
-                : `Lines 1 to ${(activeTab.readOptions.firstLine - 1).toLocaleString()} are left out, as set in the reading options.`
-            }
+            message={t.notices.linesLeftOut(activeTab.readOptions.firstLine - 1)}
             onDismiss={() =>
               dispatch({
                 type: "NOTICE_DISMISS",

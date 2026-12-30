@@ -6,6 +6,7 @@ import { useQuery } from "../hooks/useQuery";
 import { useDebounce } from "../hooks/useDebounce";
 import { QueryPreviewPanel } from "./QueryPreviewPanel";
 import { CopyButton } from "./CopyButton";
+import { useText } from "../i18n";
 
 // Dynamically imported: CodeMirror is only worth its ~60-80KB gz cost once
 // the user actually opens sql mode (docs/SEARCH_ARCHITECTURE.md §3-1).
@@ -17,11 +18,7 @@ interface SearchBarProps {
   onClose: () => void;
 }
 
-const MODES: { mode: QueryMode; label: string }[] = [
-  { mode: "text", label: "Text" },
-  { mode: "where", label: "Where" },
-  { mode: "sql", label: "SQL" },
-];
+const MODES: QueryMode[] = ["text", "where", "sql"];
 
 // macOS/WebKit auto-substitutes straight quotes for their typographic
 // ("smart") counterparts as the user types in a plain <input> (and pasted
@@ -38,6 +35,7 @@ export function normalizeSmartQuotes(text: string): string {
 }
 
 export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
+  const t = useText();
   const {
     id: tabId,
     searchMode: mode,
@@ -180,7 +178,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
     >
       <div className="flex items-center gap-2 px-3" style={{ height: "var(--h-searchbar)" }}>
         <div className="flex gap-0.5 shrink-0">
-          {MODES.map(({ mode: m, label }) => (
+          {MODES.map((m) => (
             <button
               key={m}
               onClick={() => dispatch({ type: "SEARCH_MODE_SET", payload: { tabId, mode: m } })}
@@ -190,7 +188,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
                 color: mode === m ? "#fff" : "var(--col-text2)",
               }}
             >
-              {label}
+              {t.search.modes[m]}
             </button>
           ))}
         </div>
@@ -207,7 +205,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
               if (e.key === "Enter") navigate(e.shiftKey ? -1 : 1);
               if (e.key === "Escape") onClose();
             }}
-            placeholder="Search..."
+            placeholder={t.search.placeholder}
             autoCorrect="off"
             spellCheck={false}
             className="flex-1 bg-transparent outline-hidden text-sm"
@@ -253,14 +251,14 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
             {hits.length > 0
               ? `${currentIndex + 1} / ${hits.length}${truncated ? "+" : ""}`
               : localQuery
-                ? "0 results"
+                ? t.search.noResults
                 : ""}
           </span>
         )}
 
         {(mode === "where" || mode === "sql") && (
           <span className="text-xs shrink-0" style={{ color: "var(--col-text3)" }}>
-            {queryStatus.state === "running" ? "Applying…" : "⌘Enter to apply"}
+            {queryStatus.state === "running" ? t.search.applying : t.search.applyHint}
           </span>
         )}
 
@@ -270,7 +268,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
               onClick={() => navigate(-1)}
               disabled={hits.length === 0}
               className="p-0.5 rounded-sm hover:bg-black/10 disabled:opacity-40"
-              title="Previous (Shift+Enter)"
+              title={t.search.previous}
             >
               <ChevronUp size={14} />
             </button>
@@ -278,7 +276,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
               onClick={() => navigate(1)}
               disabled={hits.length === 0}
               className="p-0.5 rounded-sm hover:bg-black/10 disabled:opacity-40"
-              title="Next (Enter)"
+              title={t.search.next}
             >
               <ChevronDown size={14} />
             </button>
@@ -289,7 +287,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
           onClick={onClose}
           className="p-0.5 rounded-sm hover:bg-black/10"
           style={{ color: "var(--col-text2)" }}
-          title="Close (Esc)"
+          title={t.search.close}
         >
           <X size={14} />
         </button>
@@ -303,7 +301,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
           <Suspense
             fallback={
               <div className="px-3 py-2 text-xs" style={{ color: "var(--col-text3)" }}>
-                Loading editor…
+                {t.search.loadingEditor}
               </div>
             }
           >
@@ -324,11 +322,11 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
           style={{ color: "#DC2626" }}
         >
           <span className="flex-1">{queryStatus.message}</span>
-          <CopyButton text={queryStatus.message ?? ""} label="Copy error" />
+          <CopyButton text={queryStatus.message ?? ""} label={t.copyError} />
           <button
             onClick={() => dispatch({ type: "QUERY_STATUS_CLEAR", payload: { tabId } })}
             className="p-0.5 rounded-sm hover:bg-black/10 shrink-0"
-            title="Dismiss"
+            title={t.dismiss}
           >
             <X size={12} />
           </button>

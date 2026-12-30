@@ -23,8 +23,7 @@ describe("filter conditions", () => {
   });
 
   it("shortens long values in the menu", () => {
-    expect(valueLabel("")).toBe("empty");
-    expect(valueLabel("東京")).toBe('"東京"');
-    expect(valueLabel("x".repeat(31))).toBe(`"${"x".repeat(30)}…"`);
+    expect(valueLabel("東京")).toBe("東京");
+    expect(valueLabel("x".repeat(31))).toBe(`${"x".repeat(30)}…`);
   });
 });

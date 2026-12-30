@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { AppAction, PreviewState, QueryOutcome, QueryRequest } from "../types";
+import { text } from "../i18n";
 
 // How soon to retry a preview that was skipped because an apply was running.
 const BUSY_RETRY_MS = 300;
@@ -83,7 +84,7 @@ export function useQuery(dispatch: React.Dispatch<AppAction>) {
       dispatch({ type: "QUERY_CLEAR", payload: { tabId, outcome } });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      dispatch({ type: "SET_ERROR", payload: `Clear failed: ${msg}` });
+      dispatch({ type: "SET_ERROR", payload: text().errors.clear(msg) });
     }
   };
 

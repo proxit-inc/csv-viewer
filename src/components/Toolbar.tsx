@@ -1,4 +1,5 @@
 import { FolderOpen, Search, ArrowUpDown, Filter, PanelRight, Download } from "lucide-react";
+import { useText } from "../i18n";
 
 interface ToolbarProps {
   onOpen: () => void;
@@ -23,6 +24,7 @@ export function Toolbar({
   hasSort,
   hasFile,
 }: ToolbarProps) {
+  const t = useText().toolbar;
   return (
     <div
       className="flex items-center gap-1 px-2 border-b"
@@ -36,10 +38,10 @@ export function Toolbar({
         onClick={onOpen}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm font-medium hover:bg-white transition-colors"
         style={{ color: "var(--col-text)" }}
-        title="Open file (⌘O)"
+        title={t.openHint}
       >
         <FolderOpen size={14} />
-        Open
+        {t.open}
       </button>
 
       <div className="w-px h-5 mx-1" style={{ background: "var(--col-border)" }} />
@@ -49,10 +51,10 @@ export function Toolbar({
         disabled={!hasFile}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ color: "var(--col-text)" }}
-        title="Search (⌘F)"
+        title={t.searchHint}
       >
         <Search size={14} />
-        Search
+        {t.search}
       </button>
 
       <button
@@ -60,10 +62,10 @@ export function Toolbar({
         disabled={!hasSort}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ color: "var(--col-text)" }}
-        title={hasSort ? "Clear sort" : "Sort — click a column header"}
+        title={hasSort ? t.clearSortHint : t.sortHint}
       >
         <ArrowUpDown size={14} />
-        Sort
+        {t.sort}
       </button>
 
       <button
@@ -71,10 +73,10 @@ export function Toolbar({
         disabled={!hasFile}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ color: "var(--col-text)" }}
-        title="Filter"
+        title={t.filter}
       >
         <Filter size={14} />
-        Filter
+        {t.filter}
       </button>
 
       <button
@@ -83,10 +85,10 @@ export function Toolbar({
         aria-pressed={isDetailOpen}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white aria-pressed:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ color: "var(--col-text)" }}
-        title="Show the selected row's values in full (⌘I)"
+        title={t.detailsHint}
       >
         <PanelRight size={14} />
-        Details
+        {t.details}
       </button>
 
       <button
@@ -94,10 +96,10 @@ export function Toolbar({
         disabled={!hasFile}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ color: "var(--col-text)" }}
-        title="Save the rows shown to a new file (⌘E)"
+        title={t.exportHint}
       >
         <Download size={14} />
-        Export
+        {t.export}
       </button>
     </div>
   );

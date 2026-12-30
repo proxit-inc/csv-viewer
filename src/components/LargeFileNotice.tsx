@@ -1,4 +1,5 @@
 import { NoticeBar } from "./NoticeBar";
+import { useText } from "../i18n";
 
 interface LargeFileNoticeProps {
   totalRows: number;
@@ -7,14 +8,11 @@ interface LargeFileNoticeProps {
 }
 
 export function LargeFileNotice({ totalRows, onClose, onDismiss }: LargeFileNoticeProps) {
+  const t = useText().notices;
   return (
-    <NoticeBar
-      tone="warning"
-      message={`⚠ ${totalRows.toLocaleString()} rows — large files may scroll and query slowly.`}
-      onDismiss={onDismiss}
-    >
+    <NoticeBar tone="warning" message={t.largeFile(totalRows)} onDismiss={onDismiss}>
       <button onClick={onClose} className="underline shrink-0">
-        Close file
+        {t.closeFile}
       </button>
     </NoticeBar>
   );

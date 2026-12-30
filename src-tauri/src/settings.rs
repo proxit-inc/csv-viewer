@@ -3,6 +3,8 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
+use crate::language::Language;
+
 const MAX_RECENT_FILES: usize = 10;
 
 /// What the app remembers between runs, as one JSON file in the app's config
@@ -15,6 +17,8 @@ pub struct Settings {
     /// Label of the encoding to read a file with when the detection is in
     /// doubt. UTF-8 when missing.
     pub default_encoding: Option<String>,
+    /// Follows the system when missing.
+    pub language: Option<Language>,
 }
 
 impl Settings {
@@ -120,7 +124,9 @@ mod tests {
         assert!(store.update(|s| s.add_recent_file("/tmp/売上.csv")));
         assert!(!store.update(|s| s.remove_recent_file("/other.csv")));
         store.update(|s| s.default_encoding = Some("shift_jis".into()));
+        store.update(|s| s.language = Some(Language::Ja));
         let settings = SettingsStore::load(dir.file()).get();
+        assert_eq!(settings.language, Some(Language::Ja));
         assert_eq!(settings.recent_files, ["/tmp/売上.csv"]);
         assert_eq!(settings.default_encoding.as_deref(), Some("shift_jis"));
     }

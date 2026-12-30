@@ -1,4 +1,5 @@
 import type { CsvTab } from "../types";
+import { useText } from "../i18n";
 
 interface StatusBarProps {
   activeTab: CsvTab | null;
@@ -7,11 +8,10 @@ interface StatusBarProps {
 }
 
 export function StatusBar({ activeTab, tabCount, appVersion }: StatusBarProps) {
-  const status = activeTab?.isLoading ? "Loading..." : activeTab?.metadata ? "Ready" : "No file";
+  const t = useText().status;
+  const status = activeTab?.isLoading ? t.loading : activeTab?.metadata ? t.ready : t.noFile;
 
-  const rowInfo = activeTab?.metadata
-    ? `${activeTab.metadata.totalRows.toLocaleString()} rows total`
-    : "";
+  const rowInfo = activeTab?.metadata ? t.totalRows(activeTab.metadata.totalRows) : "";
 
   return (
     <div
@@ -28,7 +28,7 @@ export function StatusBar({ activeTab, tabCount, appVersion }: StatusBarProps) {
         {rowInfo && <span>{rowInfo}</span>}
       </div>
       <div className="flex items-center gap-3">
-        <span>{tabCount > 0 ? `${tabCount} tab${tabCount > 1 ? "s" : ""}` : ""}</span>
+        <span>{tabCount > 0 ? t.tabs(tabCount) : ""}</span>
         {appVersion && <span>v{appVersion}</span>}
       </div>
     </div>

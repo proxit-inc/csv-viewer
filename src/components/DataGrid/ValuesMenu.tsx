@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ColumnValues } from "../../types";
 import { ContextMenu } from "../ContextMenu";
+import { useText } from "../../i18n";
 
 interface ValuesMenuProps {
   x: number;
@@ -14,6 +15,7 @@ interface ValuesMenuProps {
 
 /** The values of a column in the current view, with how many rows have each. */
 export function ValuesMenu({ x, y, tabId, column, onSelect, onClose }: ValuesMenuProps) {
+  const t = useText();
   const [result, setResult] = useState<ColumnValues | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,9 +32,9 @@ export function ValuesMenu({ x, y, tabId, column, onSelect, onClose }: ValuesMen
   const values = result?.values ?? [];
   const note = () => {
     if (error) return error;
-    if (!result) return "Counting…";
+    if (!result) return t.menu.counting;
     if (result.distinctCount > values.length) {
-      return `Top ${values.length} of ${result.distinctCount.toLocaleString()} values`;
+      return t.menu.topValues(values.length, result.distinctCount);
     }
   };
 
@@ -44,7 +46,7 @@ export function ValuesMenu({ x, y, tabId, column, onSelect, onClose }: ValuesMen
       note={note()}
       onClose={onClose}
       items={values.map(({ value, count }) => ({
-        label: value === "" ? "(empty)" : value,
+        label: value === "" ? t.emptyValue : value,
         shortcut: count.toLocaleString(),
         onSelect: () => onSelect(value),
       }))}

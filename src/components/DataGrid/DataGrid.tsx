@@ -6,6 +6,7 @@ import {
   ColumnApiModule,
   ColumnAutoSizeModule,
   InfiniteRowModelModule,
+  LocaleModule,
   RenderApiModule,
   RowApiModule,
   ScrollApiModule,
@@ -32,6 +33,7 @@ import type { DetailTarget } from "./RowDetail";
 import type { CellRange } from "./useCellSelection";
 import { useCellSelection } from "./useCellSelection";
 import { ValuesMenu } from "./ValuesMenu";
+import { useText } from "../../i18n";
 
 // AG-Grid v33+ made module registration mandatory: an unregistered feature is
 // simply absent at runtime (the grid renders nothing, or an api call is a
@@ -49,6 +51,7 @@ import { ValuesMenu } from "./ValuesMenu";
 // asserts console.error stays empty, which is where AG-Grid reports the failure.
 ModuleRegistry.registerModules([
   InfiniteRowModelModule,
+  LocaleModule,
   CellStyleModule,
   ColumnApiModule,
   ColumnAutoSizeModule,
@@ -123,6 +126,7 @@ export function DataGrid({
   goTo,
   onWentTo,
 }: DataGridProps) {
+  const t = useText();
   const gridRef = useRef<AgGridReact>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -234,7 +238,7 @@ export function DataGrid({
     if (value === undefined) {
       return [
         {
-          label: "Filter by value…",
+          label: t.menu.filterByValue,
           separated: true,
           onSelect: () => setValuesMenu({ x, y, column }),
         },
@@ -242,12 +246,12 @@ export function DataGrid({
     }
     return [
       {
-        label: `Filter by ${valueLabel(value)}`,
+        label: t.menu.filterBy(valueLabel(value)),
         separated: true,
         onSelect: () => onFilter(filterPredicate(column, value)),
       },
       {
-        label: `Exclude ${valueLabel(value)}`,
+        label: t.menu.exclude(valueLabel(value)),
         onSelect: () => onFilter(excludePredicate(column, value)),
       },
     ];
@@ -257,7 +261,7 @@ export function DataGrid({
     if (!rangeRef.current) return;
     copyCells(tabId, generation, rangeRef.current, format).catch((err) => {
       console.error("Failed to copy:", err);
-      onError(err instanceof Error ? `Can't copy: ${err.message}` : String(err));
+      onError(err instanceof Error ? t.errors.copy(err.message) : String(err));
     });
   };
   const copySelectionRef = useRef(copySelection);
@@ -414,6 +418,7 @@ export function DataGrid({
         }
       >
         <AgGridReact
+          localeText={{ noRowsToShow: t.preview.noRows }}
           ref={gridRef}
           // v33+ defaults to the Theming API, which would double-apply on top of
           // the legacy `ag-grid.css` / `ag-theme-alpine.css` imported above.
@@ -452,14 +457,14 @@ export function DataGrid({
             y={menu.y}
             onClose={() => setMenu(null)}
             items={[
-              { label: "Copy", shortcut: "⌘C", onSelect: () => copySelection("tsv") },
-              { label: "Copy with headers", onSelect: () => copySelection("tsvWithHeaders") },
-              { label: "Copy as Markdown table", onSelect: () => copySelection("markdown") },
+              { label: t.copy, shortcut: "⌘C", onSelect: () => copySelection("tsv") },
+              { label: t.menu.copyWithHeaders, onSelect: () => copySelection("tsvWithHeaders") },
+              { label: t.menu.copyAsMarkdown, onSelect: () => copySelection("markdown") },
               ...filterItems(menu),
               ...(menu.isCell && !isDetailOpen
                 ? [
                     {
-                      label: "Show row details",
+                      label: t.menu.rowDetails,
                       shortcut: "⌘I",
                       separated: true,
                       onSelect: () => onDetailOpenChange(true),

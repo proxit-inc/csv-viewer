@@ -1,5 +1,6 @@
 mod commands;
 mod csv;
+mod language;
 mod settings;
 mod sql;
 mod state;
@@ -38,6 +39,8 @@ pub fn run() {
             commands::open::get_recent_files,
             commands::open::get_default_encoding,
             commands::open::set_default_encoding,
+            language::get_language,
+            language::set_language,
             commands::data::get_csv_data_range,
             commands::copy::copy_cells,
             commands::export::export_csv,
