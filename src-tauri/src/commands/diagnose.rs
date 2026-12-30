@@ -288,11 +288,10 @@ mod tests {
 
     #[test]
     fn has_no_row_for_a_broken_quote_that_was_left_out() {
-        let good = "1,\"a, b\"\n".repeat(50_000);
-        let found = findings(&format!("id,name\n{good}2,\"b\n{}", "3,c\n".repeat(9)));
+        let found = findings("id,name\n1,a\n2,\"b, c\n3,d\n");
         assert_eq!(found[0].kind, FindingKind::BrokenQuotes);
         assert_eq!(found[0].row, None);
-        assert_eq!(found[0].lines, [50_002]);
+        assert_eq!(found[0].lines, [3]);
     }
 
     #[test]

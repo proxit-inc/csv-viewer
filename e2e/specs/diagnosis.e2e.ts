@@ -19,7 +19,7 @@ describe("diagnosis", () => {
   after(() => rmSync(dir, { recursive: true }));
   beforeEach(app.resetApp);
 
-  it("V01 names the column that Excel could change, and goes to the first value", async () => {
+  it("P01 names the column that Excel could change, and goes to the first value", async () => {
     await open("zips.csv", zips.join("\n"));
     await app.expectText("Excel could change values in “zip”");
     await details();
@@ -31,7 +31,7 @@ describe("diagnosis", () => {
     expect(await app.pageHas("such as 01501")).toBe(false);
   });
 
-  it("V02 clears the filter to go to a value", async () => {
+  it("P02 clears the filter to go to a value", async () => {
     await open("zips.csv", zips.join("\n"));
     await app.openWhere();
     await app.applyWhere("id = '2'");
@@ -43,7 +43,7 @@ describe("diagnosis", () => {
     await app.eventually(async () => (await app.column("#")).includes("1501"), true);
   });
 
-  it("V03 finds a quote that is not closed and unreadable characters", async () => {
+  it("P03 finds a quote that is not closed and unreadable characters", async () => {
     await open("quote.csv", 'id,name\n1,a\n2,"b\n3,\uFFFD\n');
     await app.expectText("1 quote is not closed · 1 value with unreadable characters");
     await details();
@@ -52,7 +52,14 @@ describe("diagnosis", () => {
     await expect($("button=Go to row 3")).toBeDisplayed();
   });
 
-  it("V04 shows nothing for a file without problems", async () => {
+  it("P05 shows the other rows in full in spite of a quote that is not closed", async () => {
+    await open("quotes.csv", 'id,name\n1,"a, b"\n2,"b\n3,"c, d"\n');
+    await app.expectText("1 quote is not closed");
+    await app.expectResultBar("csv_data (3 rows)");
+    await app.expectColumn(1, ["a, b", '"b', "c, d"]);
+  });
+
+  it("P04 shows nothing for a file without problems", async () => {
     await open("quote.csv", 'id,name\n1,"b\n');
     await app.expectText("1 quote is not closed");
     await app.openFile(app.fixture("items.csv"));

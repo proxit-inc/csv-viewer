@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 /// How many broken quotes are reported by line number.
 const MAX_LINES: usize = 5;
 
@@ -12,44 +14,61 @@ pub struct BrokenQuotes {
 }
 
 /// Looks for values that start with `"` but have no closing `"` before the
-/// next delimiter or line end. DuckDB doesn't report these: one near the
-/// start of a file makes it read the whole file as if quotes meant nothing.
-pub fn find_broken_quotes(text: &str, delimiter: char) -> BrokenQuotes {
+/// next delimiter or line end, and returns the text with those quotes escaped,
+/// so that they are read as a part of the value: `"b` becomes `"""b"`.
+///
+/// DuckDB can't be left to deal with them. One near the start of a file makes
+/// it read the whole file as if quotes meant nothing, which splits up all
+/// correct values with a delimiter in them.
+///
+/// Files that write a quote inside a value as `\"` instead of `""` are left to
+/// DuckDB, which detects that.
+pub fn escape_broken_quotes(text: &str, delimiter: char) -> (Cow<'_, str>, BrokenQuotes) {
+    let (escaped, found) = escape(text, delimiter, false);
+    if found.count > 0 && text.contains("\\\"") && escape(text, delimiter, true).1.count == 0 {
+        return (Cow::Borrowed(text), BrokenQuotes::default());
+    }
+    (escaped, found)
+}
+
+fn escape(text: &str, delimiter: char, backslash: bool) -> (Cow<'_, str>, BrokenQuotes) {
     let bytes = text.as_bytes();
     let mut buffer = [0; 4];
     let delimiter = delimiter.encode_utf8(&mut buffer).as_bytes();
     let mut found = BrokenQuotes::default();
+    let mut escaped = String::new();
+    // How much of `text` is in `escaped`.
+    let mut copied = 0;
     let mut line = 1;
     let mut is_value_start = true;
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'"' && is_value_start {
             is_value_start = false;
-            let closing = closing_quote(bytes, i);
+            let closing = closing_quote(bytes, i, backslash);
             if let Some(end) = closing.filter(|&end| is_value_end(&bytes[end + 1..], delimiter)) {
                 line += bytes[i..end].iter().filter(|&&b| b == b'\n').count();
                 i = end + 1;
                 continue;
             }
-            let rest = text[i..].lines().next().unwrap_or_default();
+            // Where the value was meant to end is unknown; take the first
+            // place where it can.
+            let end = (i + 1..bytes.len())
+                .find(|&n| is_value_end(&bytes[n..], delimiter))
+                .unwrap_or(bytes.len());
+            let value = &text[i..end];
+            escaped.push_str(&text[copied..i]);
+            escaped.push('"');
+            escaped.push_str(&value.replace('"', "\"\""));
+            escaped.push('"');
+            copied = end;
+            i = end;
+
             found.count += 1;
-            if found.lines.len() < MAX_LINES {
+            if found.lines.len() < MAX_LINES && found.lines.last() != Some(&line) {
                 found.lines.push(line);
             }
-            if found.first.is_none() {
-                let value = rest.as_bytes();
-                let len = (0..value.len())
-                    .find(|&n| value[n..].starts_with(delimiter))
-                    .unwrap_or(value.len());
-                found.first = Some(rest[..len].to_string());
-            }
-            // Up to the end of the file there is no other quote to look at.
-            if closing.is_none() {
-                break;
-            }
-            // Where the value was meant to end is unknown; go on with the
-            // next line.
-            i += rest.len();
+            found.first.get_or_insert_with(|| value.to_string());
         } else if bytes[i] == b'\n' {
             line += 1;
             is_value_start = true;
@@ -62,14 +81,21 @@ pub fn find_broken_quotes(text: &str, delimiter: char) -> BrokenQuotes {
             i += 1;
         }
     }
-    found
+    if found.count == 0 {
+        return (Cow::Borrowed(text), found);
+    }
+    escaped.push_str(&text[copied..]);
+    (Cow::Owned(escaped), found)
 }
 
-/// The `"` that closes the one at `start`; `""` stands for a quote inside.
-fn closing_quote(bytes: &[u8], start: usize) -> Option<usize> {
+/// The `"` that closes the one at `start`; `""`, or `\"` with `backslash`,
+/// stands for a quote inside.
+fn closing_quote(bytes: &[u8], start: usize, backslash: bool) -> Option<usize> {
     let mut i = start + 1;
     while i < bytes.len() {
-        if bytes[i] != b'"' {
+        if backslash && bytes[i] == b'\\' {
+            i += 2;
+        } else if bytes[i] != b'"' {
             i += 1;
         } else if bytes.get(i + 1) == Some(&b'"') {
             i += 2;
@@ -89,7 +115,7 @@ mod tests {
     use super::*;
 
     fn lines(text: &str) -> Vec<usize> {
-        find_broken_quotes(text, ',').lines
+        escape_broken_quotes(text, ',').1.lines
     }
 
     #[test]
@@ -101,7 +127,8 @@ mod tests {
             "id,name\n1,\"two\nlines, and\n\"\"more\"\"\"\n2,\"\"",
             "id,name\n1,5\" pipe\n2,\"\"\"\"\n",
         ] {
-            assert_eq!(find_broken_quotes(text, ','), BrokenQuotes::default());
+            let (escaped, found) = escape_broken_quotes(text, ',');
+            assert_eq!((escaped.as_ref(), found), (text, BrokenQuotes::default()));
         }
     }
 
@@ -115,9 +142,33 @@ mod tests {
 
     #[test]
     fn counts_all_but_lists_only_the_first_few() {
-        let found = find_broken_quotes(&"1\t\"あ\"x\tb\n".repeat(20), '\t');
+        let text = "1\t\"あ\"x\tb\n".repeat(20);
+        let (_, found) = escape_broken_quotes(&text, '\t');
         assert_eq!(found.count, 20);
         assert_eq!(found.lines, [1, 2, 3, 4, 5]);
         assert_eq!(found.first.as_deref(), Some("\"あ\"x"));
+    }
+
+    #[test]
+    fn accepts_quotes_escaped_with_a_backslash() {
+        let text = "id,note\n1,\"say \\\"hi\\\", ok\"\n2,\"C:\\\\\"\n";
+        assert_eq!(escape_broken_quotes(text, ',').1.count, 0);
+        // Not with a broken one besides, and not the end of a path.
+        assert_eq!(
+            escape_broken_quotes(&format!("{text}3,\"b\n"), ',').1.count,
+            2
+        );
+        assert_eq!(lines("1,\"C:\\\"\n2,\"b\n"), [2]);
+    }
+
+    #[test]
+    fn escapes_only_the_broken_quotes() {
+        let escape = |text: &str| escape_broken_quotes(text, ',').0.into_owned();
+        assert_eq!(
+            escape("1,\"a, b\"\r\n2,\"b\r\n3,\"c\"\r\n"),
+            "1,\"a, b\"\r\n2,\"\"\"b\"\r\n3,\"c\"\r\n"
+        );
+        assert_eq!(escape("\"a\"x,\"b\",\"c"), "\"\"\"a\"\"x\",\"b\",\"\"\"c\"");
+        assert_eq!(escape("\"a, b\"x\n"), "\"\"\"a\", b\"x\n");
     }
 }

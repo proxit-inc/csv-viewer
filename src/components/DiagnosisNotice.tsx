@@ -65,7 +65,7 @@ function summary(
 
 function describe({ kind, count, lines, example }: Finding) {
   if (kind === "brokenQuotes") {
-    return `${plural(count, "value")} with a quote that is not closed${atLines(count, lines)}. Rows from there on may be split wrongly or missing.`;
+    return `${plural(count, "value")} with a quote that is not closed${atLines(count, lines)}. It is shown as in the file.`;
   }
   const what = EXCEL_CHANGES[kind] ?? "with characters that could not be read";
   // Long text would push the button out of sight.
