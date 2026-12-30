@@ -1,5 +1,6 @@
 import type { PreviewState } from "../types";
 import { CopyButton } from "./CopyButton";
+import { useText } from "../i18n";
 
 interface QueryPreviewPanelProps {
   preview: PreviewState | null;
@@ -14,6 +15,7 @@ export function rowsToTsv(columns: string[], rows: string[][]): string {
 // scroll position/block cache is tab-persisted state, and rewriting it
 // mid-typing would fight that (see docs/SEARCH_ARCHITECTURE.md §3-3).
 export function QueryPreviewPanel({ preview }: QueryPreviewPanelProps) {
+  const t = useText();
   if (!preview) return null;
   // Every successful preview has columns; without them there is only an error.
   const hasResult = preview.busy || preview.columns.length > 0;
@@ -34,16 +36,16 @@ export function QueryPreviewPanel({ preview }: QueryPreviewPanelProps) {
           style={{ color: "#DC2626", background: "#FEF2F2" }}
         >
           <span className="flex-1">{preview.error}</span>
-          <CopyButton text={preview.error} label="Copy error" />
+          <CopyButton text={preview.error} label={t.copyError} />
         </div>
       )}
       {!hasResult ? null : preview.busy ? (
         <div className="px-3 py-2" style={{ color: "var(--col-text3)" }}>
-          Busy…
+          {t.preview.busy}
         </div>
       ) : preview.rows.length === 0 ? (
         <div className="px-3 py-2" style={{ color: "var(--col-text3)" }}>
-          No rows
+          {t.preview.noRows}
         </div>
       ) : (
         <>
@@ -51,13 +53,13 @@ export function QueryPreviewPanel({ preview }: QueryPreviewPanelProps) {
             className="flex items-center justify-between px-2 py-0.5 sticky top-0"
             style={{ background: "var(--col-surface)", color: "var(--col-text3)" }}
           >
-            <span>{preview.rows.length} rows (preview)</span>
+            <span>{t.preview.rows(preview.rows.length)}</span>
             {/* Copies only the fetched preview page (≤100 rows), not the
                 full current view — the view can be up to 1M rows, and this
                 button exists for a quick "grab what I'm looking at" action,
                 not a bulk export (read-only viewer principle: no
                 full-dataset export path). */}
-            <CopyButton text={rowsToTsv(preview.columns, preview.rows)} label="Copy as TSV" />
+            <CopyButton text={rowsToTsv(preview.columns, preview.rows)} label={t.preview.copy} />
           </div>
           <table className="w-full border-collapse">
             <thead>

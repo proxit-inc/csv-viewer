@@ -1,8 +1,11 @@
+import { useText } from "../i18n";
+
 interface LoadingStateProps {
   filename: string;
 }
 
 export function LoadingState({ filename }: LoadingStateProps) {
+  const t = useText();
   return (
     <div
       className="flex flex-col items-center justify-center flex-1 gap-3"
@@ -16,7 +19,7 @@ export function LoadingState({ filename }: LoadingStateProps) {
         }}
       />
       <p className="text-sm" style={{ color: "var(--col-text2)" }}>
-        Loading {filename}…
+        {t.status.loadingFile(filename)}
       </p>
     </div>
   );

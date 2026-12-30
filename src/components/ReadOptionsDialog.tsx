@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { DELIMITER_NAMES, ENCODING_OPTIONS } from "../types";
 import type { FileMetadata, ReadOptions } from "../types";
 import { Button, Buttons, Choice, Dialog } from "./Dialog";
+import { useText } from "../i18n";
 
 interface ReadOptionsDialogProps {
   metadata: FileMetadata;
@@ -15,7 +15,6 @@ interface ReadOptionsDialogProps {
 
 const AUTO = "auto";
 const OTHER = "other";
-const ENCODINGS = Object.fromEntries(ENCODING_OPTIONS.map((o) => [o.label, o.display]));
 
 export function ReadOptionsDialog({
   metadata,
@@ -24,7 +23,9 @@ export function ReadOptionsDialog({
   onReload,
   onClose,
 }: ReadOptionsDialogProps) {
-  const isListed = current.delimiter === null || current.delimiter in DELIMITER_NAMES;
+  const text = useText();
+  const t = text.options;
+  const isListed = current.delimiter === null || current.delimiter in text.delimiters;
   const [encoding, setEncoding] = useState<string>(current.encoding ?? AUTO);
   const [delimiter, setDelimiter] = useState(isListed ? (current.delimiter ?? AUTO) : OTHER);
   const [other, setOther] = useState(isListed ? "" : current.delimiter!);
@@ -60,44 +61,44 @@ export function ReadOptionsDialog({
     });
 
   return (
-    <Dialog label="Reading options" onDismiss={onClose} onClosed={onClose}>
-      <h2 className="mb-3 truncate text-sm font-semibold">Reading options: {metadata.filename}</h2>
+    <Dialog label={t.title} onDismiss={onClose} onClosed={onClose}>
+      <h2 className="mb-3 truncate text-sm font-semibold">{t.titleFor(metadata.filename)}</h2>
       <div className="grid grid-cols-[110px_1fr] items-center gap-y-2">
         <Choice
-          label="Encoding"
+          label={t.encoding}
           value={encoding}
           onChange={setEncoding}
           choices={{
-            [AUTO]: current.encoding === null ? `Detect (${metadata.encoding})` : "Detect",
-            ...ENCODINGS,
+            [AUTO]: current.encoding === null ? t.detected(metadata.encoding) : t.detect,
+            ...text.encodings,
           }}
         />
         <Choice
-          label="Delimiter"
+          label={t.delimiter}
           value={delimiter}
           onChange={setDelimiter}
           choices={{
             [AUTO]:
               current.delimiter === null
-                ? `Detect (${DELIMITER_NAMES[metadata.delimiter] ?? metadata.delimiter})`
-                : "Detect",
-            ...DELIMITER_NAMES,
-            [OTHER]: "Other",
+                ? t.detected(text.delimiters[metadata.delimiter] ?? metadata.delimiter)
+                : t.detect,
+            ...text.delimiters,
+            [OTHER]: t.other,
           }}
         />
         {delimiter === OTHER && (
           <>
             <span />
             <input
-              aria-label="Other delimiter"
-              placeholder="One character"
+              aria-label={t.otherDelimiter}
+              placeholder={t.oneCharacter}
               value={other}
               onChange={(e) => setOther(e.target.value)}
               className="w-28 rounded-sm border px-1.5 py-0.5"
             />
           </>
         )}
-        <label htmlFor="first-line">Start at line</label>
+        <label htmlFor="first-line">{t.firstLine}</label>
         <input
           id="first-line"
           type="number"
@@ -106,7 +107,7 @@ export function ReadOptionsDialog({
           onChange={(e) => setFirstLine(e.target.value)}
           className="w-28 rounded-sm border px-1.5 py-0.5"
         />
-        <label htmlFor="has-header">Header</label>
+        <label htmlFor="has-header">{t.header}</label>
         <label className="flex items-center gap-2">
           <input
             id="has-header"
@@ -114,30 +115,30 @@ export function ReadOptionsDialog({
             checked={header}
             onChange={(e) => setHeader(e.target.checked)}
           />
-          The first line read has the column names
+          {t.headerHint}
         </label>
       </div>
       {losesView && (
         <p className="mt-3" style={{ color: "#92400E" }}>
-          Reloading clears the filter, the sort and the query result.
+          {t.losesView}
         </p>
       )}
       <Buttons>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{text.cancel}</Button>
         <Button primary disabled={!isValid} onClick={reload}>
-          Reload
+          {text.reload}
         </Button>
       </Buttons>
       <div className="mt-4 border-t pt-3" style={{ borderColor: "var(--col-border)" }}>
         <p className="mb-2" style={{ color: "var(--col-text2)" }}>
-          For any file opened from now on, when its encoding is unclear:
+          {t.defaultHint}
         </p>
         <div className="grid grid-cols-[110px_1fr] items-center">
           <Choice
-            label="Read it as"
+            label={t.defaultEncoding}
             value={defaultEncoding}
             onChange={changeDefaultEncoding}
-            choices={ENCODINGS}
+            choices={text.encodings}
           />
         </div>
       </div>

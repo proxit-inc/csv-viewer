@@ -1,0 +1,240 @@
+import type { Text } from "./en";
+
+const n = (count: number) => count.toLocaleString("en-US");
+
+function atLines(count: number, lines: number[]) {
+  if (!lines.length) return "";
+  const more = count - lines.length;
+  return `（ファイルの${lines.join("、")}行目${more > 0 ? `、ほか${n(more)}か所` : ""}）`;
+}
+
+const PROBLEMS: Record<Parameters<Text["diagnosis"]["finding"]>[0], string> = {
+  unreadable: "に、読み取れない文字があります",
+  leadingZeros: "は、Excel で先頭の0が消えることがあります",
+  longNumber: "は、15桁を超えるため Excel で丸められます",
+  plusSign: "は、Excel で先頭の＋が消えます",
+  exponent: "は、Excel で数値に変わることがあります",
+  date: "は、Excel で日付に変わります",
+  monthName: "は、Excel で日付に変わることがあります",
+  formula: "は、Excel で数式として実行されます",
+};
+
+export const ja: Text = {
+  cancel: "キャンセル",
+  dismiss: "閉じる",
+  copy: "コピー",
+  copied: "コピーしました",
+  copyError: "エラーをコピー",
+  reload: "読み込み直す",
+  emptyValue: "（空）",
+  rows: (count) => `${n(count)}行`,
+
+  toolbar: {
+    open: "開く",
+    openHint: "ファイルを開く（⌘O）",
+    search: "検索",
+    searchHint: "検索（⌘F）",
+    sort: "並べ替え",
+    sortHint: "並べ替え：列の見出しをクリック",
+    clearSortHint: "並べ替えを解除",
+    filter: "絞り込み",
+    details: "詳細",
+    detailsHint: "選んだ行の値をすべて表示（⌘I）",
+    export: "書き出し",
+    exportHint: "表示中の行を新しいファイルに保存（⌘E）",
+  },
+
+  tabs: {
+    close: "タブを閉じる",
+    open: "新しいファイルを開く",
+    connectionError: "接続エラー",
+  },
+
+  emptyState: {
+    title: "ファイルが開かれていません",
+    hint: "CSV ファイルをここにドラッグするか、「ファイルを開く」をクリックしてください",
+    recentFiles: "最近使ったファイル",
+  },
+
+  errors: {
+    title: "エラーが発生しました",
+    open: (reason) => `ファイルを開けませんでした：${reason}`,
+    reload: (reason) => `ファイルを読み込み直せませんでした：${reason}`,
+    search: (reason) => `検索できませんでした：${reason}`,
+    clear: (reason) => `元の表に戻せませんでした：${reason}`,
+    copy: (reason) => `コピーできませんでした：${reason}`,
+    row: (reason) => `この行を表示できません：${reason}`,
+  },
+
+  status: {
+    loadingFile: (filename) => `${filename} を読み込み中…`,
+    loading: "読み込み中…",
+    ready: "準備完了",
+    noFile: "ファイルなし",
+    totalRows: (count) => `全${n(count)}行`,
+    tabs: (count) => `${n(count)}個のタブ`,
+  },
+
+  fileInfo: {
+    columns: (count) => `${count}列`,
+    noHeader: "見出しなし",
+    options: "読み込み設定…",
+    optionsHint: "このファイルの文字コード、区切り文字、見出し、開始行",
+  },
+
+  delimiters: {
+    ",": "カンマ（,）",
+    "\t": "タブ",
+    ";": "セミコロン（;）",
+    "|": "縦棒（|）",
+  },
+
+  encodings: {
+    "utf-8": "UTF-8",
+    shift_jis: "Shift_JIS（CP932）",
+    "euc-jp": "EUC-JP",
+    "iso-2022-jp": "ISO-2022-JP",
+    "utf-16le": "UTF-16 LE",
+    "utf-16be": "UTF-16 BE",
+    "windows-1252": "Windows-1252（Latin-1）",
+    gbk: "GBK（簡体字中国語）",
+    big5: "Big5（繁体字中国語）",
+    "euc-kr": "EUC-KR（韓国語）",
+  },
+
+  notices: {
+    encodingChosen: (encoding) =>
+      `⚠ 選ばれた ${encoding} で読み込んでいます。文字化けしている場合は、別の文字コードを試してください。`,
+    encodingUncertain: (encoding) =>
+      `⚠ 文字コードをはっきり判定できなかったため、${encoding} として読み込んでいます。`,
+    reopenAs: "文字コード",
+    largeFile: (rows) =>
+      `⚠ ${n(rows)}行の大きなファイルです。スクロールや検索が遅くなることがあります。`,
+    closeFile: "ファイルを閉じる",
+    linesLeftOut: (last) =>
+      last === 1
+        ? "読み込み設定により、ファイルの1行目を除いています。"
+        : `読み込み設定により、ファイルの1〜${n(last)}行目を除いています。`,
+  },
+
+  diagnosis: {
+    skippedRows: (count, lines) =>
+      `${n(count)}行を読み取れず、表示していません${atLines(count, lines)}`,
+    brokenQuotes: (count) => `閉じていない引用符が${n(count)}個あります`,
+    unreadable: (count) => `読み取れない文字を含む値が${n(count)}個あります`,
+    excelColumn: (name) => `「${name}」列の値は、Excel で変わることがあります`,
+    excelColumns: (count) => `${count}列の値は、Excel で変わることがあります`,
+    show: "詳細を表示",
+    hide: "詳細を隠す",
+    list: "データの問題",
+    quoteFinding: (count, lines) =>
+      `${n(count)}個の値で、引用符が閉じていません${atLines(count, lines)}。ファイルにあるとおりに表示しています。`,
+    finding: (kind, count, example) => `${n(count)}個の値${PROBLEMS[kind]}（例：${example}）`,
+    goToRow: (row) => `${n(row)}行目へ移動`,
+    excelAsks:
+      "Excel でデータを変換するか聞かれたら、「変換しない」を選ぶと、上で「ことがあります」「丸められます」とした値はそのまま残ります。それ以外の値は変わります。",
+    incomplete: "ファイルが大きいため、一部の列は調べていません。",
+    clearsView: "行へ移動すると、絞り込み、並べ替え、SQL の結果は解除されます。",
+  },
+
+  search: {
+    modes: { text: "テキスト", where: "条件", sql: "SQL" },
+    placeholder: "検索…",
+    noResults: "0件",
+    applying: "実行中…",
+    applyHint: "⌘Enter で実行",
+    previous: "前へ（Shift+Enter）",
+    next: "次へ（Enter）",
+    close: "閉じる（Esc）",
+    loadingEditor: "エディタを読み込み中…",
+  },
+
+  preview: {
+    busy: "処理中…",
+    noRows: "該当する行はありません",
+    rows: (count) => `${count}行（プレビュー）`,
+    copy: "TSV でコピー",
+  },
+
+  result: {
+    // Sorting alone also makes a "filtered" view.
+    kinds: { csv_data: "csv_data", filtered: "絞り込み・並べ替え", sql: "SQL の結果" },
+    truncated: (rows) => `${n(rows)}行で打ち切り`,
+    reset: "元に戻す",
+  },
+
+  menu: {
+    copyWithHeaders: "見出しを付けてコピー",
+    copyAsMarkdown: "Markdown の表でコピー",
+    rowDetails: "行の詳細を表示",
+    filterByValue: "値で絞り込む…",
+    filterBy: (value) => (value === "" ? "空の値で絞り込む" : `「${value}」で絞り込む`),
+    exclude: (value) => (value === "" ? "空の値を除く" : `「${value}」を除く`),
+    counting: "集計中…",
+    topValues: (shown, all) => `全${n(all)}種類のうち、多い順に${shown}種類`,
+  },
+
+  detail: {
+    title: "行の詳細",
+    row: (row) => `${n(row)}行目`,
+    close: "行の詳細を閉じる（⌘I）",
+    hint: "行をクリックすると、ここに値を表示します。",
+    jsonHint: "読みやすいように字下げしています。コピーすると元の値になります。",
+  },
+
+  options: {
+    title: "読み込み設定",
+    titleFor: (filename) => `読み込み設定：${filename}`,
+    encoding: "文字コード",
+    delimiter: "区切り文字",
+    detect: "自動判定",
+    detected: (value) => `自動判定：${value}`,
+    other: "その他",
+    otherDelimiter: "その他の区切り文字",
+    oneCharacter: "1文字",
+    firstLine: "開始行",
+    header: "見出し",
+    headerHint: "最初に読む行を列の名前にする",
+    losesView: "読み込み直すと、絞り込み、並べ替え、SQL の結果は解除されます。",
+    defaultHint: "これから開くファイルで、文字コードをはっきり判定できないとき：",
+    defaultEncoding: "使う文字コード",
+  },
+
+  export: {
+    label: "書き出し",
+    title: (rows) => `${n(rows)}行を書き出す`,
+    excelSettings: "Excel 向けの設定にする",
+    resultCutOff: (rows) => `結果は${n(rows)}行で打ち切られています。残りは書き出されません。`,
+    rowsSkipped: (rows) =>
+      `このファイルには、列の数が合わない行がほかに${n(rows)}行あります。書き出されません。`,
+    format: "形式",
+    formats: { csv: "CSV（カンマ区切り）", tsv: "TSV（タブ区切り）" },
+    encoding: "文字コード",
+    encodings: { utf8: "UTF-8", utf8Bom: "UTF-8（BOM 付き）", shiftJis: "Shift_JIS（CP932）" },
+    quotes: "引用符",
+    quoteChoices: { needed: "必要な値だけに付ける", all: "すべての値に付ける" },
+    lineEndings: "改行コード",
+    columns: "列",
+    allColumns: (count) => `すべて（${count}列）`,
+    selectedColumns: (names) => `選んだ${names.length}列：${names.join("、")}`,
+    split: "ファイルを分ける",
+    rowsPerFile: "1ファイルの行数",
+    rowsPerFileUnit: "行ずつ",
+    run: "書き出す…",
+    progress: (rows, total) => `${n(total)}行のうち${n(rows)}行`,
+    unmappable: (count) => `Shift_JIS にない文字が${n(count)}個あります`,
+    firstUnmappable: (character, column, row) =>
+      `最初の文字は、${
+        row === null ? `列の名前「${column}」` : `${n(row)}行目の「${column}」列`
+      }にある「${character}」です。まだ何も書き出していません。`,
+    unmappableHint:
+      "戻って UTF-8 を選ぶと、すべての文字を書き出せます。このまま書き出すと、「?」に置き換わります（「¥」は「\\」、「‾」は「~」、「−」は「－」になります）。",
+    back: "戻る",
+    replace: "置き換えて書き出す",
+    done: (rows, files) =>
+      files.length === 1
+        ? `${n(rows)}行を ${files[0]} に書き出しました。`
+        : `${n(rows)}行を${files.length}個のファイルに書き出しました（${files[0]} から ${files[files.length - 1]} まで）。`,
+    close: "完了",
+  },
+};

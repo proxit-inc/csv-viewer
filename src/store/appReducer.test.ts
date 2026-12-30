@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { appReducer, initialState, NO_NOTICES_DISMISSED } from "./appReducer";
 import { DEFAULT_READ_OPTIONS } from "../types";
-import type { AppState, CsvTab, FileMetadata, QueryOutcome } from "../types";
+import type { AppState, CsvTab, FileMetadata, QueryOutcome, SortSpec } from "../types";
 
 function makeTab(id: string, overrides: Partial<CsvTab> = {}): CsvTab {
   return {
@@ -215,7 +215,7 @@ describe("appReducer", () => {
     expect(tabA.searchHitIndex).toBe(0);
   });
 
-  it.each([
+  it.each<[QueryOutcome["description"], SortSpec[]]>([
     ["filtered", [{ column: "a", descending: true }]],
     ["sql", []],
   ])("QUERY_RUN_SUCCESS from a %s query leaves sort as %j", (description, expected) => {

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useText } from "../i18n";
 
 interface NoticeBarProps {
   tone: "warning" | "error";
@@ -16,6 +17,7 @@ const TONE_STYLES: Record<
 };
 
 export function NoticeBar({ tone, message, children, onDismiss }: NoticeBarProps) {
+  const t = useText();
   return (
     <div
       className="flex items-center justify-between gap-3 px-3 py-2 text-xs border-b shrink-0"
@@ -27,7 +29,7 @@ export function NoticeBar({ tone, message, children, onDismiss }: NoticeBarProps
       </span>
       {onDismiss && (
         <button onClick={onDismiss} className="ml-4 underline shrink-0">
-          Dismiss
+          {t.dismiss}
         </button>
       )}
     </div>

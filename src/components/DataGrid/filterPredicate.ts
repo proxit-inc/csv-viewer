@@ -22,10 +22,8 @@ export const excludePredicate = (column: string, value: string) =>
 
 const MAX_LABEL_LENGTH = 30;
 
+/** `value`, cut to fit a menu. */
 export function valueLabel(value: string): string {
-  if (value === "") return "empty";
   const chars = [...value];
-  return chars.length > MAX_LABEL_LENGTH
-    ? `"${chars.slice(0, MAX_LABEL_LENGTH).join("")}…"`
-    : `"${value}"`;
+  return chars.length > MAX_LABEL_LENGTH ? `${chars.slice(0, MAX_LABEL_LENGTH).join("")}…` : value;
 }

@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { text } from "../i18n";
 
 interface Props {
   children: ReactNode;
@@ -23,7 +24,7 @@ export class ErrorBoundary extends Component<Props, State> {
           style={{ color: "var(--col-text2)" }}
         >
           <p className="text-sm font-medium" style={{ color: "var(--col-text)" }}>
-            An error occurred
+            {text().errors.title}
           </p>
           <pre
             className="text-xs p-3 rounded-sm max-w-lg overflow-auto"
@@ -36,7 +37,7 @@ export class ErrorBoundary extends Component<Props, State> {
             className="px-3 py-1.5 text-xs rounded-sm"
             style={{ background: "var(--col-accent)", color: "#fff" }}
           >
-            Dismiss
+            {text().dismiss}
           </button>
         </div>
       );

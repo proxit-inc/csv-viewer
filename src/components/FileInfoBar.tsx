@@ -1,5 +1,5 @@
-import { DELIMITER_NAMES } from "../types";
 import type { FileMetadata, ReadOptions } from "../types";
+import { useText } from "../i18n";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -14,6 +14,7 @@ interface FileInfoBarProps {
 }
 
 export function FileInfoBar({ metadata, readOptions, onReadOptions }: FileInfoBarProps) {
+  const t = useText();
   return (
     <div
       className="flex items-center gap-3 px-3 border-b text-xs overflow-x-auto"
@@ -30,27 +31,23 @@ export function FileInfoBar({ metadata, readOptions, onReadOptions }: FileInfoBa
         {metadata.filename}
       </span>
       <Sep />
-      <span>{metadata.totalRows.toLocaleString()} rows</span>
+      <span>{t.rows(metadata.totalRows)}</span>
       <Sep />
-      <span>{metadata.totalColumns} columns</span>
+      <span>{t.fileInfo.columns(metadata.totalColumns)}</span>
       <Sep />
       <span>{metadata.encoding}</span>
       <Sep />
-      <span>{DELIMITER_NAMES[metadata.delimiter] ?? metadata.delimiter}</span>
+      <span>{t.delimiters[metadata.delimiter] ?? metadata.delimiter}</span>
       <Sep />
       <span>{formatBytes(metadata.fileSize)}</span>
       {!readOptions.header && (
         <>
           <Sep />
-          <span>No header</span>
+          <span>{t.fileInfo.noHeader}</span>
         </>
       )}
-      <button
-        onClick={onReadOptions}
-        className="ml-auto underline"
-        title="Encoding, delimiter, header and first line of this file"
-      >
-        Reading options…
+      <button onClick={onReadOptions} className="ml-auto underline" title={t.fileInfo.optionsHint}>
+        {t.fileInfo.options}
       </button>
     </div>
   );

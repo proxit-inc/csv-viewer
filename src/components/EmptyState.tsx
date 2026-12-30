@@ -1,5 +1,6 @@
 import { FileSpreadsheet } from "lucide-react";
 import { useRecentFiles } from "../hooks/useRecentFiles";
+import { useText } from "../i18n";
 
 interface EmptyStateProps {
   /** Without a path, asks which file to open. */
@@ -7,6 +8,7 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({ onOpen }: EmptyStateProps) {
+  const t = useText();
   const recentFiles = useRecentFiles();
   return (
     <div
@@ -16,9 +18,9 @@ export function EmptyState({ onOpen }: EmptyStateProps) {
       <FileSpreadsheet size={48} strokeWidth={1} />
       <div className="text-center">
         <p className="text-sm font-medium" style={{ color: "var(--col-text2)" }}>
-          No file open
+          {t.emptyState.title}
         </p>
-        <p className="text-xs mt-1">Drag & drop a CSV file here, or click Open</p>
+        <p className="text-xs mt-1">{t.emptyState.hint}</p>
       </div>
       <button
         onClick={() => onOpen()}
@@ -27,11 +29,11 @@ export function EmptyState({ onOpen }: EmptyStateProps) {
         onMouseEnter={(e) => (e.currentTarget.style.background = "var(--col-accent-hover)")}
         onMouseLeave={(e) => (e.currentTarget.style.background = "var(--col-accent)")}
       >
-        Open file (⌘O)
+        {t.toolbar.openHint}
       </button>
       {recentFiles.length > 0 && (
         <div className="flex flex-col min-h-0 w-full max-w-md px-4 mt-2">
-          <p className="text-xs mb-1 px-2">Recent files</p>
+          <p className="text-xs mb-1 px-2">{t.emptyState.recentFiles}</p>
           <ul className="overflow-auto">
             {recentFiles.map((path) => (
               <li key={path}>

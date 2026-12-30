@@ -97,6 +97,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `clear_query(tab_id)` | Drop `csv_result`, revert the view to `csv_data`, bump `generation` |
 | `take_pending_files()` | Hand over the files the OS or the Open Recent menu asked to open. The backend emits `open-files` when there are any; the frontend also asks once on start, because a double-click in Finder that starts the app arrives before the page can listen |
 | `get_default_encoding()` / `set_default_encoding(encoding)` | The encoding for files whose detection is in doubt, kept in `settings.json` |
+| `get_language()` / `set_language(language)` | `"en"` or `"ja"`: the one in `settings.json`, otherwise the first of the macOS languages that the app has. The backend emits `language-changed` |
 | `get_recent_files()` | Paths of the last 10 opened files. The backend emits `recent-files` when the list changes |
 | `close_tab(tab_id)` | Drop the `TabSession` (and its connection), free memory |
 
@@ -109,6 +110,10 @@ AG-Grid Infinite Row Model drives all data fetching. `src/components/DataGrid/da
 ### Frontend State
 
 `src/store/appReducer.ts` uses `useReducer` (Redux-like). Global `AppState` is only `tabs`, `activeTabId`, `errorMessage` — everything search/query related is **per tab** on `CsvTab` (`isSearchOpen`, `searchMode`, `queryDrafts.{where,sql}`, `queryStatus`, `resultView`, `preview`, `sort`, `queryHistory`, `generation`), so switching tabs never leaks one tab's search state onto another. Tab lifecycle logic lives in the reducer itself (`TAB_ADD`/`TAB_CLOSE`/`TAB_SWITCH`) wired up in `App.tsx`. The hooks (`useFileOpen`, `useSearch`, `useQuery`, `useKeyboardShortcuts`, `useDebounce`) dispatch actions — no prop drilling. Backend command failures surface via the `SET_ERROR`/`CLEAR_ERROR` actions that set `state.errorMessage`; query failures instead land in the active tab's `queryStatus` (cleared automatically on the next `QUERY_DRAFT_SET`).
+
+### Languages
+
+Every text of the window is in `src/i18n/en.ts`, and `ja.ts` has the same keys (`tsc` fails on a missing one). Components read them with `useText()`, other code with `text()`; never write a text into a component. Messages that come from the backend are still in English. Unit tests and E2E specs run in English (`e2e/language.ts`).
 
 ### Frontend Directory Layout
 
@@ -139,6 +144,7 @@ src/
 │   └── StatusBar.tsx
 ├── hooks/{useFileOpen,useOpenRequests,useRecentFiles,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
 ├── store/appReducer.ts
+├── i18n/{index,en,ja}.ts          # texts of the window, useText()
 └── types/index.ts
 ```
 
@@ -147,7 +153,8 @@ src/
 ```
 src-tauri/src/
 ├── main.rs / lib.rs
-├── settings.rs      # settings.json in the app config folder (recent files, default encoding)
+├── language.rs      # language of the window: settings, otherwise macOS
+├── settings.rs      # settings.json in the app config folder (recent files, default encoding, language)
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
 ├── commands/

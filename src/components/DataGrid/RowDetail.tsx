@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import type { DataRange } from "../../types";
 import { CopyButton } from "../CopyButton";
 import { formatJson, normalizeLineBreaks } from "./formatValue";
+import { useText } from "../../i18n";
 
 export interface DetailTarget {
   /** Row of the current view. */
@@ -22,6 +23,7 @@ interface RowDetailProps {
 
 /** The selected row with one value under the other, in full. */
 export function RowDetail({ tabId, generation, columns, target, onClose }: RowDetailProps) {
+  const t = useText();
   // The previous row stays up until the next one arrives, so it doesn't flash.
   const [loaded, setLoaded] = useState<{ number: number; cells: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export function RowDetail({ tabId, generation, columns, target, onClose }: RowDe
 
   return (
     <aside
-      aria-label="Row details"
+      aria-label={t.detail.title}
       className="flex shrink-0 flex-col border-l text-xs"
       style={{ width: "clamp(240px, 36%, 480px)", borderColor: "var(--col-border)" }}
     >
@@ -68,17 +70,17 @@ export function RowDetail({ tabId, generation, columns, target, onClose }: RowDe
           borderColor: "var(--col-border)",
         }}
       >
-        {loaded && !error ? `Row ${loaded.number.toLocaleString("en-US")}` : "Row details"}
+        {loaded && !error ? t.detail.row(loaded.number) : t.detail.title}
         <button
           onClick={onClose}
           className="rounded-sm p-1 hover:bg-black/10"
-          title="Close row details (⌘I)"
+          title={t.detail.close}
         >
           <X size={12} />
         </button>
       </div>
       {error ? (
-        <p className="px-3 py-2 text-red-700">Can't show this row: {error}</p>
+        <p className="px-3 py-2 text-red-700">{t.errors.row(error)}</p>
       ) : loaded ? (
         <div className="flex-1 overflow-y-auto">
           {columns.map((name, index) => (
@@ -97,7 +99,7 @@ export function RowDetail({ tabId, generation, columns, target, onClose }: RowDe
         </div>
       ) : (
         <p className="px-3 py-2" style={{ color: "var(--col-text3)" }}>
-          Click a row to see its values here.
+          {t.detail.hint}
         </p>
       )}
     </aside>
@@ -105,6 +107,7 @@ export function RowDetail({ tabId, generation, columns, target, onClose }: RowDe
 }
 
 function Field({ name, value }: { name: string; value: string }) {
+  const t = useText();
   const json = useMemo(() => formatJson(value), [value]);
   return (
     <>
@@ -113,17 +116,14 @@ function Field({ name, value }: { name: string; value: string }) {
           {name}
         </span>
         {json !== null && (
-          <span
-            style={{ color: "var(--col-text3)" }}
-            title="Indented for reading. Copy gives the original."
-          >
+          <span style={{ color: "var(--col-text3)" }} title={t.detail.jsonHint}>
             JSON
           </span>
         )}
         {value !== "" && <CopyButton text={value} />}
       </div>
       {value === "" ? (
-        <div style={{ color: "var(--col-text3)" }}>(empty)</div>
+        <div style={{ color: "var(--col-text3)" }}>{t.emptyValue}</div>
       ) : (
         <div
           data-column={name}
