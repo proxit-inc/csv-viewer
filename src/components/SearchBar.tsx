@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Search, X, ChevronUp, ChevronDown } from "lucide-react";
 import type { AppAction, CsvTab, QueryMode } from "../types";
 import { useSearch } from "../hooks/useSearch";
@@ -166,10 +166,12 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
     dispatch({ type: "SEARCH_NAVIGATE", payload: { tabId, index: next } });
   };
 
-  const sqlSchema = {
-    csv_data: metadata?.headers ?? [],
-    csv_result: resultView?.columns ?? [],
-  };
+  // A new object resets the editor's completion, closing the list the user is
+  // choosing from, so not on every render.
+  const sqlSchema = useMemo(
+    () => ({ csv_data: metadata?.headers ?? [], csv_result: resultView?.columns ?? [] }),
+    [metadata, resultView],
+  );
 
   return (
     <div
