@@ -23,6 +23,31 @@ pub struct FileMetadata {
     pub skipped_lines: Vec<usize>,
 }
 
+/// How to read a file, where the user doesn't want the defaults.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ReadOptions {
+    /// A WHATWG label; detected when missing.
+    pub encoding: Option<String>,
+    /// Detected when missing.
+    pub delimiter: Option<char>,
+    /// Whether the first line read has the column names.
+    pub header: bool,
+    /// Counted from 1. The lines above are left out.
+    pub first_line: usize,
+}
+
+impl Default for ReadOptions {
+    fn default() -> Self {
+        ReadOptions {
+            encoding: None,
+            delimiter: None,
+            header: true,
+            first_line: 1,
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DataRange {

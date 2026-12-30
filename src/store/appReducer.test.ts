@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { appReducer, initialState } from "./appReducer";
+import { appReducer, initialState, NO_NOTICES_DISMISSED } from "./appReducer";
+import { DEFAULT_READ_OPTIONS } from "../types";
 import type { AppState, CsvTab, FileMetadata, QueryOutcome } from "../types";
 
 function makeTab(id: string, overrides: Partial<CsvTab> = {}): CsvTab {
@@ -24,8 +25,8 @@ function makeTab(id: string, overrides: Partial<CsvTab> = {}): CsvTab {
     sort: [],
     queryHistory: { where: [], sql: [] },
     connectionError: null,
-    encodingOverride: null,
-    dismissedNotices: { encoding: false, largeRows: false, skippedRows: false },
+    readOptions: DEFAULT_READ_OPTIONS,
+    dismissedNotices: NO_NOTICES_DISMISSED,
     ...overrides,
   };
 }
@@ -488,12 +489,8 @@ describe("appReducer", () => {
 
     const tabA = state.tabs.find((t) => t.id === "a")!;
     const tabB = state.tabs.find((t) => t.id === "b")!;
-    expect(tabA.dismissedNotices).toEqual({ encoding: false, largeRows: true, skippedRows: false });
-    expect(tabB.dismissedNotices).toEqual({
-      encoding: false,
-      largeRows: false,
-      skippedRows: false,
-    });
+    expect(tabA.dismissedNotices).toEqual({ ...NO_NOTICES_DISMISSED, largeRows: true });
+    expect(tabB.dismissedNotices).toEqual(NO_NOTICES_DISMISSED);
   });
 
   it("TAB_RELOAD_START resets generation, resultView, searchHits and sort so the grid does not discard the new session's responses", () => {
@@ -524,12 +521,12 @@ describe("appReducer", () => {
         sort: [{ column: "a", descending: true }],
         scrollOffset: 42,
         connectionError: "boom",
-        dismissedNotices: { encoding: true, largeRows: true, skippedRows: true },
+        dismissedNotices: { encoding: true, largeRows: true, skippedRows: true, firstLine: true },
       }),
     ];
     const state = appReducer(stateWithTabs(tabs, "a"), {
       type: "TAB_RELOAD_START",
-      payload: { tabId: "a", encoding: "windows-1252" },
+      payload: { tabId: "a", options: { ...DEFAULT_READ_OPTIONS, encoding: "windows-1252" } },
     });
 
     const tabA = state.tabs[0];
@@ -546,12 +543,11 @@ describe("appReducer", () => {
     expect(tabA.sort).toEqual([]);
     expect(tabA.scrollOffset).toBe(0);
     expect(tabA.connectionError).toBeNull();
-    expect(tabA.encodingOverride).toBe("windows-1252");
-    expect(tabA.dismissedNotices).toEqual({
-      encoding: false,
-      largeRows: false,
-      skippedRows: false,
-    });
+    expect(tabA.readOptions.encoding).toBe("windows-1252");
+    expect(tabA.dismissedNotices).toEqual(NO_NOTICES_DISMISSED);
+
+    const restored = appReducer(state, { type: "TAB_RELOAD_FAILED", payload: tabs[0] });
+    expect(restored.tabs).toEqual(tabs);
   });
 
   it("FILTER_CHOSEN shows the condition in the where bar without the old preview", () => {

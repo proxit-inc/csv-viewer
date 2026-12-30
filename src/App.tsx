@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { v4 as uuid } from "uuid";
-import type { ExportOptions, SortSpec } from "./types";
+import type { CsvTab, ExportOptions, ReadOptions, SortSpec } from "./types";
 import { LARGE_FILE_ROW_THRESHOLD } from "./types";
 import { appReducer, initialState } from "./store/appReducer";
 import { Toolbar } from "./components/Toolbar";
@@ -23,6 +23,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { NoticeBar } from "./components/NoticeBar";
 import { LargeFileNotice } from "./components/LargeFileNotice";
 import { EncodingNotice } from "./components/EncodingNotice";
+import { ReadOptionsDialog } from "./components/ReadOptionsDialog";
 import { SkippedRowsNotice } from "./components/SkippedRowsNotice";
 import { useFileOpen } from "./hooks/useFileOpen";
 import { useOpenRequests } from "./hooks/useOpenRequests";
@@ -99,6 +100,11 @@ export default function App() {
           : null,
     });
   };
+
+  const [optionsTabId, setOptionsTabId] = useState<string | null>(null);
+  const optionsTab = state.tabs.find((t) => t.id === optionsTabId && t.metadata);
+  const reload = (tab: CsvTab, change: Partial<ReadOptions>) =>
+    openFile(tab.id, tab.filePath, { ...tab.readOptions, ...change });
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -249,17 +255,21 @@ export default function App() {
         onAdd={() => openFile(uuid())}
       />
 
-      {activeTab?.metadata && <FileInfoBar metadata={activeTab.metadata} />}
+      {activeTab?.metadata && (
+        <FileInfoBar
+          metadata={activeTab.metadata}
+          readOptions={activeTab.readOptions}
+          onReadOptions={() => setOptionsTabId(activeTab.id)}
+        />
+      )}
 
       {activeTab?.metadata &&
-        (!activeTab.metadata.encodingConfident || activeTab.encodingOverride) &&
+        (!activeTab.metadata.encodingConfident || activeTab.readOptions.encoding) &&
         !activeTab.dismissedNotices.encoding && (
           <EncodingNotice
             currentEncoding={activeTab.metadata.encoding}
-            wasOverridden={activeTab.encodingOverride !== null}
-            onReload={(label) =>
-              openFile(activeTab.id, activeTab.filePath, { encoding: label, reload: true })
-            }
+            wasOverridden={activeTab.readOptions.encoding !== null}
+            onReload={(encoding) => reload(activeTab, { encoding })}
             onDismiss={() =>
               dispatch({
                 type: "NOTICE_DISMISS",
@@ -299,6 +309,25 @@ export default function App() {
           />
         )}
 
+      {activeTab?.metadata &&
+        activeTab.readOptions.firstLine > 1 &&
+        !activeTab.dismissedNotices.firstLine && (
+          <NoticeBar
+            tone="warning"
+            message={
+              activeTab.readOptions.firstLine === 2
+                ? "Line 1 is left out, as set in the reading options."
+                : `Lines 1 to ${(activeTab.readOptions.firstLine - 1).toLocaleString()} are left out, as set in the reading options.`
+            }
+            onDismiss={() =>
+              dispatch({
+                type: "NOTICE_DISMISS",
+                payload: { tabId: activeTab.id, notice: "firstLine" },
+              })
+            }
+          />
+        )}
+
       {/* Keyed by tab: history position, undo history and pending debounces
           must not carry over to another tab. */}
       {activeTab?.isSearchOpen && activeTab.metadata && (
@@ -327,6 +356,19 @@ export default function App() {
       )}
 
       <ErrorBoundary>{renderContent()}</ErrorBoundary>
+
+      {optionsTab?.metadata && (
+        <ReadOptionsDialog
+          metadata={optionsTab.metadata}
+          current={optionsTab.readOptions}
+          losesView={optionsTab.resultView !== null}
+          onReload={(options) => {
+            setOptionsTabId(null);
+            reload(optionsTab, options);
+          }}
+          onClose={() => setOptionsTabId(null)}
+        />
+      )}
 
       {exportTarget && (
         <ExportDialog

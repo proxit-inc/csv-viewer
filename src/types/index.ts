@@ -39,14 +39,40 @@ export interface CsvTab {
   /// icon on the tab. Deliberately NOT queryStatus: that one is scoped to
   /// apply/preview and is auto-cleared by QUERY_DRAFT_SET and friends.
   connectionError: string | null;
-  /// Non-null once the user has manually chosen an encoding for this tab;
-  /// keeps the encoding notice reachable so a wrong manual pick is
-  /// recoverable, and changes its wording to reflect the override.
-  encodingOverride: string | null;
+  /// How this tab's file was read. A non-null `encoding` keeps the encoding
+  /// notice reachable, so a wrong manual pick is recoverable, and changes its
+  /// wording.
+  readOptions: ReadOptions;
   dismissedNotices: Record<Notice, boolean>;
 }
 
-export type Notice = "encoding" | "largeRows" | "skippedRows";
+/// Null means detected from the content.
+export interface ReadOptions {
+  /// One of ENCODING_OPTIONS' labels.
+  encoding: string | null;
+  /// A single character.
+  delimiter: string | null;
+  /// Whether the first line read has the column names.
+  header: boolean;
+  /// Counted from 1; the lines above are left out.
+  firstLine: number;
+}
+
+export const DEFAULT_READ_OPTIONS: ReadOptions = {
+  encoding: null,
+  delimiter: null,
+  header: true,
+  firstLine: 1,
+};
+
+export const DELIMITER_NAMES: Record<string, string> = {
+  ",": "Comma (,)",
+  "\t": "Tab",
+  ";": "Semicolon (;)",
+  "|": "Pipe (|)",
+};
+
+export type Notice = "encoding" | "largeRows" | "skippedRows" | "firstLine";
 
 export const MAX_QUERY_HISTORY = 50;
 
@@ -218,5 +244,7 @@ export type AppAction =
   | { type: "CLEAR_ERROR" }
   | { type: "TAB_ERROR_SET"; payload: { tabId: string; message: string } }
   | { type: "TAB_ERROR_CLEAR"; payload: { tabId: string } }
-  | { type: "TAB_RELOAD_START"; payload: { tabId: string; encoding: string | null } }
+  | { type: "TAB_RELOAD_START"; payload: { tabId: string; options: ReadOptions } }
+  /// Puts back the tab as it was: the backend still has its old session.
+  | { type: "TAB_RELOAD_FAILED"; payload: CsvTab }
   | { type: "NOTICE_DISMISS"; payload: { tabId: string; notice: Notice } };

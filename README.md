@@ -20,6 +20,7 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 - **Opens from Finder** — choose CSV Viewer in **Open With**, or drop files on its Dock icon; recent files are listed on the start screen and in **File → Open Recent**
 - **Large file support** — 100,000 rows load in under 3 seconds; virtual scrolling keeps memory under 200 MB
 - **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS, EUC-JP) detected automatically; if the encoding is uncertain, a notice lets you reopen the file with the right one
+- **Reading options** — set the encoding, the delimiter (any character), whether there is a header, and the line to start at, for files with title lines above the table
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid
 - **Filter with SQL `WHERE`** — type a predicate like `amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
@@ -31,6 +32,14 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 - **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
 - **Column resizing** — drag headers to resize, double-click to auto-fit
 - **Offline & private** — no network calls, no telemetry, no cloud; queries are read-only and cannot modify your CSV or reach any other file; an export always goes to a new file
+
+---
+
+## Reading options
+
+If a file looks wrong, click **Reading options…** on the right of the line with the file's name and size. You can set the encoding, the delimiter, the line to start at, and whether that line has the column names; without a header, the columns are called `column1`, `column2`, and so on. **Reload** reads the file again and clears its filter and sort. The options belong to the tab and are not remembered when you close it.
+
+At the bottom you can choose the encoding for files whose own can't be told for certain, for example Shift_JIS. That choice is remembered.
 
 ---
 

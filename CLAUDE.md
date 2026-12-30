@@ -84,7 +84,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 
 | Command | Purpose |
 |---|---|
-| `open_csv_file(path, tab_id, encoding?)` | Detect encoding/delimiter (or use the optional `encoding` override — a WHATWG label resolved via `encoding_rs::Encoding::for_label`) → load into DuckDB → lock the connection down (`enable_external_access=false`, `lock_configuration=true`) → return `FileMetadata` (including `encoding_confident`) |
+| `open_csv_file(path, tab_id, options?)` | Detect encoding/delimiter, unless `ReadOptions` set them (it also has `header` and `firstLine`; the lines above are cut off before anything else looks at the text). Where the detection is in doubt, the default encoding from `settings.json` is used → load into DuckDB → lock the connection down (`enable_external_access=false`, `lock_configuration=true`) → return `FileMetadata` (including `encoding_confident`) |
 | `get_csv_data_range(tab_id, start_row, end_row, generation)` | Page the tab's *current view* (`csv_data` or `csv_result`) ordered by its ordinal column → return `DataRange` (rows, `generation`, original `row_ids` when the view still carries them). A stale request `generation` is ignored, not an error — the frontend discards mismatched responses. The only command whose error crosses IPC as a discriminated `CommandError { code, message }` rather than a bare string — `code` is `tabNotFound` (an ordinary close/switch race, not shown to the user) or `connection`/`internal` (drives the tab's ⚠ icon) |
 | `copy_cells(tab_id, request)` | Build the selected cells of the current view as clipboard text (TSV with or without headers, or a Markdown table; capped at 1,000,000 cells). Unlike paging, a stale `generation` is an error, because row and column numbers mean something else in another view |
 | `export_csv(tab_id, request, on_progress)` | Write the current view to a new CSV/TSV file in the requested encoding, quoting, line ending, column range and rows per file, reporting progress over a channel. Reads 10,000 rows at a time so that the connection stays free, writes to temporary files and renames them at the end. Refuses a file that is open in a tab. Characters Shift_JIS doesn't have are reported (`unmappable`) and nothing is written, unless `replaceUnmappable` is set |
@@ -95,6 +95,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `preview_query(tab_id, request, request_id)` | Same query, run read-only (`SELECT … LIMIT 100` inside a rolled-back transaction) for the live preview panel → return `QueryPreview` |
 | `clear_query(tab_id)` | Drop `csv_result`, revert the view to `csv_data`, bump `generation` |
 | `take_pending_files()` | Hand over the files the OS or the Open Recent menu asked to open. The backend emits `open-files` when there are any; the frontend also asks once on start, because a double-click in Finder that starts the app arrives before the page can listen |
+| `get_default_encoding()` / `set_default_encoding(encoding)` | The encoding for files whose detection is in doubt, kept in `settings.json` |
 | `get_recent_files()` | Paths of the last 10 opened files. The backend emits `recent-files` when the list changes |
 | `close_tab(tab_id)` | Drop the `TabSession` (and its connection), free memory |
 
@@ -127,6 +128,8 @@ src/
 │   ├── ResultBar.tsx              # "csv_data (100,000 rows)" → "… → filtered (n rows)" + Reset
 │   ├── CopyButton.tsx
 │   ├── ContextMenu.tsx
+│   ├── Dialog.tsx                 # modal dialog shell and its form parts
+│   ├── ReadOptionsDialog.tsx      # encoding, delimiter, header, first line → reload
 │   ├── ExportDialog.tsx           # options → progress → result of an export
 │   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,formatValue.ts,ValuesMenu.tsx,RowDetail.tsx}
 │   ├── EmptyState.tsx
@@ -143,7 +146,7 @@ src/
 ```
 src-tauri/src/
 ├── main.rs / lib.rs
-├── settings.rs      # settings.json in the app config folder (recent files)
+├── settings.rs      # settings.json in the app config folder (recent files, default encoding)
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
 ├── commands/

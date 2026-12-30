@@ -15,6 +15,10 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Encoding detection: UTF-8, Shift_JIS, EUC-JP      | F05 F07     |
 | Uncertain encoding notice, reopen as, dismiss     | F08         |
 | Loading state, 100k rows in under 3 s             | F09         |
+| Reading options: header, first line, delimiter    | R01 R02     |
+| Reading options: per tab, clears the view         | R03         |
+| Reading options: a reload that fails              | R04         |
+| Default encoding for unclear files                | R05         |
 | Notice above 1,000,000 rows, dismiss, close       | F10         |
 | Unreadable file                                   | F11         |
 | Rows that do not fit the columns                  | F13         |
