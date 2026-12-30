@@ -7,7 +7,7 @@ use tauri::Manager;
 
 use crate::{
     commands::view,
-    csv::{delimiter::detect_delimiter, encoding::detect_encoding, quotes::find_broken_quotes},
+    csv::{delimiter::detect_delimiter, encoding::detect_encoding, quotes::escape_broken_quotes},
     settings::SettingsStore,
     state::{DuckDBState, TabSession},
     types::{CsvError, FileMetadata, ReadOptions},
@@ -222,6 +222,9 @@ fn load_csv_with(
         .delimiter
         .unwrap_or_else(|| detect_delimiter(&decoded[..sample_len]));
 
+    let (decoded, mut broken_quotes) = escape_broken_quotes(decoded, delimiter);
+    let has_broken_quotes = broken_quotes.count > 0;
+
     // DuckDB's read_csv_auto assumes UTF-8. For non-UTF-8 source files, write the
     // already-decoded text to a UTF-8 temp file and load from that instead of the
     // original (raw-encoded) path. Also written when `had_errors` even for a
@@ -230,7 +233,11 @@ fn load_csv_with(
     // this, DuckDB would read the raw, invalid bytes directly and fail with a
     // low-level "Invalid unicode" error instead of loading the lossily-decoded
     // (U+FFFD-substituted) text the user asked to see.
-    let temp_file = if encoding != encoding_rs::UTF_8 || had_errors || options.first_line > 1 {
+    let is_original = encoding == encoding_rs::UTF_8
+        && !had_errors
+        && options.first_line <= 1
+        && !has_broken_quotes;
+    let temp_file = if !is_original {
         let temp_path =
             std::env::temp_dir().join(format!("csv-viewer-{}.csv", uuid::Uuid::new_v4()));
         std::fs::write(&temp_path, decoded.as_bytes())
@@ -252,6 +259,14 @@ fn load_csv_with(
         c => c.to_string(),
     };
 
+    // Otherwise detected, for files that quote with `'` or not at all. Values
+    // with broken quotes have just been escaped with `"`.
+    let quote_option = if has_broken_quotes {
+        "quote='\"', escape='\"', "
+    } else {
+        ""
+    };
+
     // Escape single quotes in path to prevent SQL injection via the file path.
     let escaped_path = load_path.replace('\'', "''");
     // __row_id is a stable ordinal materialized once at load time, giving
@@ -262,9 +277,9 @@ fn load_csv_with(
     conn.execute_batch(&format!(
         "CREATE TABLE csv_data AS \
          SELECT (row_number() OVER () - 1) AS __row_id, * \
-         FROM read_csv_auto('{}', delim='{}', header={}, ignore_errors=true, \
+         FROM read_csv_auto('{}', delim='{}', header={}, {}ignore_errors=true, \
          store_rejects=true, all_varchar=true)",
-        escaped_path, delim_str, options.header
+        escaped_path, delim_str, options.header, quote_option
     ))
     .map_err(|e| format!("DuckDB load error: {}", e))?;
 
@@ -279,7 +294,6 @@ fn load_csv_with(
     };
     let (skipped_rows, mut skipped_lines) =
         take_skipped_rows(&conn, content).map_err(|e| format!("DuckDB load error: {}", e))?;
-    let mut broken_quotes = find_broken_quotes(decoded, delimiter);
     for line in skipped_lines.iter_mut().chain(&mut broken_quotes.lines) {
         *line += options.first_line.saturating_sub(1);
     }
@@ -392,6 +406,61 @@ mod tests {
         assert_eq!(metadata.skipped_lines, [3, 5]);
         assert!(conn.prepare("SELECT * FROM reject_errors").is_err());
         assert!(conn.prepare("SELECT * FROM reject_scans").is_err());
+    }
+
+    #[test]
+    fn a_broken_quote_leaves_the_other_rows_alone() {
+        let good = "1,\"a, b\"\n";
+        for before in [2, 50_000] {
+            let text = format!("id,name\n{}2,\"b\n{}", good.repeat(before), good.repeat(3));
+            let (conn, metadata) = load_bytes(text.as_bytes());
+            assert_eq!(metadata.total_rows, before + 4);
+            assert_eq!(metadata.skipped_rows, 0);
+            assert_eq!(metadata.broken_quotes.lines, [before + 2]);
+            let count = |value: &str| -> usize {
+                conn.query_row(
+                    "SELECT count(*) FROM csv_data WHERE name = ?",
+                    [value],
+                    |r| r.get(0),
+                )
+                .unwrap()
+            };
+            assert_eq!((count("a, b"), count("\"b")), (before + 3, 1));
+        }
+    }
+
+    #[test]
+    fn reports_the_row_of_a_broken_quote_that_does_not_fit() {
+        let (_, metadata) = load_bytes(b"id,name\n1,\"a, b\"\n2,\"b, c\n3,\"d, e\"\n");
+        assert_eq!(metadata.total_rows, 2);
+        assert_eq!(metadata.skipped_lines, [3]);
+        assert_eq!(metadata.broken_quotes.lines, [3]);
+    }
+
+    #[test]
+    fn reads_quotes_escaped_with_a_backslash() {
+        let (conn, metadata) = load_bytes(b"id,note\n1,\"say \\\"hi\\\", ok\"\n2,\"plain, x\"\n");
+        assert_eq!((metadata.total_rows, metadata.skipped_rows), (2, 0));
+        assert_eq!(metadata.broken_quotes.count, 0);
+        let note: String = conn
+            .query_row("SELECT note FROM csv_data WHERE id = '1'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(note, "say \"hi\", ok");
+    }
+
+    #[test]
+    fn quotes_inside_values_stay_as_they_are() {
+        let text = "id\tsize\tnote\n1\t5\" pipe\tx\n2\t\"big\" one\ty\n3\t6\"\tz\n";
+        let (conn, metadata) = load_bytes(text.as_bytes());
+        assert_eq!((metadata.total_rows, metadata.skipped_rows), (3, 0));
+        let sizes: String = conn
+            .query_row(
+                "SELECT string_agg(size, '|' ORDER BY __row_id) FROM csv_data",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(sizes, "5\" pipe|\"big\" one|6\"");
     }
 
     #[test]

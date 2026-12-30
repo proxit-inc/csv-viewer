@@ -81,7 +81,9 @@ User selects file (dialog or drag-and-drop)
   → from_line()                  cut off the lines above `firstLine`, if set
   → detect_delimiter()           hand-rolled scoring over the first 8 KB (, / \t / ;).
                                  No `csv` crate is used — see csv/delimiter.rs
-  → UTF-8 temp file              only when the source is not UTF-8 or was cut: DuckDB's reader assumes UTF-8,
+  → escape_broken_quotes()       quotes that are not closed become a part of their value; left in, one
+                                 can make DuckDB read the whole file as if quotes meant nothing
+  → UTF-8 temp file              only when the source is not UTF-8 or was changed: DuckDB's reader assumes UTF-8,
                                  so the decoded text is written out and loaded from there
   → DuckDB read_csv_auto()       CREATE TABLE csv_data AS SELECT (row_number() OVER () - 1)
                                  AS __row_id, * FROM read_csv_auto(…, all_varchar=true)
