@@ -190,6 +190,7 @@ export interface Finding {
     | "formula"
     | "leadingZeros"
     | "longNumber"
+    | "plusSign"
     | "exponent"
     | "date";
   /// Null for broken quotes whose row could not be read.

@@ -35,6 +35,7 @@ pub enum FindingKind {
     Formula,
     LeadingZeros,
     LongNumber,
+    PlusSign,
     Exponent,
     Date,
 }

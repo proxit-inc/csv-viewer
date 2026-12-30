@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use duckdb::Connection;
 
 use crate::{
@@ -8,32 +10,47 @@ use crate::{
 
 const TIMEOUT_MS: u64 = 10_000;
 
-/// Which problem a value has, as SQL over `v`; the first that matches counts.
+/// Which problem a value has, as a regular expression for all of it; the first
+/// that matches counts.
 /// Apart from the first, these are values that Excel changes on opening a CSV
-/// file, whether they are quoted or not. Dates with a year are left out: Excel
-/// shows them in another format, but they stay the same date.
-const RULES: [(FindingKind, &str); 6] = [
-    (FindingKind::Unreadable, "contains(v, chr(65533))"),
-    (FindingKind::Formula, "starts_with(v, '=')"),
+/// file, whether they are quoted or not, as tried with Excel for Mac 16.118 in
+/// Japanese. It asks before converting `LeadingZeros` (without a sign),
+/// `LongNumber` and `Exponent`; the others change whatever the answer is.
+///
+/// Left out, because they would be reported for many ordinary files: full
+/// dates, which only look different (`2026-12-31`), and zeros at the end of
+/// decimals (`1.50`).
+const RULES: [(FindingKind, &str); 7] = [
+    (FindingKind::Unreadable, r".*\x{FFFD}.*"),
     (
-        FindingKind::LeadingZeros,
-        r"regexp_full_match(v, '0[0-9]+(\.[0-9]+)?')",
+        // Also `+1+1`, `-abc` and `@SUM(1)`, but not `-5`, `@abc` or `- abc`.
+        // A letter is anything but ASCII signs and digits: `\pL` takes 50 ms to
+        // compile, for every column.
+        FindingKind::Formula,
+        r"=.+|[+-][0-9.]+([-+*/^][0-9.]+)+|[+-][^\x00-@\[-`{-\x7f][^\x00-\-/:-@\[-^`{-\x7f]*|[-+@][A-Za-z.]+\(.*\)",
     ),
-    (
-        FindingKind::LongNumber,
-        r"regexp_full_match(v, '[+-]?[0-9]{16,}(\.[0-9]+)?')",
-    ),
+    (FindingKind::LeadingZeros, r"[+-]?0[0-9]+(\.[0-9]+)?"),
+    (FindingKind::LongNumber, r"[+-]?[0-9]{16,}(\.[0-9]+)?"),
+    (FindingKind::PlusSign, r"\+[0-9]+(\.[0-9]+)?"),
     (
         FindingKind::Exponent,
-        r"regexp_full_match(v, '[+-]?[0-9]+(\.[0-9]+)?[eE][+-]?[0-9]{1,3}')",
+        r"[+-]?[0-9]+(\.[0-9]+)?[eE][+-]?[0-9]{1,3}",
     ),
     (
+        // Month and day, day and month if it can only be that, year and month,
+        // or a date with a two-digit year; and month names.
         FindingKind::Date,
-        "regexp_full_match(v, '(0?[1-9]|1[0-2])[-/](0?[1-9]|[12][0-9]|3[01])\
-         |(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[- ]?[0-9]{1,4}\
-         |[0-9]{1,2}[- ]?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)', 'i')",
+        "(0?[1-9]|1[0-2])[-/](0?[1-9]|[12][0-9]|3[01])\
+         |(1[3-9]|2[0-9]|3[01])[-/](0?[1-9]|1[0-2])\
+         |[0-9]{4}[-/](0?[1-9]|1[0-2])\
+         |[0-9]{1,2}[-/](0?[1-9]|1[0-2])[-/](0?[1-9]|[12][0-9]|3[01])\
+         |(?i:(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[- ]?[0-9]{1,4})\
+         |(?i:[0-9]{1,2}[- ]?(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec))",
     ),
 ];
+
+/// Days that the month doesn't have, which stay text.
+const NO_DATE: &str = "0?2[-/]3[01]|3[01][-/]0?2|(0?[469]|11)[-/]31|31[-/](0?[469]|11)";
 
 /// Looks through the whole file, whatever view the tab shows, for values that
 /// are damaged or that Excel would change. Meant to run after the file is
@@ -55,8 +72,9 @@ fn run(session: &TabSession, timeout_ms: u64) -> Result<Diagnosis, CsvError> {
     let conn = session.conn.lock().unwrap().try_clone()?;
     let watchdog = Watchdog::start(conn.interrupt_handle(), timeout_ms);
     let mut findings = vec![];
-    let result = find(&conn, session, &mut findings);
-    let timed_out = watchdog.stop();
+    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+    let result = find(&conn, session, deadline, &mut findings);
+    let timed_out = watchdog.stop() || Instant::now() >= deadline;
     match result {
         Err(e) if !timed_out => Err(e),
         result => Ok(Diagnosis {
@@ -69,6 +87,7 @@ fn run(session: &TabSession, timeout_ms: u64) -> Result<Diagnosis, CsvError> {
 fn find(
     conn: &Connection,
     session: &TabSession,
+    deadline: Instant,
     findings: &mut Vec<Finding>,
 ) -> Result<(), CsvError> {
     let columns = view::display_columns(conn, view::BASE_TABLE)?;
@@ -102,25 +121,39 @@ fn find(
         findings.push(finding);
     }
 
+    let matches = |pattern: &str| format!("regexp_full_match(v, '{pattern}', 's')");
     let cases: String = RULES
         .iter()
         .enumerate()
-        .map(|(i, (_, condition))| format!("WHEN {condition} THEN {i} "))
+        .map(|(i, (_, pattern))| format!("WHEN {} THEN {i} ", matches(pattern)))
         .collect();
+    // Most values have no problem; one pass over all rules at once is much
+    // faster for them than one per rule.
+    let any = matches(&RULES.map(|(_, pattern)| pattern).join("|"));
+    let no_date = matches(NO_DATE);
     for (i, column) in columns.iter().enumerate() {
+        // The interrupt has no effect if it comes between two queries.
+        if Instant::now() >= deadline {
+            return Err(CsvError::QueryTimeout(TIMEOUT_MS));
+        }
         let mut stmt = conn.prepare(&format!(
             "SELECT rule, count(*), min(id), arg_min(v, id) FROM \
-             (SELECT id, v, CASE {cases} END AS rule FROM \
-             (SELECT {} AS id, \"{}\" AS v FROM {})) \
-             WHERE rule IS NOT NULL GROUP BY rule ORDER BY rule",
+             (SELECT id, v, CASE WHEN {no_date} THEN NULL {cases} END AS rule FROM \
+             (SELECT {} AS id, \"{}\" AS v FROM {}) WHERE {any}) \
+             GROUP BY rule ORDER BY rule",
             view::ROW_ID,
             view::quote_ident(column),
             view::BASE_TABLE
         ))?;
         let mut rows = stmt.query([])?;
         while let Some(row) = rows.next()? {
+            // Not left out with a WHERE, which DuckDB would check for every
+            // value along with the other one, taking three times as long.
+            let Some(rule) = row.get::<_, Option<usize>>(0)? else {
+                continue;
+            };
             findings.push(Finding {
-                kind: RULES[row.get::<_, usize>(0)?].0,
+                kind: RULES[rule].0,
                 column: Some(i),
                 count: row.get(1)?,
                 lines: vec![],
@@ -191,7 +224,11 @@ mod tests {
         let cases = [
             ("007", Some(FindingKind::LeadingZeros)),
             ("007.5", Some(FindingKind::LeadingZeros)),
+            ("-012", Some(FindingKind::LeadingZeros)),
             ("0", None),
+            ("-5", None),
+            ("+81", Some(FindingKind::PlusSign)),
+            ("+819012345678", Some(FindingKind::PlusSign)),
             ("0.7", None),
             ("123456789012345", None),
             ("1234567890123456", Some(FindingKind::LongNumber)),
@@ -199,12 +236,28 @@ mod tests {
             ("1E", None),
             ("12-31", Some(FindingKind::Date)),
             ("1/2", Some(FindingKind::Date)),
+            ("13-1", Some(FindingKind::Date)),
+            ("2026-1", Some(FindingKind::Date)),
+            ("1/2/3", Some(FindingKind::Date)),
+            ("2-30", None),
+            ("1-32", None),
             ("13-32", None),
+            ("2026/13", None),
+            ("03-1234", None),
             ("MAR1", Some(FindingKind::Date)),
             ("1-Mar", Some(FindingKind::Date)),
             ("MARCH", None),
             ("2026-12-31", None),
             ("=A1", Some(FindingKind::Formula)),
+            ("+1+1", Some(FindingKind::Formula)),
+            ("-1-1", Some(FindingKind::Formula)),
+            ("-abc", Some(FindingKind::Formula)),
+            ("@SUM(1)", Some(FindingKind::Formula)),
+            ("-東京", Some(FindingKind::Formula)),
+            ("- abc", None),
+            ("@abc", None),
+            ("-", None),
+            ("=", None),
             ("a=1", None),
             ("文\u{fffd}", Some(FindingKind::Unreadable)),
         ];
@@ -242,7 +295,9 @@ mod tests {
                  repeat(i::VARCHAR, 20) AS a FROM range(3000000) t(i);",
             )
             .unwrap();
-        assert!(!run(&s, 1).unwrap().complete);
+        // Before the first column, and in the middle of it.
+        assert!(!run(&s, 0).unwrap().complete);
+        assert!(!run(&s, 100).unwrap().complete);
         assert!(s.conn.lock().unwrap().execute_batch("SELECT 1").is_ok());
     }
 

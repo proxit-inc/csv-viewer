@@ -71,13 +71,13 @@ describe("DiagnosisNotice", () => {
     });
     screen.getByText(
       "⚠ 1 row could not be read and is not shown (line 3) · 2 quotes are not closed · " +
-        "3 values with unreadable characters · Excel would change values in 2 columns",
+        "3 values with unreadable characters · Excel could change values in 2 columns",
     );
   });
 
-  it("names the only column that Excel would change", () => {
+  it("names the only column that Excel could change", () => {
     show({ findings: [finding("leadingZeros"), finding("longNumber")] });
-    screen.getByText("⚠ Excel would change values in “zip”");
+    screen.getByText("⚠ Excel could change values in “zip”");
   });
 
   it("lists the findings, and goes to the first value of one", () => {
@@ -89,7 +89,7 @@ describe("DiagnosisNotice", () => {
     });
     fireEvent.click(screen.getByText("Show details"));
     screen.getByText(/1 value with a quote that is not closed \(line 50\)/);
-    screen.getByText(/1,200 values would lose the leading zeros in Excel, such as 0012/);
+    screen.getByText(/1,200 values could lose the leading zeros in Excel, such as 0012/);
     fireEvent.click(screen.getByText(/Go to row/));
     expect(onGoTo).toHaveBeenCalledWith(1499, 0);
   });

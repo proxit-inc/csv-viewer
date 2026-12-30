@@ -19,15 +19,15 @@ describe("diagnosis", () => {
   after(() => rmSync(dir, { recursive: true }));
   beforeEach(app.resetApp);
 
-  it("V01 names the column that Excel would change, and goes to the first value", async () => {
+  it("V01 names the column that Excel could change, and goes to the first value", async () => {
     await open("zips.csv", zips.join("\n"));
-    await app.expectText("Excel would change values in “zip”");
+    await app.expectText("Excel could change values in “zip”");
     await details();
-    await app.expectText("zip: 1,500 values would lose the leading zeros in Excel, such as 01501");
+    await app.expectText("zip: 1,500 values could lose the leading zeros in Excel, such as 01501");
     await goTo("1,501");
     await app.eventually(async () => (await app.column("#")).includes("1501"), true);
     await $("button=Dismiss").click();
-    await app.eventually(() => app.pageHas("Excel would change"), false);
+    await app.eventually(() => app.pageHas("Excel could change"), false);
     expect(await app.pageHas("such as 01501")).toBe(false);
   });
 

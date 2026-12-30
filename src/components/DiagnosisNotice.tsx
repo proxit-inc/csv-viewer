@@ -25,12 +25,16 @@ function atLines(count: number, lines: number[]) {
 }
 
 const EXCEL_CHANGES: Partial<Record<Finding["kind"], string>> = {
-  leadingZeros: "would lose the leading zeros in Excel",
+  leadingZeros: "could lose the leading zeros in Excel",
   longNumber: "with more than 15 digits, which Excel rounds",
-  exponent: "would become a number in Excel",
+  plusSign: "would lose the plus sign in Excel",
+  exponent: "could become a number in Excel",
   date: "would become a date in Excel",
   formula: "would be run as a formula in Excel",
 };
+
+/// What Excel asks about on opening the file. The rest it changes either way.
+const EXCEL_ASKS: Finding["kind"][] = ["leadingZeros", "longNumber", "exponent"];
 
 function summary(
   { headers, skippedRows, skippedLines }: DiagnosisNoticeProps["metadata"],
@@ -53,8 +57,8 @@ function summary(
   const names = [
     ...new Set(findings.filter((f) => EXCEL_CHANGES[f.kind]).map((f) => headers[f.column!])),
   ];
-  if (names.length === 1) parts.push(`Excel would change values in “${names[0]}”`);
-  if (names.length > 1) parts.push(`Excel would change values in ${names.length} columns`);
+  if (names.length === 1) parts.push(`Excel could change values in “${names[0]}”`);
+  if (names.length > 1) parts.push(`Excel could change values in ${names.length} columns`);
   return parts.join(" · ");
 }
 
@@ -117,6 +121,12 @@ export function DiagnosisNotice({
               </li>
             ))}
           </ul>
+          {findings.some((f) => EXCEL_ASKS.includes(f.kind)) && (
+            <p className="mt-1" style={{ color: "var(--col-text3)" }}>
+              Excel may ask whether to convert leading zeros, long numbers and exponents. “Don’t
+              Convert” keeps those, but dates, formulas and signs change anyway.
+            </p>
+          )}
           {(hasView || !diagnosis!.complete) && (
             <p className="mt-1" style={{ color: "var(--col-text3)" }}>
               {!diagnosis!.complete && "The file is too large to check every column. "}
