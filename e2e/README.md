@@ -36,6 +36,12 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Row details: open and close, follow the row       | D01 D04     |
 | Row details: line breaks, tabs, long text, JSON   | D02 D03     |
 | Line breaks marked in the grid                    | D02         |
+| Export: a filtered, sorted view, read back        | X01         |
+| Export: Excel settings, selected columns          | X02         |
+| Export: Shift_JIS, characters it doesn't have     | X03         |
+| Export: several files                             | X04         |
+| Export: progress, cancel, 1,000,000 rows          | X05         |
+| Export: never to an open file                     | X06         |
 | Text search: open/close, `⌘F`, `Esc`              | S01         |
 | Hits: count, highlight, `Enter`/`⇧Enter`, buttons | S02 S03     |
 | 10,000-hit cap, scroll to a hit                   | S04         |
@@ -86,5 +92,6 @@ card are drawn on top; everything else is the app.
   installed. Pasting into Excel and Numbers themselves is not covered.
 - Key presses are DOM events, so conflicts with the macOS menu bar or input
   sources (`⌘W`, `Ctrl+Space`) would not show up.
+- Closing the export dialog with `Esc` is WebKit's own handling of a key press.
 - `E01`–`E03` fake the failing backend response.
 - `⌘Q` is macOS's own menu item and is not covered.

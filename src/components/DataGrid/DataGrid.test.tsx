@@ -25,6 +25,7 @@
  *     requiring it, add the stub there (globally) rather than per test.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { createRef } from "react";
 import { render, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { DataGrid } from "./DataGrid";
 
@@ -110,6 +111,7 @@ function renderGrid(overrides: Partial<Parameters<typeof DataGrid>[0]> = {}) {
       onError={vi.fn()}
       isDetailOpen={false}
       onDetailOpenChange={vi.fn()}
+      selectionRef={createRef()}
       {...overrides}
     />,
   );
@@ -172,6 +174,7 @@ describe("DataGrid render smoke test", () => {
         onError={vi.fn()}
         isDetailOpen={false}
         onDetailOpenChange={vi.fn()}
+        selectionRef={createRef()}
       />,
     );
 
@@ -252,6 +255,7 @@ describe("DataGrid render smoke test", () => {
         onError={vi.fn()}
         isDetailOpen={false}
         onDetailOpenChange={vi.fn()}
+        selectionRef={createRef()}
       />,
     );
 

@@ -6,6 +6,7 @@ interface Options {
   onSearchSql: () => void;
   onSearchClose: () => void;
   onToggleDetail: () => void;
+  onExport: () => void;
   onCloseTab: () => void;
   onSwitchTab: (index: number) => void;
 }
@@ -13,6 +14,8 @@ interface Options {
 export function useKeyboardShortcuts(opts: Options) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      // Behind a modal dialog nothing should change.
+      if (document.querySelector("dialog[open]")) return;
       const meta = e.metaKey;
       const key = e.key.toLowerCase();
 
@@ -31,6 +34,9 @@ export function useKeyboardShortcuts(opts: Options) {
       } else if (meta && key === "i") {
         e.preventDefault();
         opts.onToggleDetail();
+      } else if (meta && key === "e") {
+        e.preventDefault();
+        opts.onExport();
       } else if (e.key === "Escape") {
         opts.onSearchClose();
       } else if (meta && key === "w") {

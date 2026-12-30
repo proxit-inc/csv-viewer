@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRef } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DataGrid } from "./DataGrid";
 
@@ -58,6 +59,7 @@ async function renderGrid() {
       onError={onError}
       isDetailOpen={false}
       onDetailOpenChange={vi.fn()}
+      selectionRef={createRef()}
     />,
   );
   await screen.findByText("c2");

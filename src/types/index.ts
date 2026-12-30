@@ -95,6 +95,24 @@ export interface ColumnValues {
 
 export type CopyFormat = "tsv" | "tsvWithHeaders" | "markdown";
 
+export interface ExportOptions {
+  format: "csv" | "tsv";
+  encoding: "utf8" | "utf8Bom" | "shiftJis";
+  quoteAll: boolean;
+  crlf: boolean;
+  split: boolean;
+  /// As typed; checked when exporting.
+  rowsPerFile: string;
+}
+
+/// Nothing is written unless the status is "done".
+export type ExportOutcome =
+  | { status: "done"; rows: number; files: string[] }
+  /// `row` is null when the character is in a column name; `column` counts
+  /// among the exported columns.
+  | { status: "unmappable"; count: number; character: string; row: number | null; column: number }
+  | { status: "cancelled" };
+
 export interface QueryOutcome {
   generation: number;
   columns: string[];

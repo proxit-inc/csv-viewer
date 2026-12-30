@@ -235,7 +235,8 @@ pub fn open_csv_file(
         .inspect_err(|_| super::open::file_failed(&app, &path))?;
     super::open::file_opened(&app, &path);
 
-    let session = TabSession::new(conn, metadata.total_rows, metadata.headers.clone());
+    let mut session = TabSession::new(conn, metadata.total_rows, metadata.headers.clone());
+    session.source = Some(path.into());
     state.tabs.lock().unwrap().insert(tab_id, Arc::new(session));
 
     Ok(metadata)

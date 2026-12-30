@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { v4 as uuid } from "uuid";
-import type { SortSpec } from "./types";
+import type { ExportOptions, SortSpec } from "./types";
 import { LARGE_FILE_ROW_THRESHOLD } from "./types";
 import { appReducer, initialState } from "./store/appReducer";
 import { Toolbar } from "./components/Toolbar";
@@ -13,6 +13,9 @@ import { FileInfoBar } from "./components/FileInfoBar";
 import { SearchBar } from "./components/SearchBar";
 import { ResultBar } from "./components/ResultBar";
 import { DataGrid } from "./components/DataGrid/DataGrid";
+import type { CellRange } from "./components/DataGrid/useCellSelection";
+import { ExportDialog } from "./components/ExportDialog";
+import type { ExportTarget } from "./components/ExportDialog";
 import { EmptyState } from "./components/EmptyState";
 import { LoadingState } from "./components/LoadingState";
 import { StatusBar } from "./components/StatusBar";
@@ -32,6 +35,16 @@ export default function App() {
   const { applyQuery, clearQuery } = useQuery(dispatch);
   const [appVersion, setAppVersion] = useState("");
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const selectionRef = useRef<CellRange | null>(null);
+  const [exportTarget, setExportTarget] = useState<ExportTarget | null>(null);
+  const [exportOptions, setExportOptions] = useState<ExportOptions>({
+    format: "csv",
+    encoding: "utf8",
+    quoteAll: false,
+    crlf: false,
+    split: false,
+    rowsPerFile: "100000",
+  });
 
   const activeTab = state.tabs.find((t) => t.id === state.activeTabId) ?? null;
 
@@ -64,6 +77,28 @@ export default function App() {
     },
     [activeTab, dispatch, applyQuery],
   );
+
+  const handleExport = () => {
+    // While a query runs, the rows on screen are about to be replaced.
+    if (!activeTab?.metadata || activeTab.isLoading) return;
+    if (activeTab.queryStatus.state === "running") return;
+    const { id, generation, filePath, metadata, resultView } = activeTab;
+    const range = selectionRef.current;
+    const totalRows = resultView?.totalRows ?? metadata.totalRows;
+    setExportTarget({
+      tabId: id,
+      generation,
+      filePath,
+      columns: resultView?.columns ?? metadata.headers,
+      totalRows,
+      selectedColumns: range && { start: range.startColumn, end: range.endColumn },
+      missing: resultView?.truncated
+        ? `The result was cut off at ${totalRows.toLocaleString()} rows. The rest won't be exported.`
+        : metadata.skippedRows > 0
+          ? `The file has ${metadata.skippedRows.toLocaleString()} more that don't fit the columns. They won't be exported.`
+          : null,
+    });
+  };
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -144,6 +179,7 @@ export default function App() {
     onSearchClose: () =>
       activeTab && dispatch({ type: "SEARCH_CLOSE", payload: { tabId: activeTab.id } }),
     onToggleDetail: () => activeTab?.metadata && setIsDetailOpen((isOpen) => !isOpen),
+    onExport: handleExport,
     onCloseTab: () => activeTab && handleCloseTab(activeTab.id),
     onSwitchTab: (index) => {
       const tab = state.tabs[index];
@@ -176,6 +212,7 @@ export default function App() {
         onError={(message) => dispatch({ type: "SET_ERROR", payload: message })}
         isDetailOpen={isDetailOpen}
         onDetailOpenChange={setIsDetailOpen}
+        selectionRef={selectionRef}
       />
     );
   };
@@ -195,6 +232,7 @@ export default function App() {
         onClearSort={() => handleSortChange([])}
         onToggleDetail={() => setIsDetailOpen((isOpen) => !isOpen)}
         isDetailOpen={isDetailOpen}
+        onExport={handleExport}
         hasSort={!!activeTab?.sort.length}
         hasFile={!!activeTab?.metadata}
       />
@@ -289,6 +327,15 @@ export default function App() {
       )}
 
       <ErrorBoundary>{renderContent()}</ErrorBoundary>
+
+      {exportTarget && (
+        <ExportDialog
+          target={exportTarget}
+          options={exportOptions}
+          onOptionsChange={setExportOptions}
+          onClose={() => setExportTarget(null)}
+        />
+      )}
 
       <StatusBar activeTab={activeTab} tabCount={state.tabs.length} appVersion={appVersion} />
     </div>

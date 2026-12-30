@@ -28,6 +28,7 @@ import { excludePredicate, filterPredicate, valueLabel } from "./filterPredicate
 import { markLineBreaks } from "./formatValue";
 import { RowDetail } from "./RowDetail";
 import type { DetailTarget } from "./RowDetail";
+import type { CellRange } from "./useCellSelection";
 import { useCellSelection } from "./useCellSelection";
 import { ValuesMenu } from "./ValuesMenu";
 
@@ -94,6 +95,8 @@ interface DataGridProps {
   onError: (message: string) => void;
   isDetailOpen: boolean;
   onDetailOpenChange: (isOpen: boolean) => void;
+  /** Holds the selected cells; empty again whenever the view changes. */
+  selectionRef: React.RefObject<CellRange | null>;
 }
 
 export function DataGrid({
@@ -112,6 +115,7 @@ export function DataGrid({
   onError,
   isDetailOpen,
   onDetailOpenChange,
+  selectionRef: rangeRef,
 }: DataGridProps) {
   const gridRef = useRef<AgGridReact>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -174,12 +178,13 @@ export function DataGrid({
   }, [searchHits, currentHitIndex]);
 
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
-  const { rangeRef, isSelected, onMouseDown, selectForMenu } = useCellSelection({
+  const { isSelected, onMouseDown, selectForMenu } = useCellSelection({
     containerRef,
     getApi: () => gridRef.current?.api,
     columnCount: columns.length,
     rowCount: totalRows,
     headerHeight: HEADER_HEIGHT,
+    rangeRef,
     onCellClick: (row, column) =>
       setDetailTarget((prev) =>
         prev?.row === row && prev.column === column ? prev : { row, column },

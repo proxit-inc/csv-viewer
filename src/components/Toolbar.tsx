@@ -1,4 +1,4 @@
-import { FolderOpen, Search, ArrowUpDown, Filter, PanelRight } from "lucide-react";
+import { FolderOpen, Search, ArrowUpDown, Filter, PanelRight, Download } from "lucide-react";
 
 interface ToolbarProps {
   onOpen: () => void;
@@ -6,6 +6,7 @@ interface ToolbarProps {
   onFilter: () => void;
   onClearSort: () => void;
   onToggleDetail: () => void;
+  onExport: () => void;
   isDetailOpen: boolean;
   hasSort: boolean;
   hasFile: boolean;
@@ -17,6 +18,7 @@ export function Toolbar({
   onFilter,
   onClearSort,
   onToggleDetail,
+  onExport,
   isDetailOpen,
   hasSort,
   hasFile,
@@ -85,6 +87,17 @@ export function Toolbar({
       >
         <PanelRight size={14} />
         Details
+      </button>
+
+      <button
+        onClick={onExport}
+        disabled={!hasFile}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        style={{ color: "var(--col-text)" }}
+        title="Save the rows shown to a new file (⌘E)"
+      >
+        <Download size={14} />
+        Export
       </button>
     </div>
   );
