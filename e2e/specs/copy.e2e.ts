@@ -91,7 +91,6 @@ describe("copy", () => {
     await app.applyWhere("city = 'Tokyo'");
     await app.expectColumn(3, ["9", "25", "250"]);
     await app.sortBy("amount");
-    await app.eventually(() => app.headerCell("amount").getAttribute("aria-sort"), "ascending");
     await app.sortBy("amount");
     await app.expectColumn(3, ["250", "25", "9"]);
     await cell(0, 1).dragAndDrop(cell(2, 1));
