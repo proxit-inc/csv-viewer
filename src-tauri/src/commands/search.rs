@@ -5,7 +5,7 @@ use crate::commands::view::{BASE_TABLE, ROW_ID};
 use crate::{
     commands::view,
     state::DuckDBState,
-    types::{CsvError, SearchHit, SearchResponse},
+    types::{CommandError, CsvError, SearchHit, SearchResponse},
 };
 
 const MAX_SEARCH_HITS: usize = 10_000;
@@ -15,7 +15,7 @@ pub fn search_csv(
     tab_id: String,
     query: String,
     state: tauri::State<'_, DuckDBState>,
-) -> Result<SearchResponse, String> {
+) -> Result<SearchResponse, CommandError> {
     let session = state.session(&tab_id)?;
     let conn = session.conn.lock().unwrap();
     // Search the tab's current view (the filtered/queried `csv_result` when
@@ -24,7 +24,7 @@ pub fn search_csv(
     // docs/SEARCH_ARCHITECTURE.md §2-5.
     let (table, _generation, _src_row_id) = session.current_view();
     let ordinal = view::ordinal_col(&table);
-    search_in(&conn, &table, ordinal, &query).map_err(String::from)
+    search_in(&conn, &table, ordinal, &query).map_err(CommandError::from)
 }
 
 /// Searches `csv_data` — a thin shim over `search_in` for the tests.

@@ -1,3 +1,4 @@
+import type { BackendErrorTexts } from "./backendError";
 import type { Text } from "./en";
 
 const n = (count: number) => count.toLocaleString("en-US");
@@ -17,6 +18,46 @@ const PROBLEMS: Record<Parameters<Text["diagnosis"]["finding"]>[0], string> = {
   date: "は、Excel で日付に変わります",
   monthName: "は、Excel で日付に変わることがあります",
   formula: "は、Excel で数式として実行されます",
+};
+
+const UNREADABLE = {
+  notFound: "ファイルが見つかりません。",
+  permissionDenied: "ファイルを読む権限がありません。",
+};
+
+// What DuckDB and the system say stays in English: there is too much of it to
+// translate, and it is easier to look up.
+const backendErrors: BackendErrorTexts = {
+  tabNotFound: () => "タブが見つかりません。",
+  duckDb: ({ detail }) => `DuckDB のエラー：${detail}`,
+  internal: ({ detail }) => `内部エラー：${detail}`,
+  invalidRequest: ({ detail }) => `内部エラー：${detail}`,
+  fileUnreadable: ({ reason, detail }) =>
+    reason === "other" ? `ファイルを読み取れません（${detail}）` : UNREADABLE[reason],
+  loadFailed: ({ detail }) => `DuckDB で読み込めませんでした：${detail}`,
+  tempFile: ({ detail }) => `一時ファイルを書き込めません（${detail}）`,
+  noSuchLine: ({ line, lines }) =>
+    `${n(line)}行目からは読み込めません。ファイルは${n(lines)}行です。`,
+  invalidQuery: ({ detail }) => `実行できない条件または SQL です：${detail}`,
+  severalStatements: ({ count }) =>
+    `実行できる SQL 文は1つだけです（${count}個あります）。余分なセミコロンがないか確かめてください。`,
+  textInDoubleQuotes: ({ name }) =>
+    `"${name}" は、文字ではなく列の名前として扱われます。文字を指定するときは、'${name}' のように半角の ' で囲んでください。`,
+  textAsNumber: () =>
+    "列の値はすべて文字として読み込まれます。数値として使うときは、amount::DOUBLE > 1000 のように、列の名前の後ろに ::DOUBLE を付けてください。",
+  queryTimeout: ({ ms }) => `${ms / 1000}秒以内に終わらなかったため、中止しました。`,
+  copyViewChanged: () => "コピーの途中で表の内容が変わりました。セルを選び直してください。",
+  copyTooManyCells: ({ cells, max }) =>
+    `コピーできません。${n(cells)}個のセルが選ばれていますが、一度にコピーできるのは${n(max)}個までです。選ぶ範囲を狭めるか、先に行を絞り込んでください。`,
+  exportViewChanged: () => "書き出しの途中で表の内容が変わりました。もう一度書き出してください。",
+  exportRowsMissing: () => "書き出せません。読み取れない行がありました。",
+  exportNotWritten: ({ detail }) => `ファイルに書き込めませんでした（${detail}）`,
+  exportTooManyFiles: ({ count, max }) =>
+    `書き出せません。${n(count)}個のファイルになりますが、作れるのは${n(max)}個までです。1ファイルの行数を増やしてください。`,
+  exportFileOpen: ({ name }) =>
+    `書き出せません。${name} はタブで開いています。別の名前を選んでください。`,
+  exportFileExists: ({ name }) =>
+    `書き出せません。${name} はすでにあります。別の名前を選んでください。`,
 };
 
 export const ja: Text = {
@@ -65,6 +106,8 @@ export const ja: Text = {
     copy: (reason) => `コピーできませんでした：${reason}`,
     row: (reason) => `この行を表示できません：${reason}`,
   },
+
+  backendErrors,
 
   status: {
     loadingFile: (filename) => `${filename} を読み込み中…`,

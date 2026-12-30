@@ -270,7 +270,7 @@ csv_data) LIMIT 1; DROP TABLE csv_data; --
 ```mermaid
 flowchart TD
     A["ユーザーSQL入力"] --> B{"duckdb_extract_statements で<br/>ステートメント数を検証"}
-    B -- "count != 1" --> C["QueryError を返し拒否<br/>（prepare()には渡さない）"]
+    B -- "count != 1" --> C["エラーを返し拒否<br/>（prepare()には渡さない）"]
     B -- "count == 1" --> D["SELECT * FROM ( user_sql ) LIMIT N<br/>でラップ"]
     D --> E["conn.prepare() で実行"]
     E --> F{"結果列に csv_data 由来の<br/>__row_id が残っているか"}
@@ -292,9 +292,7 @@ flowchart TD
 fn assert_single_statement(sql: &str) -> Result<(), CsvError> {
     let count = unsafe { /* duckdb_extract_statements 呼び出し */ };
     if count != 1 {
-        return Err(CsvError::QueryError {
-            message: "複数のSQL文は実行できません".into()
-        });
+        return Err(CsvError::SeveralStatements { count });
     }
     Ok(())
 }
@@ -321,13 +319,13 @@ SET lock_configuration = true;       -- ユーザークエリからの再有効�
 
 ### 4-3. エラー表面
 
-backend内部のエラーは`types::CsvError`に寄せる。IPC境界では、`get_csv_data_range`だけが`CommandError { code, message }`を、ほかは`String`を返す。SQL用にvariantを追加：
+backend内部のエラーは`types::CsvError`に寄せる。IPC境界では、どのコマンドも`CommandError`（`{ code, 各variantの値, message }`）を返し、画面側が`code`ごとに訳す。SQL用のvariant：
 
 ```rust
-#[error("Invalid query: {message}")]
-QueryError { message: String },
-#[error("Query timed out after {0} ms")]
-QueryTimeout(u64),
+#[error("Invalid query: {detail}")]
+InvalidQuery { detail: String },
+#[error("Query timed out after {ms} ms")]
+QueryTimeout { ms: u64 },
 ```
 
 SQLの構文エラーは入力中に常時起きるため、**グローバルな`SET_ERROR`（画面上部の赤バー）には流さず**、エディタ直下のインラインエラーに限定する。`SET_ERROR`はIPC自体の失敗（タブ消失など）だけに使う。

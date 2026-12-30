@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { SearchResponse, AppAction } from "../types";
-import { text } from "../i18n";
+import { errorText, text } from "../i18n";
 
 export function useSearch(dispatch: React.Dispatch<AppAction>) {
   const search = async (tabId: string, query: string) => {
@@ -19,7 +19,7 @@ export function useSearch(dispatch: React.Dispatch<AppAction>) {
         payload: { tabId, query, hits: result.hits, truncated: result.truncated },
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       console.error("Search failed:", msg);
       dispatch({ type: "SET_ERROR", payload: text().errors.search(msg) });
     }

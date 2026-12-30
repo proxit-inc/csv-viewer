@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import type { DataRange } from "../../types";
 import { CopyButton } from "../CopyButton";
 import { formatJson, normalizeLineBreaks } from "./formatValue";
-import { useText } from "../../i18n";
+import { errorText, useText } from "../../i18n";
 
 export interface DetailTarget {
   /** Row of the current view. */
@@ -43,7 +43,7 @@ export function RowDetail({ tabId, generation, columns, target, onClose }: RowDe
         // The tab was closed meanwhile; see datasource.ts.
         if (isStale || err?.code === "tabNotFound") return;
         console.error("Failed to load the row:", err);
-        setError(err?.message ?? String(err));
+        setError(errorText(err));
       });
     return () => {
       isStale = true;

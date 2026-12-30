@@ -5,7 +5,7 @@ use duckdb::Connection;
 use crate::{
     commands::{query::Watchdog, view},
     state::{DuckDBState, TabSession},
-    types::{CsvError, Diagnosis, Finding, FindingKind},
+    types::{CommandError, CsvError, Diagnosis, Finding, FindingKind},
 };
 
 const TIMEOUT_MS: u64 = 10_000;
@@ -63,12 +63,12 @@ const NO_DATE: &str = "0?2[-/]3[01]|3[01][-/]0?2|(0?[469]|11)[-/]31|31[-/](0?[46
 pub async fn diagnose(
     tab_id: String,
     state: tauri::State<'_, DuckDBState>,
-) -> Result<Diagnosis, String> {
+) -> Result<Diagnosis, CommandError> {
     let session = state.session(&tab_id)?;
     tauri::async_runtime::spawn_blocking(move || run(&session, TIMEOUT_MS))
         .await
-        .map_err(|e| format!("internal task error: {e}"))?
-        .map_err(String::from)
+        .map_err(CsvError::from)?
+        .map_err(CommandError::from)
 }
 
 fn run(session: &TabSession, timeout_ms: u64) -> Result<Diagnosis, CsvError> {
@@ -138,7 +138,7 @@ fn find(
     for (i, column) in columns.iter().enumerate() {
         // The interrupt has no effect if it comes between two queries.
         if Instant::now() >= deadline {
-            return Err(CsvError::QueryTimeout(TIMEOUT_MS));
+            return Err(CsvError::QueryTimeout { ms: TIMEOUT_MS });
         }
         let mut stmt = conn.prepare(&format!(
             "SELECT rule, count(*), min(id), arg_min(v, id) FROM \

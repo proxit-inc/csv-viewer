@@ -33,7 +33,7 @@ import type { DetailTarget } from "./RowDetail";
 import type { CellRange } from "./useCellSelection";
 import { useCellSelection } from "./useCellSelection";
 import { ValuesMenu } from "./ValuesMenu";
-import { useText } from "../../i18n";
+import { errorText, useText } from "../../i18n";
 
 // AG-Grid v33+ made module registration mandatory: an unregistered feature is
 // simply absent at runtime (the grid renders nothing, or an api call is a
@@ -261,7 +261,7 @@ export function DataGrid({
     if (!rangeRef.current) return;
     copyCells(tabId, generation, rangeRef.current, format).catch((err) => {
       console.error("Failed to copy:", err);
-      onError(err instanceof Error ? t.errors.copy(err.message) : String(err));
+      onError(err instanceof Error ? t.errors.copy(err.message) : errorText(err));
     });
   };
   const copySelectionRef = useRef(copySelection);

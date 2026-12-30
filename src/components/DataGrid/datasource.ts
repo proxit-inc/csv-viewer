@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { IDatasource, IGetRowsParams } from "ag-grid-community";
 import type { DataRange } from "../../types";
+import { errorText } from "../../i18n";
 
 interface CommandErrorLike {
   code?: string;
@@ -50,12 +51,12 @@ export function createDatasource(
         params.successCallback(rowData, result.totalRows);
       } catch (err) {
         console.error("Datasource error:", err);
-        const { code, message } = (err as CommandErrorLike) ?? {};
+        const { code } = (err as CommandErrorLike) ?? {};
         // "tabNotFound" is the ordinary close/switch race — the tab is
         // already gone, so flagging a connection error on it is both
         // meaningless and impossible to see.
         if (code !== "tabNotFound") {
-          onFetchStatus(message ?? (err instanceof Error ? err.message : String(err)));
+          onFetchStatus(errorText(err));
         }
         params.failCallback();
       }

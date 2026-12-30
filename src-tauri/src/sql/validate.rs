@@ -99,8 +99,8 @@ struct ExtractOutcome {
 /// handle is destroyed. Both `statement_count` and `assert_single_statement`
 /// go through this so the FFI call and cleanup only happen in one place.
 fn extract_statements(sql: &str) -> Result<ExtractOutcome, CsvError> {
-    let query = CString::new(sql).map_err(|_| CsvError::QueryError {
-        message: "query contains an embedded NUL byte".into(),
+    let query = CString::new(sql).map_err(|_| CsvError::InvalidQuery {
+        detail: "query contains an embedded NUL byte".into(),
     })?;
 
     let parser = PARSER.get_or_init(|| Mutex::new(ParserConn::new()));
@@ -165,16 +165,12 @@ pub(crate) fn assert_single_statement(sql: &str) -> Result<(), CsvError> {
     let outcome = extract_statements(sql)?;
     match outcome.count {
         1 => Ok(()),
-        0 => Err(CsvError::QueryError {
-            message: outcome
+        0 => Err(CsvError::InvalidQuery {
+            detail: outcome
                 .error_text
                 .unwrap_or_else(|| "could not parse SQL".to_string()),
         }),
-        n => Err(CsvError::QueryError {
-            message: format!(
-                "only one SQL statement is allowed (found {n} — check for a stray semicolon)"
-            ),
-        }),
+        n => Err(CsvError::SeveralStatements { count: n }),
     }
 }
 
@@ -204,7 +200,7 @@ mod tests {
     #[test]
     fn rejects_a_bare_multi_statement_input() {
         let err = assert_single_statement("SELECT 1; SELECT 2").unwrap_err();
-        assert!(matches!(err, CsvError::QueryError { .. }));
+        assert!(matches!(err, CsvError::SeveralStatements { .. }));
     }
 
     #[test]
@@ -228,7 +224,7 @@ mod tests {
     #[test]
     fn rejects_sql_containing_an_interior_nul() {
         let err = assert_single_statement("SELECT 1\0DROP TABLE x").unwrap_err();
-        assert!(matches!(err, CsvError::QueryError { .. }));
+        assert!(matches!(err, CsvError::InvalidQuery { .. }));
     }
 
     #[test]
@@ -244,8 +240,8 @@ mod tests {
         // just a reference to an identifier literally named Sapporo).
         let err =
             assert_single_statement("SELECT * FROM csv_data WHERE (city = \"Sapporo)").unwrap_err();
-        let CsvError::QueryError { message, .. } = err else {
-            panic!("expected QueryError, got {err:?}");
+        let CsvError::InvalidQuery { detail: message } = err else {
+            panic!("expected InvalidQuery, got {err:?}");
         };
         assert!(!message.is_empty());
         assert_ne!(

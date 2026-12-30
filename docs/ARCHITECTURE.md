@@ -68,7 +68,7 @@ Sixteen commands, registered in `src-tauri/src/lib.rs`, implemented under `src-t
 
 **Stale generations are not errors.** A request carrying an outdated `generation` is served normally; the response always reflects the tab's current view and the frontend silently discards a mismatch. Returning an error here would trigger AG-Grid's retry path for what is just an ordinary scroll-vs-apply race.
 
-**Error shapes.** `get_csv_data_range` is the only command whose error crosses IPC as a discriminated `CommandError { code, message }` — `code` is `tabNotFound` (an ordinary close/switch race, never shown to the user) or `connection`/`internal` (drives the tab's ⚠ icon). Every other command returns a bare `String`, because their frontend handlers render `err.message` directly.
+**Error shapes.** Every command is rejected with `CommandError`: `CsvError` as `{ code, …fields, message }`. The frontend shows it with `errorText(err)`, in the user's language where `src/i18n/ja.ts` has a text for the `code`, otherwise the English `message`. For `get_csv_data_range`, any code but `tabNotFound` (an ordinary close/switch race) drives the tab's ⚠ icon.
 
 **SQL safety.** Every user-authored SQL string must pass through `sql::validate::assert_single_statement` plus `sql::wrap_ctas`/`wrap_select`. `Connection::prepare()` alone is *not* a security boundary: it executes all but the last statement of a multi-statement input. See [`SEARCH_ARCHITECTURE.md`](SEARCH_ARCHITECTURE.md) §4.
 
@@ -195,7 +195,7 @@ src-tauri/src/                         # Rust backend
 ├── types.rs                           # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, CommandError
 ├── commands/
 │   ├── {mod,file,data,copy,export,search,values}.rs
-│   ├── open.rs                        # files opened from Finder/Dock, File > Open Recent menu
+│   ├── open.rs                        # files opened from Finder/Dock, recent files
 │   ├── query.rs                       # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs                        # csv_data / csv_result table + internal column-name rules
 ├── sql/{mod,validate,wrap}.rs         # single-statement gate + CTAS/SELECT wrapping

@@ -10,7 +10,7 @@ use crate::{
     csv::{delimiter::detect_delimiter, encoding::detect_encoding, quotes::escape_broken_quotes},
     settings::SettingsStore,
     state::{DuckDBState, TabSession},
-    types::{CsvError, FileMetadata, ReadOptions},
+    types::{CommandError, CsvError, FileMetadata, ReadOptions},
 };
 
 struct Decoded<'a> {
@@ -28,10 +28,10 @@ fn decode<'a>(
     raw: &'a [u8],
     chosen: Option<&str>,
     fallback: Option<&'static Encoding>,
-) -> Result<Decoded<'a>, String> {
+) -> Result<Decoded<'a>, CsvError> {
     if let Some(label) = chosen {
         let encoding = Encoding::for_label(label.as_bytes())
-            .ok_or_else(|| format!("Unknown encoding: {label}"))?;
+            .ok_or_else(|| CsvError::invalid_request(format!("unknown encoding {label}")))?;
         let (text, _, had_errors) = encoding.decode(raw);
         // Errors here mean that the file isn't in that encoding, but the user
         // asked to see it that way.
@@ -74,7 +74,7 @@ fn decode<'a>(
 
 /// `text` from its `first_line`th line on (from 1), counting the lines as a
 /// text editor does, not as records.
-fn from_line(text: &str, first_line: usize) -> Result<&str, String> {
+fn from_line(text: &str, first_line: usize) -> Result<&str, CsvError> {
     let bytes = text.as_bytes();
     let mut line = 1;
     let mut start = 0;
@@ -95,10 +95,10 @@ fn from_line(text: &str, first_line: usize) -> Result<&str, String> {
         line -= 1;
     }
     if line < first_line {
-        return Err(format!(
-            "Can't start at line {first_line}: the file has {line} line{}",
-            if line == 1 { "" } else { "s" }
-        ));
+        return Err(CsvError::NoSuchLine {
+            line: first_line,
+            lines: line,
+        });
     }
     Ok(&text[start..])
 }
@@ -175,7 +175,7 @@ impl Drop for TempFile {
 pub(crate) fn load_csv(
     path: &str,
     encoding: Option<&str>,
-) -> Result<(Connection, FileMetadata), String> {
+) -> Result<(Connection, FileMetadata), CsvError> {
     let options = ReadOptions {
         encoding: encoding.map(str::to_string),
         ..Default::default()
@@ -183,21 +183,29 @@ pub(crate) fn load_csv(
     load_csv_with(path, &options, None)
 }
 
+fn load_failed(e: impl std::fmt::Display) -> CsvError {
+    CsvError::LoadFailed {
+        detail: e.to_string(),
+    }
+}
+
 fn load_csv_with(
     path: &str,
     options: &ReadOptions,
     fallback: Option<&'static Encoding>,
-) -> Result<(Connection, FileMetadata), String> {
+) -> Result<(Connection, FileMetadata), CsvError> {
     let path = path.to_string();
     // Reject paths containing null bytes to prevent injection.
     if path.contains('\0') {
-        return Err("Invalid file path: contains null byte".into());
+        return Err(CsvError::invalid_request("the path contains a null byte"));
     }
     if let Some(c @ ('"' | '\n' | '\r')) = options.delimiter {
-        return Err(format!("{c:?} can't be a delimiter"));
+        return Err(CsvError::invalid_request(format!(
+            "{c:?} can't be a delimiter"
+        )));
     }
 
-    let raw = std::fs::read(&path).map_err(|e| format!("Cannot read file: {}", e))?;
+    let raw = std::fs::read(&path).map_err(CsvError::unreadable)?;
 
     let Decoded {
         text,
@@ -240,8 +248,9 @@ fn load_csv_with(
     let temp_file = if !is_original {
         let temp_path =
             std::env::temp_dir().join(format!("csv-viewer-{}.csv", uuid::Uuid::new_v4()));
-        std::fs::write(&temp_path, decoded.as_bytes())
-            .map_err(|e| format!("Cannot write temp file: {}", e))?;
+        std::fs::write(&temp_path, decoded.as_bytes()).map_err(|e| CsvError::TempFile {
+            detail: e.to_string(),
+        })?;
         Some(TempFile(temp_path))
     } else {
         None
@@ -251,7 +260,7 @@ fn load_csv_with(
         .map(|t| t.0.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.clone());
 
-    let conn = Connection::open_in_memory().map_err(|e| format!("DuckDB init error: {}", e))?;
+    let conn = Connection::open_in_memory()?;
 
     let delim_str = match delimiter {
         '\t' => "\\t".to_string(),
@@ -281,10 +290,10 @@ fn load_csv_with(
          store_rejects=true, all_varchar=true)",
         escaped_path, delim_str, options.header, quote_option
     ))
-    .map_err(|e| format!("DuckDB load error: {}", e))?;
+    .map_err(load_failed)?;
 
     if !options.header {
-        number_columns_from_one(&conn).map_err(|e| e.to_string())?;
+        number_columns_from_one(&conn)?;
     }
 
     let content = if temp_file.is_some() {
@@ -293,7 +302,7 @@ fn load_csv_with(
         &raw
     };
     let (skipped_rows, mut skipped_lines) =
-        take_skipped_rows(&conn, content).map_err(|e| format!("DuckDB load error: {}", e))?;
+        take_skipped_rows(&conn, content).map_err(load_failed)?;
     for line in skipped_lines.iter_mut().chain(&mut broken_quotes.lines) {
         *line += options.first_line.saturating_sub(1);
     }
@@ -310,17 +319,16 @@ fn load_csv_with(
     conn.execute_batch(
         "SET enable_external_access = false; \
          SET lock_configuration = true;",
-    )
-    .map_err(|e| format!("DuckDB lockdown error: {}", e))?;
+    )?;
 
-    let total_rows: usize = conn
-        .query_row("SELECT COUNT(*) FROM csv_data", [], |r| r.get(0))
-        .map_err(|e| e.to_string())?;
+    let total_rows: usize = conn.query_row("SELECT COUNT(*) FROM csv_data", [], |r| r.get(0))?;
 
-    let headers = view::display_columns(&conn, view::BASE_TABLE).map_err(|e| e.to_string())?;
+    let headers = view::display_columns(&conn, view::BASE_TABLE)?;
 
     let total_columns = headers.len();
-    let file_size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
+    let file_size = std::fs::metadata(&path)
+        .map_err(CsvError::unreadable)?
+        .len();
     let filename = std::path::Path::new(&path)
         .file_name()
         .and_then(|n| n.to_str())
@@ -358,7 +366,7 @@ pub fn open_csv_file(
     options: Option<ReadOptions>,
     app: tauri::AppHandle,
     state: tauri::State<'_, DuckDBState>,
-) -> Result<FileMetadata, String> {
+) -> Result<FileMetadata, CommandError> {
     let fallback = app
         .state::<SettingsStore>()
         .get()
@@ -377,13 +385,12 @@ pub fn open_csv_file(
 }
 
 #[tauri::command]
-pub fn close_tab(tab_id: String, state: tauri::State<'_, DuckDBState>) -> Result<(), String> {
-    close(&state, &tab_id)
+pub fn close_tab(tab_id: String, state: tauri::State<'_, DuckDBState>) {
+    close(&state, &tab_id);
 }
 
-fn close(state: &DuckDBState, tab_id: &str) -> Result<(), String> {
+fn close(state: &DuckDBState, tab_id: &str) {
     state.tabs.lock().unwrap().remove(tab_id);
-    Ok(())
 }
 
 #[cfg(test)]
@@ -553,7 +560,7 @@ mod tests {
     fn load_with(
         content: &[u8],
         options: ReadOptions,
-    ) -> Result<(Connection, FileMetadata), String> {
+    ) -> Result<(Connection, FileMetadata), CsvError> {
         let file = TempFile(
             std::env::temp_dir().join(format!("csv-viewer-test-{}.csv", uuid::Uuid::new_v4())),
         );
@@ -630,7 +637,10 @@ mod tests {
         assert_eq!(from_line("a\n\nc", 2), Ok("\nc"));
         for text in ["a\nb", "a\nb\n"] {
             let err = from_line(text, 3).unwrap_err();
-            assert_eq!(err, "Can't start at line 3: the file has 2 lines");
+            assert_eq!(
+                err.to_string(),
+                "Can't start at line 3: the file has 2 lines"
+            );
         }
         assert_eq!(from_line("", 1), Ok(""));
         assert!(from_line("", 2).is_err());
@@ -700,7 +710,10 @@ mod tests {
     fn an_unknown_encoding_label_is_rejected() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../test-data/small.csv");
         let err = load_csv(path, Some("not-a-real-encoding")).expect_err("should error");
-        assert!(err.contains("not-a-real-encoding"), "got: {err}");
+        assert!(
+            err.to_string().contains("not-a-real-encoding"),
+            "got: {err}"
+        );
     }
 
     #[test]
@@ -789,13 +802,13 @@ mod tests {
     #[test]
     fn errors_on_missing_file() {
         let err = load_csv("/no/such/path/does-not-exist.csv", None).expect_err("should error");
-        assert!(err.contains("Cannot read file"), "got: {err}");
+        assert!(err.to_string().contains("Cannot read file"), "got: {err}");
     }
 
     #[test]
     fn rejects_path_containing_a_null_byte() {
         let err = load_csv("/tmp/evil\0.csv", None).expect_err("should error");
-        assert!(err.contains("null byte"), "got: {err}");
+        assert!(err.to_string().contains("null byte"), "got: {err}");
     }
 
     #[test]
@@ -810,7 +823,7 @@ mod tests {
             .insert("tab-1".to_string(), Arc::new(session));
         assert!(state.tabs.lock().unwrap().contains_key("tab-1"));
 
-        close(&state, "tab-1").expect("close should not error");
+        close(&state, "tab-1");
 
         assert!(!state.tabs.lock().unwrap().contains_key("tab-1"));
     }
@@ -874,7 +887,7 @@ mod tests {
     #[test]
     fn close_on_an_unknown_tab_id_is_a_no_op() {
         let state = DuckDBState::new();
-        close(&state, "does-not-exist").expect("close on unknown tab should not error");
+        close(&state, "does-not-exist");
     }
 
     #[test]

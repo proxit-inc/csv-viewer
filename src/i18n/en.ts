@@ -1,4 +1,5 @@
 import type { Finding } from "../types";
+import type { BackendErrorTexts } from "./backendError";
 
 const n = (count: number) => count.toLocaleString("en-US");
 const plural = (count: number, noun: string) => `${n(count)} ${noun}${count === 1 ? "" : "s"}`;
@@ -70,6 +71,9 @@ export const en = {
     copy: (reason: string) => `Can't copy: ${reason}`,
     row: (reason: string) => `Can't show this row: ${reason}`,
   },
+
+  /** Empty, because the backend's own messages are in English. */
+  backendErrors: {} as Partial<BackendErrorTexts>,
 
   status: {
     loadingFile: (filename: string) => `Loading ${filename}…`,

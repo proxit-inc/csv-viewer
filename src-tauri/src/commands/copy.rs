@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::{
     commands::view,
     state::{DuckDBState, TabSession},
-    types::{CopyFormat, CopyRequest, CsvError},
+    types::{CommandError, CopyFormat, CopyRequest, CsvError},
 };
 
 /// The clipboard holds the whole text in memory, so a copy has to stop
@@ -18,12 +18,12 @@ pub async fn copy_cells(
     tab_id: String,
     request: CopyRequest,
     state: tauri::State<'_, DuckDBState>,
-) -> Result<String, String> {
+) -> Result<String, CommandError> {
     let session: Arc<TabSession> = state.session(&tab_id)?;
     tauri::async_runtime::spawn_blocking(move || copy(&session, &request))
         .await
-        .map_err(|e| format!("internal task error: {e}"))?
-        .map_err(String::from)
+        .map_err(CsvError::from)?
+        .map_err(CommandError::from)
 }
 
 fn copy(session: &TabSession, request: &CopyRequest) -> Result<String, CsvError> {
@@ -32,9 +32,7 @@ fn copy(session: &TabSession, request: &CopyRequest) -> Result<String, CsvError>
     // Row and column numbers mean something else in another view, so unlike
     // paging this can't answer from whatever is current.
     if generation != request.generation {
-        return Err(copy_error(
-            "the rows changed while copying — select the cells again",
-        ));
+        return Err(CsvError::CopyViewChanged);
     }
 
     let Range { start, end } = request.start_row..request.end_row;
@@ -42,14 +40,14 @@ fn copy(session: &TabSession, request: &CopyRequest) -> Result<String, CsvError>
     let columns = columns
         .get(request.start_column..request.end_column)
         .filter(|c| !c.is_empty() && start < end)
-        .ok_or_else(|| copy_error("the selection is outside the table"))?;
+        .ok_or_else(|| CsvError::invalid_request("the selection is outside the table"))?;
 
     let cells = (end - start).saturating_mul(columns.len());
     if cells > MAX_COPY_CELLS {
-        return Err(copy_error(&format!(
-            "{cells} cells are selected, but at most {MAX_COPY_CELLS} can be copied at once — \
-             select fewer cells, or filter the rows first"
-        )));
+        return Err(CsvError::CopyTooManyCells {
+            cells,
+            max: MAX_COPY_CELLS,
+        });
     }
 
     let select = columns
@@ -89,12 +87,6 @@ fn copy(session: &TabSession, request: &CopyRequest) -> Result<String, CsvError>
     // No trailing line break: a single copied cell pastes as just its value.
     text.pop();
     Ok(text)
-}
-
-fn copy_error(message: &str) -> CsvError {
-    CsvError::CopyError {
-        message: message.to_string(),
-    }
 }
 
 /// Quoted the way Excel and Numbers read pasted text: a tab or line break

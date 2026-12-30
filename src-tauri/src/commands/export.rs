@@ -11,7 +11,10 @@ use tauri::ipc::Channel;
 use crate::{
     commands::view,
     state::{DuckDBState, TabSession},
-    types::{CsvError, ExportEncoding, ExportFormat, ExportOutcome, ExportRequest, Unmappable},
+    types::{
+        CommandError, CsvError, ExportEncoding, ExportFormat, ExportOutcome, ExportRequest,
+        Unmappable,
+    },
 };
 
 /// Read at once. The connection is free between pages, so the grid (whose
@@ -35,7 +38,7 @@ pub async fn export_csv(
     on_progress: Channel<usize>,
     state: tauri::State<'_, DuckDBState>,
     cancel: tauri::State<'_, ExportCancel>,
-) -> Result<ExportOutcome, String> {
+) -> Result<ExportOutcome, CommandError> {
     let session: Arc<TabSession> = state.session(&tab_id)?;
     let open_files = state.source_paths();
     let cancelled = Arc::clone(&cancel.0);
@@ -47,8 +50,8 @@ pub async fn export_csv(
         })
     })
     .await
-    .map_err(|e| format!("internal task error: {e}"))?
-    .map_err(String::from)
+    .map_err(CsvError::from)?
+    .map_err(CommandError::from)
 }
 
 #[tauri::command]
@@ -76,12 +79,14 @@ fn export(
         Some(range) => columns
             .get(range.start..range.end)
             .filter(|c| !c.is_empty())
-            .ok_or_else(|| export_error("the selected columns are not in the table"))?,
+            .ok_or_else(|| {
+                CsvError::invalid_request("the selected columns are not in the table")
+            })?,
         None => &columns,
     };
 
     let rows_per_file = match request.rows_per_file {
-        Some(0) => return Err(export_error("a file needs at least 1 row")),
+        Some(0) => return Err(CsvError::invalid_request("a file needs at least 1 row")),
         Some(rows) => rows,
         None => usize::MAX,
     };
@@ -110,7 +115,7 @@ fn export(
             let page_end = file_end.min(done + PAGE_ROWS);
             let page = read_page(session, request.generation, columns, done, page_end)?;
             if page.len() != page_end - done {
-                return Err(export_error("some rows could not be read"));
+                return Err(CsvError::ExportRowsMissing);
             }
             line.clear();
             for (number, values) in &page {
@@ -139,14 +144,10 @@ fn export(
     })
 }
 
-fn export_error(message: &str) -> CsvError {
-    CsvError::ExportError {
-        message: message.to_string(),
-    }
-}
-
 fn write_error(e: std::io::Error) -> CsvError {
-    export_error(&format!("the file could not be written ({e})"))
+    CsvError::ExportNotWritten {
+        detail: e.to_string(),
+    }
 }
 
 fn write(out: &mut impl Write, bytes: &[u8]) -> Result<(), CsvError> {
@@ -156,7 +157,7 @@ fn write(out: &mut impl Write, bytes: &[u8]) -> Result<(), CsvError> {
 fn current_table(session: &TabSession, generation: u64) -> Result<String, CsvError> {
     let (table, current, _) = session.current_view();
     if current != generation {
-        return Err(export_error("the rows changed meanwhile — export again"));
+        return Err(CsvError::ExportViewChanged);
     }
     Ok(table)
 }
@@ -198,10 +199,10 @@ fn target_paths(path: &Path, count: usize) -> Result<Vec<PathBuf>, CsvError> {
         return Ok(vec![path.to_path_buf()]);
     }
     if count > MAX_FILES {
-        return Err(export_error(&format!(
-            "this would make {count} files, but at most {MAX_FILES} are allowed — \
-             put more rows in each file"
-        )));
+        return Err(CsvError::ExportTooManyFiles {
+            count,
+            max: MAX_FILES,
+        });
     }
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let extension = path
@@ -223,18 +224,16 @@ fn check_targets(targets: &[PathBuf], open_files: &[PathBuf]) -> Result<(), CsvE
             .iter()
             .any(|open| open == target || (id(open).is_some() && id(open) == id(target)));
         if is_open {
-            return Err(export_error(&format!(
-                "{} is open in a tab — choose another name",
-                file_name(target)
-            )));
+            return Err(CsvError::ExportFileOpen {
+                name: file_name(target),
+            });
         }
     }
     // The save dialog only asked about the name without a number.
     match targets.iter().find(|t| targets.len() > 1 && t.exists()) {
-        Some(existing) => Err(export_error(&format!(
-            "{} already exists — choose another name",
-            file_name(existing)
-        ))),
+        Some(existing) => Err(CsvError::ExportFileExists {
+            name: file_name(existing),
+        }),
         None => Ok(()),
     }
 }

@@ -7,7 +7,7 @@ use crate::{
     commands::view::{self, BASE_TABLE, RESULT_TABLE, SRC_ROW_ID, UNSORTED_ROW_ID},
     sql,
     state::{DuckDBState, ResultView, TabSession},
-    types::{CsvError, QueryOutcome, QueryPreview, QueryRequest},
+    types::{CommandError, CsvError, QueryOutcome, QueryPreview, QueryRequest},
 };
 
 /// Row count returned by a preview — small, since it's only ever rendered in
@@ -22,13 +22,13 @@ pub async fn apply_query(
     tab_id: String,
     request: QueryRequest,
     state: tauri::State<'_, DuckDBState>,
-) -> Result<QueryOutcome, String> {
+) -> Result<QueryOutcome, CommandError> {
     let session = state.session(&tab_id)?;
     run_with_timeout(session, APPLY_TIMEOUT_MS, move |session| {
         apply(session, &request)
     })
     .await
-    .map_err(String::from)
+    .map_err(CommandError::from)
 }
 
 #[tauri::command]
@@ -37,22 +37,22 @@ pub async fn preview_query(
     request: QueryRequest,
     request_id: u64,
     state: tauri::State<'_, DuckDBState>,
-) -> Result<QueryPreview, String> {
+) -> Result<QueryPreview, CommandError> {
     let session = state.session(&tab_id)?;
     run_with_timeout(session, PREVIEW_TIMEOUT_MS, move |session| {
         preview(session, &request, request_id)
     })
     .await
-    .map_err(String::from)
+    .map_err(CommandError::from)
 }
 
 #[tauri::command]
 pub fn clear_query(
     tab_id: String,
     state: tauri::State<'_, DuckDBState>,
-) -> Result<QueryOutcome, String> {
+) -> Result<QueryOutcome, CommandError> {
     let session = state.session(&tab_id)?;
-    clear(&session).map_err(String::from)
+    clear(&session).map_err(CommandError::from)
 }
 
 /// Runs `f` (synchronous DB work) on a blocking-task thread while a watchdog
@@ -79,13 +79,11 @@ where
 
     let result = tauri::async_runtime::spawn_blocking(move || f(&session))
         .await
-        .map_err(|e| CsvError::QueryError {
-            message: format!("internal task error: {e}"),
-        })?;
+        .map_err(CsvError::from)?;
 
     let timed_out = watchdog.stop();
     match result {
-        Err(_) if timed_out => Err(CsvError::QueryTimeout(timeout_ms)),
+        Err(_) if timed_out => Err(CsvError::QueryTimeout { ms: timeout_ms }),
         other => other,
     }
 }
@@ -226,9 +224,10 @@ pub(crate) fn build_inner_sql(
                 let mut clauses = Vec::with_capacity(sort.len());
                 for spec in sort {
                     if !display_cols.iter().any(|c| c == &spec.column) {
-                        return Err(CsvError::QueryError {
-                            message: format!("unknown sort column: {}", spec.column),
-                        });
+                        return Err(CsvError::invalid_request(format!(
+                            "unknown sort column: {}",
+                            spec.column
+                        )));
                     }
                     let quoted = view::quote_ident(&spec.column);
                     let dir = if spec.descending { "DESC" } else { "ASC" };
@@ -308,14 +307,13 @@ fn column_not_found_name(message: &str) -> Option<&str> {
 /// do with "Sapporo", it's just DuckDB's nearest-name guess). When we're
 /// this confident about the cause, showing only the plain explanation is
 /// clearer than showing both.
-fn friendly_message_for_double_quoted_string(message: &str, original_sql: &str) -> Option<String> {
+fn text_in_double_quotes(message: &str, original_sql: &str) -> Option<CsvError> {
     let name = column_not_found_name(message)?;
-    if !original_sql.contains(&format!("\"{name}\"")) {
-        return None;
-    }
-    Some(format!(
-        "\"{name}\" is being read as a column name, not text — for a text value, use single quotes: '{name}'"
-    ))
+    original_sql
+        .contains(&format!("\"{name}\""))
+        .then(|| CsvError::TextInDoubleQuotes {
+            name: name.to_string(),
+        })
 }
 
 /// True when DuckDB refused to use text as a number: `amount > 1000`,
@@ -353,37 +351,25 @@ fn uses_text_as_a_number(message: &str) -> bool {
         })
 }
 
-// DOUBLE rather than INT, which would round 1000.4 to 1000.
-const NUMBER_CAST_HINT: &str = "every column is read as text — to use one as a number, \
-     write ::DOUBLE after its name, for example: amount::DOUBLE > 1000";
-
 /// Runs `f` (whatever DuckDB call actually executes/binds `original_sql`),
 /// and if it fails, converts the error via the usual `CsvError::from`
 /// (which already strips the internal-SQL trailer — see
 /// `types::strip_location_trailer`), then — using the *original*,
 /// user-typed predicate/SQL as context that the generic
 /// `From<duckdb::Error>` conversion doesn't have access to — swaps in a
-/// `friendly_message_for_double_quoted_string` result or `NUMBER_CAST_HINT`
-/// when one applies.
-/// `CsvError::QueryError`, not `DuckDbError`, on that path: from the user's
-/// perspective this is "something about the query you wrote", not a
-/// mysterious backend failure, and `QueryError`'s `Invalid query: {message}`
-/// prefix is the same one the sql::validate gate's messages already use.
+/// plain explanation of the mistake when it is one of the known ones.
 fn run_with_hints<T>(
     original_sql: &str,
     f: impl FnOnce() -> Result<T, duckdb::Error>,
 ) -> Result<T, CsvError> {
     f().map_err(|e| {
         let err = CsvError::from(e);
-        let CsvError::DuckDbError(message) = &err else {
+        let CsvError::DuckDb { detail } = &err else {
             return err;
         };
-        let hint = friendly_message_for_double_quoted_string(message, original_sql)
-            .or_else(|| uses_text_as_a_number(message).then(|| NUMBER_CAST_HINT.to_string()));
-        match hint {
-            Some(message) => CsvError::QueryError { message },
-            None => err,
-        }
+        text_in_double_quotes(detail, original_sql)
+            .or_else(|| uses_text_as_a_number(detail).then_some(CsvError::TextAsNumber))
+            .unwrap_or(err)
     })
 }
 
@@ -435,8 +421,8 @@ pub(crate) fn apply(session: &TabSession, req: &QueryRequest) -> Result<QueryOut
                 r.get(0)
             })?;
         if base_rows != session.base_total_rows {
-            return Err(CsvError::QueryError {
-                message: "query modified the source table".into(),
+            return Err(CsvError::InvalidQuery {
+                detail: "query modified the source table".into(),
             });
         }
 
@@ -692,7 +678,7 @@ mod tests {
         let session = session_for(path);
 
         let err = apply(&session, &where_req("1=1; DROP TABLE csv_data; --")).unwrap_err();
-        assert!(matches!(err, CsvError::QueryError { .. }));
+        assert!(matches!(err, CsvError::InvalidQuery { .. }));
 
         // csv_data must be untouched.
         let conn = session.conn.lock().unwrap();
@@ -712,8 +698,8 @@ mod tests {
         let session = session_for(path);
 
         let err = apply(&session, &where_req("city = \"Sapporo")).unwrap_err();
-        let CsvError::QueryError { message, .. } = err else {
-            panic!("expected QueryError, got {err:?}");
+        let CsvError::InvalidQuery { detail: message } = err else {
+            panic!("expected InvalidQuery, got {err:?}");
         };
         assert_eq!(message, "Parser Error: unterminated quoted identifier");
         assert!(!message.contains("__row_id"));
@@ -736,8 +722,8 @@ mod tests {
         let session = session_for(path);
 
         let err = apply(&session, &where_req("citty = 'Tokyo'")).unwrap_err();
-        let CsvError::DuckDbError(message) = err else {
-            panic!("expected DuckDbError, got {err:?}");
+        let CsvError::DuckDb { detail: message } = err else {
+            panic!("expected DuckDb, got {err:?}");
         };
         assert!(message.contains("citty"));
         assert!(!message.contains("__row_id"));
@@ -751,16 +737,11 @@ mod tests {
         let session = session_for(path);
 
         let err = apply(&session, &where_req("city = \"Sapporo\"")).unwrap_err();
-        // A `QueryError`, not `DuckDbError`: this replaces DuckDB's raw
-        // "Binder Error: ... Candidate bindings: ..." text entirely, it
-        // doesn't just append a hint after it (see
-        // `friendly_message_for_double_quoted_string`'s doc comment for why).
-        let CsvError::QueryError { message, .. } = err else {
-            panic!("expected QueryError, got {err:?}");
-        };
         assert_eq!(
-            message,
-            "\"Sapporo\" is being read as a column name, not text — for a text value, use single quotes: 'Sapporo'"
+            err,
+            CsvError::TextInDoubleQuotes {
+                name: "Sapporo".into()
+            }
         );
     }
 
@@ -768,10 +749,8 @@ mod tests {
     fn using_text_as_a_number_explains_the_cast() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../test-data/small.csv");
         let session = session_for(path);
-        let explained = |req: &QueryRequest| match apply(&session, req) {
-            Err(CsvError::QueryError { message }) => message == NUMBER_CAST_HINT,
-            _ => false,
-        };
+        let explained =
+            |req: &QueryRequest| matches!(apply(&session, req), Err(CsvError::TextAsNumber));
 
         for predicate in [
             "value > 1000",
@@ -804,8 +783,8 @@ mod tests {
         let session = session_for(path);
 
         let err = apply(&session, &where_req("citty = 'Tokyo'")).unwrap_err();
-        let CsvError::DuckDbError(message) = err else {
-            panic!("expected DuckDbError, got {err:?}");
+        let CsvError::DuckDb { detail: message } = err else {
+            panic!("expected DuckDb, got {err:?}");
         };
         assert!(message.contains("citty"));
         assert!(!message.contains("is being read as a column name"));
@@ -817,10 +796,7 @@ mod tests {
         let session = session_for(path);
 
         let err = preview(&session, &where_req("city = \"Sapporo\""), 1).unwrap_err();
-        let CsvError::QueryError { message, .. } = err else {
-            panic!("expected QueryError, got {err:?}");
-        };
-        assert!(message.contains("is being read as a column name"));
+        assert!(matches!(err, CsvError::TextInDoubleQuotes { .. }));
     }
 
     #[test]
@@ -836,7 +812,7 @@ mod tests {
             sql: "CREATE TABLE side_effect (a INTEGER)".to_string(),
         };
         let err = preview(&session, &sql_req, 1).unwrap_err();
-        assert!(matches!(err, CsvError::QueryError { .. }));
+        assert!(matches!(err, CsvError::InvalidQuery { .. }));
 
         let conn = session.conn.lock().unwrap();
         let exists: usize = conn
@@ -964,7 +940,7 @@ mod tests {
         // assumption: CTAS does not error on `SELECT x, x` (nor even on two
         // columns explicitly given the same alias) — it silently renames the
         // second one with a `_1` suffix. There is no "duplicate column"
-        // error to translate into a friendlier `QueryError` here.
+        // error to translate into a friendlier one here.
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../test-data/small.csv");
         let session = session_for(path);
 
@@ -992,7 +968,7 @@ mod tests {
         }));
 
         assert!(
-            matches!(result, Err(CsvError::QueryTimeout(20))),
+            matches!(result, Err(CsvError::QueryTimeout { ms: 20 })),
             "expected a QueryTimeout, got {result:?}"
         );
     }
@@ -1059,7 +1035,7 @@ mod tests {
             &sorted_where_req("1=1", "not_a_real_column", false),
         )
         .unwrap_err();
-        assert!(matches!(err, CsvError::QueryError { .. }));
+        assert!(matches!(err, CsvError::InvalidRequest { .. }));
     }
 
     #[test]

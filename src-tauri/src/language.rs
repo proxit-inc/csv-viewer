@@ -1,9 +1,10 @@
-//! The language of the window: the one chosen in the settings, otherwise the
+//! The language of the window and the menu bar: the one chosen in the settings, otherwise the
 //! system's.
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::menu;
 use crate::settings::SettingsStore;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -51,12 +52,18 @@ pub fn get_language(settings: tauri::State<'_, SettingsStore>) -> Language {
 }
 
 /// `None` follows the system.
-#[tauri::command]
-pub fn set_language(language: Option<Language>, app: AppHandle) {
+pub fn choose(app: &AppHandle, language: Option<Language>) {
     let settings = app.state::<SettingsStore>();
     if settings.update(|s| s.language = language) {
         let _ = app.emit("language-changed", current(&settings));
     }
+    // Also without a change: a click has moved the check mark.
+    menu::refresh(app);
+}
+
+#[tauri::command]
+pub fn set_language(language: Option<Language>, app: AppHandle) {
+    choose(&app, language);
 }
 
 #[cfg(test)]
