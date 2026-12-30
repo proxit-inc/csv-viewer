@@ -18,7 +18,8 @@ tauri-plugin-dialog = "2.9"
 serde               = { version = "1", features = ["derive"] }
 serde_json          = "1"
 duckdb              = { version = "1", features = ["bundled"] }
-encoding_rs         = "0.8"
+# Without the feature, exporting kanji as Shift_JIS is 30 to 50 times slower.
+encoding_rs         = { version = "0.8", features = ["fast-kanji-encode"] }
 chardetng           = "0.1"
 thiserror           = "2"
 uuid                = { version = "1.6", features = ["v4"] }

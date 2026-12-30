@@ -74,6 +74,65 @@ pub enum CopyFormat {
     Markdown,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportRequest {
+    pub generation: u64,
+    pub path: String,
+    /// Half-open range of display columns; all of them when missing.
+    pub columns: Option<std::ops::Range<usize>>,
+    pub format: ExportFormat,
+    pub encoding: ExportEncoding,
+    pub quote_all: bool,
+    pub crlf: bool,
+    pub rows_per_file: Option<usize>,
+    /// False on the first try: characters the encoding doesn't have are then
+    /// reported instead of written as something else.
+    pub replace_unmappable: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExportFormat {
+    Csv,
+    Tsv,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExportEncoding {
+    Utf8,
+    Utf8Bom,
+    ShiftJis,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum ExportOutcome {
+    Done {
+        rows: usize,
+        /// Names of the files written, without their folder.
+        files: Vec<String>,
+    },
+    /// Nothing was written.
+    Unmappable(Unmappable),
+    /// Nothing was written.
+    Cancelled,
+}
+
+/// Characters that the chosen encoding doesn't have.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Unmappable {
+    pub count: usize,
+    /// The first one, and where it is.
+    pub character: String,
+    /// As shown in the "#" column; `None` for a column name.
+    pub row: Option<usize>,
+    /// Among the exported columns.
+    pub column: usize,
+}
+
 /// The most frequent values of one column, most frequent first.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -144,6 +203,8 @@ pub enum CsvError {
     QueryError { message: String },
     #[error("Can't copy: {message}")]
     CopyError { message: String },
+    #[error("Can't export: {message}")]
+    ExportError { message: String },
     #[error("Query timed out after {0} ms")]
     QueryTimeout(u64),
 }

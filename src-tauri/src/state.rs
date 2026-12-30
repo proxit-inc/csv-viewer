@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -30,6 +31,12 @@ impl DuckDBState {
             .cloned()
             .ok_or_else(|| CsvError::TabNotFound(tab_id.to_string()))
     }
+
+    /// The files open in all tabs, which an export must not write to.
+    pub fn source_paths(&self) -> Vec<PathBuf> {
+        let tabs = self.tabs.lock().unwrap();
+        tabs.values().filter_map(|t| t.source.clone()).collect()
+    }
 }
 
 /// A tab's DuckDB connection plus whatever view (`csv_data`, or a
@@ -49,6 +56,8 @@ pub struct TabSession {
     /// source table (see docs/SEARCH_ARCHITECTURE.md §4-2).
     pub base_total_rows: usize,
     pub base_columns: Vec<String>,
+    /// The file the tab was loaded from; `None` only in tests.
+    pub source: Option<PathBuf>,
 }
 
 /// A materialized `csv_result` — the outcome of the most recently applied
@@ -76,6 +85,7 @@ impl TabSession {
             generation: AtomicU64::new(0),
             base_total_rows,
             base_columns,
+            source: None,
         }
     }
 

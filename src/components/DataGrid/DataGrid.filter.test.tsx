@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createRef } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DataGrid } from "./DataGrid";
 
@@ -46,6 +47,7 @@ async function openMenu(selector: string) {
       onError={vi.fn()}
       isDetailOpen={false}
       onDetailOpenChange={vi.fn()}
+      selectionRef={createRef()}
     />,
   );
   if (rowsLoad) await screen.findByText("Tokyo");

@@ -39,7 +39,7 @@ export async function pickInDialog(file: string | null) {
   return dialog;
 }
 
-export const toolbar = (label: "Open" | "Search" | "Sort" | "Filter" | "Details") =>
+export const toolbar = (label: "Open" | "Search" | "Sort" | "Filter" | "Details" | "Export") =>
   $(`//button[normalize-space(.)="${label}"]`);
 
 export async function openFile(file: string) {

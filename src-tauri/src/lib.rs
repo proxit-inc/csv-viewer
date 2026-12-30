@@ -7,6 +7,7 @@ mod types;
 
 use tauri::Manager;
 
+use commands::export::ExportCancel;
 use commands::open::PendingFiles;
 use settings::SettingsStore;
 use state::DuckDBState;
@@ -28,6 +29,7 @@ pub fn run() {
     builder
         .manage(DuckDBState::new())
         .manage(PendingFiles::default())
+        .manage(ExportCancel::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::file::open_csv_file,
@@ -36,6 +38,8 @@ pub fn run() {
             commands::open::get_recent_files,
             commands::data::get_csv_data_range,
             commands::copy::copy_cells,
+            commands::export::export_csv,
+            commands::export::cancel_export,
             commands::search::search_csv,
             commands::values::count_values,
             commands::query::apply_query,

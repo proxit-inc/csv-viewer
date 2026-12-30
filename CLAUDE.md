@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-macOS desktop app for viewing large CSV files (100k rows) across multiple tabs. Read-only: viewing, text search, column sort, and `where`/`sql` querying — nothing ever writes back to the file. Built with Tauri 2 (Rust backend) + React 19 (TypeScript frontend).
+macOS desktop app for viewing large CSV files (100k rows) across multiple tabs. Read-only: viewing, text search, column sort, and `where`/`sql` querying — nothing ever writes back to the file; exporting goes to a new one. Built with Tauri 2 (Rust backend) + React 19 (TypeScript frontend).
 
 ## Commands
 
@@ -87,6 +87,8 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `open_csv_file(path, tab_id, encoding?)` | Detect encoding/delimiter (or use the optional `encoding` override — a WHATWG label resolved via `encoding_rs::Encoding::for_label`) → load into DuckDB → lock the connection down (`enable_external_access=false`, `lock_configuration=true`) → return `FileMetadata` (including `encoding_confident`) |
 | `get_csv_data_range(tab_id, start_row, end_row, generation)` | Page the tab's *current view* (`csv_data` or `csv_result`) ordered by its ordinal column → return `DataRange` (rows, `generation`, original `row_ids` when the view still carries them). A stale request `generation` is ignored, not an error — the frontend discards mismatched responses. The only command whose error crosses IPC as a discriminated `CommandError { code, message }` rather than a bare string — `code` is `tabNotFound` (an ordinary close/switch race, not shown to the user) or `connection`/`internal` (drives the tab's ⚠ icon) |
 | `copy_cells(tab_id, request)` | Build the selected cells of the current view as clipboard text (TSV with or without headers, or a Markdown table; capped at 1,000,000 cells). Unlike paging, a stale `generation` is an error, because row and column numbers mean something else in another view |
+| `export_csv(tab_id, request, on_progress)` | Write the current view to a new CSV/TSV file in the requested encoding, quoting, line ending, column range and rows per file, reporting progress over a channel. Reads 10,000 rows at a time so that the connection stays free, writes to temporary files and renames them at the end. Refuses a file that is open in a tab. Characters Shift_JIS doesn't have are reported (`unmappable`) and nothing is written, unless `replaceUnmappable` is set |
+| `cancel_export()` | Stop the running export; there is only ever one, as its dialog is modal |
 | `search_csv(tab_id, query)` | Text search over the current view (capped at 10,000 hits) → return `SearchResponse` |
 | `count_values(tab_id, column)` | The 200 most frequent values of a column in the current view, with row counts and the number of different values (5 s timeout). Empty and NULL count as one value, `""` |
 | `apply_query(tab_id, request)` | Run a `where` predicate (+ optional sort) or a `sql` SELECT against the current view, materialize it as `csv_result` via CTAS, bump `generation` → return `QueryOutcome` |
@@ -125,6 +127,7 @@ src/
 │   ├── ResultBar.tsx              # "csv_data (100,000 rows)" → "… → filtered (n rows)" + Reset
 │   ├── CopyButton.tsx
 │   ├── ContextMenu.tsx
+│   ├── ExportDialog.tsx           # options → progress → result of an export
 │   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,formatValue.ts,ValuesMenu.tsx,RowDetail.tsx}
 │   ├── EmptyState.tsx
 │   ├── LoadingState.tsx           # shown while a tab's file loads
@@ -144,7 +147,7 @@ src-tauri/src/
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
 ├── commands/
-│   ├── {mod,file,data,copy,search,values}.rs
+│   ├── {mod,file,data,copy,export,search,values}.rs
 │   ├── open.rs      # files opened from Finder/Dock, File > Open Recent menu
 │   ├── query.rs     # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs      # csv_data / csv_result table + internal column-name rules

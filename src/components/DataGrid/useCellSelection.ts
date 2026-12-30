@@ -56,6 +56,8 @@ interface Options {
   headerHeight: number;
   /** A cell was clicked or right-clicked; its column is null for the row number. */
   onCellClick: (row: number, column: number | null) => void;
+  /** The selected cells, for the parent to read. */
+  rangeRef: React.RefObject<CellRange | null>;
 }
 
 /**
@@ -69,29 +71,41 @@ export function useCellSelection(options: Options) {
     optionsRef.current = options;
   });
 
-  const rangeRef = useRef<CellRange | null>(null);
+  const { rangeRef } = options;
   // Where the selection started: dragging and Shift-click extend from here.
   const anchorRef = useRef<CellRange | null>(null);
   const stopDragRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => stopDragRef.current?.(), []);
+  useEffect(
+    () => () => {
+      stopDragRef.current?.();
+      rangeRef.current = null;
+    },
+    [rangeRef],
+  );
 
-  const select = useCallback((range: CellRange, anchor?: CellRange) => {
-    if (anchor) anchorRef.current = anchor;
-    if (JSON.stringify(range) === JSON.stringify(rangeRef.current)) return;
-    rangeRef.current = range;
-    optionsRef.current.getApi()?.refreshCells({ force: true });
-  }, []);
+  const select = useCallback(
+    (range: CellRange, anchor?: CellRange) => {
+      if (anchor) anchorRef.current = anchor;
+      if (JSON.stringify(range) === JSON.stringify(rangeRef.current)) return;
+      rangeRef.current = range;
+      optionsRef.current.getApi()?.refreshCells({ force: true });
+    },
+    [rangeRef],
+  );
 
-  const isSelected = useCallback((row: number, column: number) => {
-    const r = rangeRef.current;
-    return (
-      r !== null &&
-      row >= r.startRow &&
-      row < r.endRow &&
-      column >= r.startColumn &&
-      column < r.endColumn
-    );
-  }, []);
+  const isSelected = useCallback(
+    (row: number, column: number) => {
+      const r = rangeRef.current;
+      return (
+        r !== null &&
+        row >= r.startRow &&
+        row < r.endRow &&
+        column >= r.startColumn &&
+        column < r.endColumn
+      );
+    },
+    [rangeRef],
+  );
 
   const startDrag = (anchor: CellRange) => {
     let pointerY = 0;
@@ -163,5 +177,5 @@ export function useCellSelection(options: Options) {
     return true;
   };
 
-  return { rangeRef, isSelected, onMouseDown, selectForMenu };
+  return { isSelected, onMouseDown, selectForMenu };
 }
