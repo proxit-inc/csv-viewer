@@ -108,6 +108,8 @@ function renderGrid(overrides: Partial<Parameters<typeof DataGrid>[0]> = {}) {
       onFilter={vi.fn()}
       onFetchStatus={onFetchStatus}
       onError={vi.fn()}
+      isDetailOpen={false}
+      onDetailOpenChange={vi.fn()}
       {...overrides}
     />,
   );
@@ -168,6 +170,8 @@ describe("DataGrid render smoke test", () => {
         onFilter={vi.fn()}
         onFetchStatus={vi.fn()}
         onError={vi.fn()}
+        isDetailOpen={false}
+        onDetailOpenChange={vi.fn()}
       />,
     );
 
@@ -246,6 +250,8 @@ describe("DataGrid render smoke test", () => {
         onFilter={vi.fn()}
         onFetchStatus={vi.fn()}
         onError={vi.fn()}
+        isDetailOpen={false}
+        onDetailOpenChange={vi.fn()}
       />,
     );
 

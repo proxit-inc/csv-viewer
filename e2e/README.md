@@ -32,6 +32,9 @@ the real app and backend; run them with `pnpm e2e:build && pnpm e2e`.
 | Copy menu: headers, Markdown, whole column        | C03 C04     |
 | Copy: filtered and sorted views, too many cells   | C05 C06     |
 | Copy: pasted into a spreadsheet, same cells       | C07         |
+| Row details: open and close, follow the row       | D01 D04     |
+| Row details: line breaks, tabs, long text, JSON   | D02 D03     |
+| Line breaks marked in the grid                    | D02         |
 | Text search: open/close, `⌘F`, `Esc`              | S01         |
 | Hits: count, highlight, `Enter`/`⇧Enter`, buttons | S02 S03     |
 | 10,000-hit cap, scroll to a hit                   | S04         |

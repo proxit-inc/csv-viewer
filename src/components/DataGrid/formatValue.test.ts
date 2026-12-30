@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { formatJson, markLineBreaks, normalizeLineBreaks } from "./formatValue";
+
+it("marks and normalizes every kind of line break", () => {
+  expect(markLineBreaks("a\r\nb\nc\rd")).toBe("a↵b↵c↵d");
+  expect(markLineBreaks(undefined)).toBe("");
+  expect(normalizeLineBreaks("a\r\nb\nc\rd")).toBe("a\nb\nc\nd");
+});
+
+describe("formatJson", () => {
+  it("indents like JSON.stringify", () => {
+    const value = { a: [1, { b: null }], "k:,{": 'q"\\[x]', empty: {}, none: [], t: true };
+    expect(formatJson(JSON.stringify(value))).toBe(JSON.stringify(value, null, 2));
+    expect(formatJson(` ${JSON.stringify(value, null, 7)}\n`)).toBe(JSON.stringify(value, null, 2));
+  });
+
+  it("keeps numbers and repeated keys as written", () => {
+    expect(formatJson('{"id":12345678901234567890,"id":1.0}')).toBe(
+      '{\n  "id": 12345678901234567890,\n  "id": 1.0\n}',
+    );
+  });
+
+  it("leaves everything else alone", () => {
+    for (const value of ["", "12", '"text"', "null", "[draft] note", "{a: 1}"]) {
+      expect(formatJson(value)).toBeNull();
+    }
+    expect(formatJson("[".repeat(5000) + "]".repeat(5000))).toBeNull();
+  });
+});

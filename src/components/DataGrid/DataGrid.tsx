@@ -10,7 +10,13 @@ import {
   RowApiModule,
   ScrollApiModule,
 } from "ag-grid-community";
-import type { ColDef, GridReadyEvent, CellClassParams, SortChangedEvent } from "ag-grid-community";
+import type {
+  ColDef,
+  GridReadyEvent,
+  CellClassParams,
+  SortChangedEvent,
+  ValueFormatterParams,
+} from "ag-grid-community";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
 import type { CopyFormat, SearchHit, SortSpec } from "../../types";
@@ -19,6 +25,9 @@ import type { ContextMenuItem } from "../ContextMenu";
 import { copyCells } from "./copyCells";
 import { createDatasource } from "./datasource";
 import { excludePredicate, filterPredicate, valueLabel } from "./filterPredicate";
+import { markLineBreaks } from "./formatValue";
+import { RowDetail } from "./RowDetail";
+import type { DetailTarget } from "./RowDetail";
 import { useCellSelection } from "./useCellSelection";
 import { ValuesMenu } from "./ValuesMenu";
 
@@ -66,6 +75,7 @@ interface GridMenu {
   column?: string;
   /** Only for a cell whose row has loaded. */
   value?: string;
+  isCell: boolean;
 }
 
 interface DataGridProps {
@@ -82,6 +92,8 @@ interface DataGridProps {
   onFilter: (predicate: string) => void;
   onFetchStatus: (tabId: string, error: string | null) => void;
   onError: (message: string) => void;
+  isDetailOpen: boolean;
+  onDetailOpenChange: (isOpen: boolean) => void;
 }
 
 export function DataGrid({
@@ -98,6 +110,8 @@ export function DataGrid({
   onFilter,
   onFetchStatus,
   onError,
+  isDetailOpen,
+  onDetailOpenChange,
 }: DataGridProps) {
   const gridRef = useRef<AgGridReact>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -159,12 +173,17 @@ export function DataGrid({
     }
   }, [searchHits, currentHitIndex]);
 
+  const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
   const { rangeRef, isSelected, onMouseDown, selectForMenu } = useCellSelection({
     containerRef,
     getApi: () => gridRef.current?.api,
     columnCount: columns.length,
     rowCount: totalRows,
     headerHeight: HEADER_HEIGHT,
+    onCellClick: (row, column) =>
+      setDetailTarget((prev) =>
+        prev?.row === row && prev.column === column ? prev : { row, column },
+      ),
   });
   const [menu, setMenu] = useState<GridMenu | null>(null);
   const [valuesMenu, setValuesMenu] = useState<{ x: number; y: number; column: string } | null>(
@@ -269,6 +288,7 @@ export function DataGrid({
         return {
           headerName: column,
           field: `col_${idx}`,
+          valueFormatter: ({ value }: ValueFormatterParams) => markLineBreaks(value),
           width: 150,
           resizable: true,
           sortable: true,
@@ -336,83 +356,105 @@ export function DataGrid({
   }, [datasource]);
 
   return (
-    <div
-      ref={containerRef}
-      className="ag-theme-alpine flex-1"
-      onMouseDown={onMouseDown}
-      onContextMenu={(e) => {
-        if (!selectForMenu(e.target)) return;
-        e.preventDefault();
-        setMenu({ x: e.clientX, y: e.clientY, ...menuTarget(e.target) });
-      }}
-      style={
-        {
-          "--ag-header-background-color": "var(--col-header-bg)",
-          "--ag-background-color": "var(--col-row-even)",
-          "--ag-odd-row-background-color": "var(--col-row-odd)",
-          "--ag-row-hover-color": "var(--col-row-hover)",
-          "--ag-border-color": "var(--col-cell-border)",
-          "--ag-header-column-separator-color": "var(--col-border)",
-          "--ag-font-size": "12px",
-          "--ag-row-height": "var(--h-data-row)",
-          "--ag-header-height": "var(--h-header-row)",
-          "--ag-cell-horizontal-padding": "8px",
-          height: "100%",
-        } as React.CSSProperties
-      }
-    >
-      <AgGridReact
-        ref={gridRef}
-        // v33+ defaults to the Theming API, which would double-apply on top of
-        // the legacy `ag-grid.css` / `ag-theme-alpine.css` imported above.
-        // "legacy" keeps the CSS-file theming this component styles itself with.
-        theme="legacy"
-        rowModelType="infinite"
-        datasource={datasource}
-        columnDefs={columnDefs}
-        defaultColDef={DEFAULT_COL_DEF}
-        cacheBlockSize={200}
-        cacheOverflowSize={2}
-        maxConcurrentDatasourceRequests={1}
-        infiniteInitialRowCount={totalRows}
-        maxBlocksInCache={20}
-        rowHeight={28}
-        headerHeight={HEADER_HEIGHT}
-        suppressCellFocus={true}
-        onGridReady={onGridReady}
-        onSortChanged={handleSortChanged}
-        onBodyScroll={(e) => {
-          // Keep ref current for the unmount-save fallback (mid-scroll tab switch).
-          if (Date.now() <= ignoreScrollUntilRef.current) return;
-          currentScrollPxRef.current = e.api.getVerticalPixelRange().top;
+    <div className="flex min-h-0 flex-1">
+      <div
+        ref={containerRef}
+        className="ag-theme-alpine min-w-0 flex-1"
+        onMouseDown={onMouseDown}
+        onContextMenu={(e) => {
+          if (!selectForMenu(e.target)) return;
+          e.preventDefault();
+          const isCell = (e.target as Element).closest(".ag-cell") !== null;
+          setMenu({ x: e.clientX, y: e.clientY, isCell, ...menuTarget(e.target) });
         }}
-        onBodyScrollEnd={(e) => {
-          // Save to state when scrolling settles so the next restoration is exact.
-          if (Date.now() <= ignoreScrollUntilRef.current) return;
-          const px = e.api.getVerticalPixelRange().top;
-          currentScrollPxRef.current = px;
-          onScrollSaveRef.current(tabIdRef.current, px);
-        }}
-      />
-      {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          onClose={() => setMenu(null)}
-          items={[
-            { label: "Copy", shortcut: "⌘C", onSelect: () => copySelection("tsv") },
-            { label: "Copy with headers", onSelect: () => copySelection("tsvWithHeaders") },
-            { label: "Copy as Markdown table", onSelect: () => copySelection("markdown") },
-            ...filterItems(menu),
-          ]}
+        style={
+          {
+            "--ag-header-background-color": "var(--col-header-bg)",
+            "--ag-background-color": "var(--col-row-even)",
+            "--ag-odd-row-background-color": "var(--col-row-odd)",
+            "--ag-row-hover-color": "var(--col-row-hover)",
+            "--ag-border-color": "var(--col-cell-border)",
+            "--ag-header-column-separator-color": "var(--col-border)",
+            "--ag-font-size": "12px",
+            "--ag-row-height": "var(--h-data-row)",
+            "--ag-header-height": "var(--h-header-row)",
+            "--ag-cell-horizontal-padding": "8px",
+            height: "100%",
+          } as React.CSSProperties
+        }
+      >
+        <AgGridReact
+          ref={gridRef}
+          // v33+ defaults to the Theming API, which would double-apply on top of
+          // the legacy `ag-grid.css` / `ag-theme-alpine.css` imported above.
+          // "legacy" keeps the CSS-file theming this component styles itself with.
+          theme="legacy"
+          rowModelType="infinite"
+          datasource={datasource}
+          columnDefs={columnDefs}
+          defaultColDef={DEFAULT_COL_DEF}
+          cacheBlockSize={200}
+          cacheOverflowSize={2}
+          maxConcurrentDatasourceRequests={1}
+          infiniteInitialRowCount={totalRows}
+          maxBlocksInCache={20}
+          rowHeight={28}
+          headerHeight={HEADER_HEIGHT}
+          suppressCellFocus={true}
+          onGridReady={onGridReady}
+          onSortChanged={handleSortChanged}
+          onBodyScroll={(e) => {
+            // Keep ref current for the unmount-save fallback (mid-scroll tab switch).
+            if (Date.now() <= ignoreScrollUntilRef.current) return;
+            currentScrollPxRef.current = e.api.getVerticalPixelRange().top;
+          }}
+          onBodyScrollEnd={(e) => {
+            // Save to state when scrolling settles so the next restoration is exact.
+            if (Date.now() <= ignoreScrollUntilRef.current) return;
+            const px = e.api.getVerticalPixelRange().top;
+            currentScrollPxRef.current = px;
+            onScrollSaveRef.current(tabIdRef.current, px);
+          }}
         />
-      )}
-      {valuesMenu && (
-        <ValuesMenu
-          {...valuesMenu}
+        {menu && (
+          <ContextMenu
+            x={menu.x}
+            y={menu.y}
+            onClose={() => setMenu(null)}
+            items={[
+              { label: "Copy", shortcut: "⌘C", onSelect: () => copySelection("tsv") },
+              { label: "Copy with headers", onSelect: () => copySelection("tsvWithHeaders") },
+              { label: "Copy as Markdown table", onSelect: () => copySelection("markdown") },
+              ...filterItems(menu),
+              ...(menu.isCell && !isDetailOpen
+                ? [
+                    {
+                      label: "Show row details",
+                      shortcut: "⌘I",
+                      separated: true,
+                      onSelect: () => onDetailOpenChange(true),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
+        {valuesMenu && (
+          <ValuesMenu
+            {...valuesMenu}
+            tabId={tabId}
+            onClose={() => setValuesMenu(null)}
+            onSelect={(value) => onFilter(filterPredicate(valuesMenu.column, value))}
+          />
+        )}
+      </div>
+      {isDetailOpen && (
+        <RowDetail
           tabId={tabId}
-          onClose={() => setValuesMenu(null)}
-          onSelect={(value) => onFilter(filterPredicate(valuesMenu.column, value))}
+          generation={generation}
+          columns={columns}
+          target={detailTarget}
+          onClose={() => onDetailOpenChange(false)}
         />
       )}
     </div>

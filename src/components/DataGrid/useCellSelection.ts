@@ -54,6 +54,8 @@ interface Options {
   columnCount: number;
   rowCount: number;
   headerHeight: number;
+  /** A cell was clicked or right-clicked; its column is null for the row number. */
+  onCellClick: (row: number, column: number | null) => void;
 }
 
 /**
@@ -131,6 +133,13 @@ export function useCellSelection(options: Options) {
     stopDragRef.current = stop;
   };
 
+  const reportClick = (target: EventTarget | null) => {
+    const id = (target as Element | null)?.closest?.(".ag-cell")?.getAttribute("col-id");
+    const range = cellRangeAt(target, options.columnCount);
+    if (range)
+      options.onCellClick(range.startRow, id?.startsWith("col_") ? range.startColumn : null);
+  };
+
   const onMouseDown = (e: React.MouseEvent) => {
     // Ctrl-click is a right-click on macOS.
     if (e.button !== 0 || e.ctrlKey) return;
@@ -139,6 +148,7 @@ export function useCellSelection(options: Options) {
     stopDragRef.current?.();
     const anchor = e.shiftKey && anchorRef.current ? anchorRef.current : range;
     select(union(anchor, range), anchor);
+    reportClick(e.target);
     startDrag(anchor);
   };
 
@@ -148,6 +158,7 @@ export function useCellSelection(options: Options) {
       cellRangeAt(target, options.columnCount) ??
       headerRangeAt(target, options.columnCount, options.rowCount);
     if (!range) return false;
+    reportClick(target);
     if (!rangeRef.current || !contains(rangeRef.current, range)) select(range, range);
     return true;
   };

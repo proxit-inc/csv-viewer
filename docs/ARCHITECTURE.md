@@ -156,7 +156,7 @@ Tab lifecycle logic lives **in the reducer itself** (`TAB_ADD` / `TAB_CLOSE` / `
 src/                                   # React frontend
 ├── App.tsx                            # root, global state wiring
 ├── components/
-│   ├── Toolbar.tsx                    # Open / Search / Filter / Clear-sort
+│   ├── Toolbar.tsx                    # Open / Search / Filter / Clear-sort / Details
 │   ├── TabBar/{TabBar,Tab}.tsx
 │   ├── FileInfoBar.tsx
 │   ├── NoticeBar.tsx                  # shared notice-strip shell
@@ -169,7 +169,7 @@ src/                                   # React frontend
 │   ├── ResultBar.tsx                  # "csv_data (100,000 rows)" → "… → filtered (n rows)" + Reset
 │   ├── CopyButton.tsx
 │   ├── ContextMenu.tsx
-│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,ValuesMenu.tsx}
+│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,formatValue.ts,ValuesMenu.tsx,RowDetail.tsx}
 │   ├── EmptyState.tsx
 │   ├── LoadingState.tsx               # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx              # catches render errors

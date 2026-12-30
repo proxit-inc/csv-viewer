@@ -56,6 +56,8 @@ async function renderGrid() {
       onFilter={vi.fn()}
       onFetchStatus={vi.fn()}
       onError={onError}
+      isDetailOpen={false}
+      onDetailOpenChange={vi.fn()}
     />,
   );
   await screen.findByText("c2");
