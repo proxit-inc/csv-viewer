@@ -30,7 +30,9 @@ impl DuckDBState {
             .unwrap()
             .get(tab_id)
             .cloned()
-            .ok_or_else(|| CsvError::TabNotFound(tab_id.to_string()))
+            .ok_or_else(|| CsvError::TabNotFound {
+                tab_id: tab_id.to_string(),
+            })
     }
 
     /// The files open in all tabs, which an export must not write to.
@@ -130,7 +132,7 @@ mod tests {
         let state = DuckDBState::new();
         let result = state.session("does-not-exist");
         match result {
-            Err(CsvError::TabNotFound(id)) => assert_eq!(id, "does-not-exist"),
+            Err(CsvError::TabNotFound { tab_id }) => assert_eq!(tab_id, "does-not-exist"),
             _ => panic!("expected CsvError::TabNotFound"),
         }
     }

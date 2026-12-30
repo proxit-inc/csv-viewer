@@ -3,7 +3,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import type { ExportOptions, ExportOutcome } from "../types";
 import { Button, Buttons, Choice, Dialog } from "./Dialog";
-import { useText } from "../i18n";
+import { errorText, useText } from "../i18n";
 
 /** What the grid showed when the dialog was opened. */
 export interface ExportTarget {
@@ -78,7 +78,7 @@ export function ExportDialog({ target, options, onOptionsChange, onClose }: Expo
       } else setPhase({ name: "options" });
     } catch (err) {
       console.error("Failed to export:", err);
-      setPhase({ name: "options", error: err instanceof Error ? err.message : String(err) });
+      setPhase({ name: "options", error: errorText(err) });
     }
   };
 

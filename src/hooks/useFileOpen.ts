@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { NO_NOTICES_DISMISSED } from "../store/appReducer";
 import { DEFAULT_READ_OPTIONS } from "../types";
 import type { Diagnosis, FileMetadata, AppAction, CsvTab, ReadOptions } from "../types";
-import { text } from "../i18n";
+import { errorText, text } from "../i18n";
 
 // Finder and the file picker can spell the same accented or Japanese name with
 // different code points.
@@ -83,7 +83,7 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] 
         )
         .catch((err) => console.error("Failed to check the data:", err));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       console.error("Failed to open file:", msg);
       if (reloadWith && existing) dispatch({ type: "TAB_RELOAD_FAILED", payload: existing });
       else dispatch({ type: "TAB_CLOSE", payload: { tabId } });

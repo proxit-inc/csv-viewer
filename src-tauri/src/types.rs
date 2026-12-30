@@ -261,67 +261,127 @@ pub struct QueryPreview {
     pub busy: bool,
 }
 
-#[derive(Debug, thiserror::Error)]
+/// Everything a command can fail with. The window gets the variant's name as
+/// `code` with its fields, to say it in the user's language (`src/i18n/ja.ts`),
+/// and the English text as `message`. A `detail` is text from DuckDB or the
+/// system, or about something that the window never sends; it stays as it is.
+#[derive(Debug, PartialEq, thiserror::Error, Serialize)]
+#[serde(
+    tag = "code",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum CsvError {
-    #[error("Tab not found: {0}")]
-    TabNotFound(String),
-    #[error("DuckDB error: {0}")]
-    DuckDbError(String),
-    #[error("Invalid query: {message}")]
-    QueryError { message: String },
-    #[error("Can't copy: {message}")]
-    CopyError { message: String },
-    #[error("Can't export: {message}")]
-    ExportError { message: String },
-    #[error("Query timed out after {0} ms")]
-    QueryTimeout(u64),
-}
+    #[error("Tab not found: {tab_id}")]
+    TabNotFound { tab_id: String },
+    #[error("DuckDB error: {detail}")]
+    DuckDb { detail: String },
+    #[error("Internal error: {detail}")]
+    Internal { detail: String },
+    #[error("Invalid request: {detail}")]
+    InvalidRequest { detail: String },
 
-impl From<CsvError> for String {
-    fn from(err: CsvError) -> String {
-        err.to_string()
-    }
-}
+    #[error("Cannot read file: {detail}")]
+    FileUnreadable {
+        reason: UnreadableReason,
+        detail: String,
+    },
+    #[error("DuckDB load error: {detail}")]
+    LoadFailed { detail: String },
+    #[error("Cannot write temp file: {detail}")]
+    TempFile { detail: String },
+    #[error("Can't start at line {line}: the file has {lines} line{}", if *lines == 1 { "" } else { "s" })]
+    NoSuchLine { line: usize, lines: usize },
 
-/// The one error shape that crosses IPC with a machine-readable
-/// discriminant. Scoped deliberately to `get_csv_data_range`: it's the only
-/// command whose failure must be distinguishable by the frontend (a dead
-/// session drives the tab's ⚠ icon, an ordinary tab-close race must not).
-/// Every other command still returns a bare `String`, because their
-/// frontend handlers render `err.message` directly and an object there
-/// would surface as "[object Object]".
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CommandError {
-    pub code: ErrorCode,
-    pub message: String,
+    #[error("Invalid query: {detail}")]
+    InvalidQuery { detail: String },
+    #[error("Invalid query: only one SQL statement is allowed (found {count} — check for a stray semicolon)")]
+    SeveralStatements { count: usize },
+    #[error("Invalid query: \"{name}\" is being read as a column name, not text — for a text value, use single quotes: '{name}'")]
+    TextInDoubleQuotes { name: String },
+    // DOUBLE rather than INT, which would round 1000.4 to 1000.
+    #[error("Invalid query: every column is read as text — to use one as a number, write ::DOUBLE after its name, for example: amount::DOUBLE > 1000")]
+    TextAsNumber,
+    #[error("Query timed out after {ms} ms")]
+    QueryTimeout { ms: u64 },
+
+    #[error("Can't copy: the rows changed while copying — select the cells again")]
+    CopyViewChanged,
+    #[error("Can't copy: {cells} cells are selected, but at most {max} can be copied at once — select fewer cells, or filter the rows first")]
+    CopyTooManyCells { cells: usize, max: usize },
+
+    #[error("Can't export: the rows changed meanwhile — export again")]
+    ExportViewChanged,
+    #[error("Can't export: some rows could not be read")]
+    ExportRowsMissing,
+    #[error("Can't export: the file could not be written ({detail})")]
+    ExportNotWritten { detail: String },
+    #[error("Can't export: this would make {count} files, but at most {max} are allowed — put more rows in each file")]
+    ExportTooManyFiles { count: usize, max: usize },
+    #[error("Can't export: {name} is open in a tab — choose another name")]
+    ExportFileOpen { name: String },
+    #[error("Can't export: {name} already exists — choose another name")]
+    ExportFileExists { name: String },
 }
 
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum ErrorCode {
-    TabNotFound,
-    Connection,
-    Internal,
+pub enum UnreadableReason {
+    NotFound,
+    PermissionDenied,
+    Other,
+}
+
+impl CsvError {
+    pub fn invalid_request(detail: impl Into<String>) -> Self {
+        CsvError::InvalidRequest {
+            detail: detail.into(),
+        }
+    }
+
+    pub fn unreadable(e: std::io::Error) -> Self {
+        CsvError::FileUnreadable {
+            reason: match e.kind() {
+                std::io::ErrorKind::NotFound => UnreadableReason::NotFound,
+                std::io::ErrorKind::PermissionDenied => UnreadableReason::PermissionDenied,
+                _ => UnreadableReason::Other,
+            },
+            detail: e.to_string(),
+        }
+    }
+}
+
+/// A `CsvError` on its way to the window.
+#[derive(Debug, Serialize)]
+pub struct CommandError {
+    #[serde(flatten)]
+    error: CsvError,
+    message: String,
 }
 
 impl From<CsvError> for CommandError {
-    fn from(err: CsvError) -> Self {
-        let code = match err {
-            CsvError::TabNotFound(_) => ErrorCode::TabNotFound,
-            CsvError::DuckDbError(_) | CsvError::QueryTimeout(_) => ErrorCode::Connection,
-            _ => ErrorCode::Internal,
-        };
+    fn from(error: CsvError) -> Self {
         CommandError {
-            message: err.to_string(),
-            code,
+            message: error.to_string(),
+            error,
+        }
+    }
+}
+
+/// A command's thread that ended early.
+impl From<tauri::Error> for CsvError {
+    fn from(e: tauri::Error) -> Self {
+        CsvError::Internal {
+            detail: e.to_string(),
         }
     }
 }
 
 impl From<duckdb::Error> for CsvError {
     fn from(e: duckdb::Error) -> Self {
-        CsvError::DuckDbError(strip_location_trailer(&e.to_string()))
+        CsvError::DuckDb {
+            detail: strip_location_trailer(&e.to_string()),
+        }
     }
 }
 
@@ -411,39 +471,26 @@ mod tests {
     }
 
     #[test]
-    fn command_error_maps_tab_not_found_to_its_own_code() {
-        let err = CommandError::from(CsvError::TabNotFound("abc".into()));
-        assert_eq!(err.code, ErrorCode::TabNotFound);
-        assert_eq!(err.message, "Tab not found: abc");
-    }
-
-    #[test]
-    fn command_error_maps_a_duckdb_error_to_connection() {
-        let err = CommandError::from(CsvError::DuckDbError("boom".into()));
-        assert_eq!(err.code, ErrorCode::Connection);
-    }
-
-    #[test]
-    fn command_error_maps_a_query_timeout_to_connection() {
-        let err = CommandError::from(CsvError::QueryTimeout(10_000));
-        assert_eq!(err.code, ErrorCode::Connection);
-    }
-
-    #[test]
-    fn command_error_maps_other_errors_to_internal() {
-        let err = CommandError::from(CsvError::QueryError {
-            message: "boom".into(),
-        });
-        assert_eq!(err.code, ErrorCode::Internal);
-    }
-
-    #[test]
-    fn command_error_serializes_to_the_wire_shape_the_frontend_string_matches() {
-        let err = CommandError::from(CsvError::TabNotFound("abc".into()));
-        let json = serde_json::to_string(&err).unwrap();
+    fn a_command_error_has_a_code_its_fields_and_an_english_message() {
+        let json = |err| serde_json::to_value(CommandError::from(err)).unwrap();
         assert_eq!(
-            json,
-            r#"{"code":"tabNotFound","message":"Tab not found: abc"}"#
+            json(CsvError::TabNotFound {
+                tab_id: "abc".into()
+            }),
+            serde_json::json!({
+                "code": "tabNotFound", "tabId": "abc", "message": "Tab not found: abc"
+            })
+        );
+        assert_eq!(
+            json(CsvError::unreadable(std::io::ErrorKind::NotFound.into())),
+            serde_json::json!({
+                "code": "fileUnreadable", "reason": "notFound", "detail": "entity not found",
+                "message": "Cannot read file: entity not found"
+            })
+        );
+        assert_eq!(
+            json(CsvError::TextAsNumber)["code"],
+            serde_json::json!("textAsNumber")
         );
     }
 }

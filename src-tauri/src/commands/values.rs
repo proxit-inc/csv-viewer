@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::{
     commands::{query::Watchdog, view},
     state::{DuckDBState, TabSession},
-    types::{ColumnValues, CsvError, ValueCount},
+    types::{ColumnValues, CommandError, CsvError, ValueCount},
 };
 
 /// Enough to choose from in a menu; an ID column would list every row.
@@ -19,12 +19,12 @@ pub async fn count_values(
     tab_id: String,
     column: String,
     state: tauri::State<'_, DuckDBState>,
-) -> Result<ColumnValues, String> {
+) -> Result<ColumnValues, CommandError> {
     let session: Arc<TabSession> = state.session(&tab_id)?;
     tauri::async_runtime::spawn_blocking(move || count(&session, &column, TIMEOUT_MS))
         .await
-        .map_err(|e| format!("internal task error: {e}"))?
-        .map_err(String::from)
+        .map_err(CsvError::from)?
+        .map_err(CommandError::from)
 }
 
 fn count(session: &TabSession, column: &str, timeout_ms: u64) -> Result<ColumnValues, CsvError> {
@@ -35,7 +35,7 @@ fn count(session: &TabSession, column: &str, timeout_ms: u64) -> Result<ColumnVa
     let result = count_in(&conn, &session.current_view().0, column);
     let timed_out = watchdog.stop();
     match result {
-        Err(_) if timed_out => Err(CsvError::QueryTimeout(timeout_ms)),
+        Err(_) if timed_out => Err(CsvError::QueryTimeout { ms: timeout_ms }),
         other => other,
     }
 }
@@ -49,9 +49,9 @@ fn count_in(
         .iter()
         .any(|c| c == column)
     {
-        return Err(CsvError::QueryError {
-            message: format!("unknown column: {column}"),
-        });
+        return Err(CsvError::invalid_request(format!(
+            "unknown column: {column}"
+        )));
     }
     // Positions rather than aliases, which a CSV column could share.
     let mut stmt = conn.prepare(&format!(
@@ -153,7 +153,7 @@ mod tests {
              SELECT range AS __row_id, md5(range::VARCHAR) AS id FROM range(3000000);",
         );
         let err = count(&s, "id", 20).unwrap_err();
-        assert!(matches!(err, CsvError::QueryTimeout(20)), "{err}");
+        assert!(matches!(err, CsvError::QueryTimeout { ms: 20 }), "{err}");
         let one: i64 = s
             .conn
             .lock()

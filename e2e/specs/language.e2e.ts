@@ -1,4 +1,5 @@
-import { $, expect } from "@wdio/globals";
+import { $, browser, expect } from "@wdio/globals";
+import type * as TauriMenu from "@tauri-apps/api/menu";
 import * as app from "../helpers";
 import { setLanguage } from "../language";
 
@@ -34,5 +35,58 @@ describe("language", () => {
 
     await app.applyWhere("city = 'Nowhere'");
     await expect($(".ag-overlay")).toHaveText("該当する行はありません");
+  });
+
+  it("L02 shows errors in Japanese", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    await app.openWhere();
+    await setLanguage("ja");
+    await app.applyWhere('city = "Tokyo"');
+    await app.expectText("文字を指定するときは、'Tokyo' のように半角の ' で囲んでください。");
+    await app.applyWhere("citty = 'Tokyo'");
+    await app.expectText("DuckDB のエラー：Binder Error: Referenced column");
+    await app.pickInDialog(app.fixture("no-such-file.csv"));
+    await button("開く").click();
+    await app.expectText("ファイルを開けませんでした：ファイルが見つかりません。");
+    await button("閉じる").click();
+  });
+
+  it("L03 changes the menu bar", async () => {
+    // The page can only get at the menu bar by putting up another one.
+    const menuTexts = () =>
+      browser.execute(async () => {
+        const { menu } = (window as unknown as { __TAURI__: { menu: typeof TauriMenu } }).__TAURI__;
+        const bar = (await (await menu.Menu.new({ items: [] })).setAsAppMenu())!;
+        await bar.setAsAppMenu();
+        const texts = async (items: Awaited<ReturnType<typeof bar.items>>): Promise<string[]> =>
+          (
+            await Promise.all(
+              items.map(async (item) => [
+                await item.text(),
+                ...("items" in item ? await texts(await item.items()) : []),
+              ]),
+            )
+          ).flat();
+        return texts(await bar.items());
+      });
+    expect(await menuTexts()).toEqual(
+      expect.arrayContaining(["File", "Open Recent", "Clear Menu", "Language", "日本語"]),
+    );
+    await setLanguage("ja");
+    const japanese = await menuTexts();
+    expect(japanese).toEqual(
+      expect.arrayContaining([
+        "CSV Viewer を終了",
+        "ファイル",
+        "最近使ったファイルを開く",
+        "メニューを消去",
+        "コピー",
+        "言語（Language）",
+        "macOS に合わせる",
+        "English",
+        "ヘルプ",
+      ]),
+    );
+    expect(japanese).not.toContain("File");
   });
 });

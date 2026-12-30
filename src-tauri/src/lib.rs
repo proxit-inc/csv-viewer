@@ -1,6 +1,7 @@
 mod commands;
 mod csv;
 mod language;
+mod menu;
 mod settings;
 mod sql;
 mod state;
@@ -55,7 +56,7 @@ pub fn run() {
         .setup(|app| {
             let settings = app.path().app_config_dir()?.join("settings.json");
             app.manage(SettingsStore::load(settings));
-            commands::open::set_up_menu(app.handle())?;
+            menu::refresh(app.handle());
 
             // WebKit stops rendering (and so scrolling) in a covered window, which
             // would make the suite depend on what else is on screen.
@@ -66,7 +67,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .on_menu_event(commands::open::on_menu_event)
+        .on_menu_event(menu::on_event)
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

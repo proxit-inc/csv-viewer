@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ColumnValues } from "../../types";
 import { ContextMenu } from "../ContextMenu";
-import { useText } from "../../i18n";
+import { errorText, useText } from "../../i18n";
 
 interface ValuesMenuProps {
   x: number;
@@ -23,7 +23,7 @@ export function ValuesMenu({ x, y, tabId, column, onSelect, onClose }: ValuesMen
     let cancelled = false;
     invoke<ColumnValues>("count_values", { tabId, column })
       .then((values) => !cancelled && setResult(values))
-      .catch((err) => !cancelled && setError(err instanceof Error ? err.message : String(err)));
+      .catch((err) => !cancelled && setError(errorText(err)));
     return () => {
       cancelled = true;
     };

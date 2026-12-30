@@ -79,7 +79,7 @@ mod tests {
     #[test]
     fn wrap_select_rejects_a_multi_statement_payload() {
         let err = wrap_select("csv_data) LIMIT 1; DROP TABLE csv_data; --", 100).unwrap_err();
-        assert!(matches!(err, CsvError::QueryError { .. }));
+        assert!(matches!(err, CsvError::InvalidQuery { .. }));
     }
 
     #[test]
@@ -93,6 +93,6 @@ mod tests {
     #[test]
     fn wrap_ctas_rejects_a_multi_statement_inner_query() {
         let err = wrap_ctas("csv_data) LIMIT 1; DROP TABLE csv_data; --").unwrap_err();
-        assert!(matches!(err, CsvError::QueryError { .. }));
+        assert!(matches!(err, CsvError::InvalidQuery { .. }));
     }
 }

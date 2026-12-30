@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { describeError } from "./backendError";
 import { en, type Text } from "./en";
 import { ja } from "./ja";
 
@@ -26,7 +27,10 @@ function subscribe(listener: () => void) {
 /** The texts in the current language, outside of rendering. */
 export const text = () => current;
 
-/** The same for a component, which renders again when the language changes. */
+/** What to show for `err`, whatever was thrown or a command was rejected with. */
+export const errorText = (err: unknown) => describeError(err, current.backendErrors);
+
+/** The same as `text` for a component, which renders again when the language changes. */
 export const useText = () => useSyncExternalStore(subscribe, text);
 
 /** Takes the language from the backend, and follows it from then on. */

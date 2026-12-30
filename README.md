@@ -32,6 +32,7 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 - **Export** — save what the grid shows to a new CSV or TSV file, as UTF-8, UTF-8 with BOM (for Excel) or Shift_JIS, in one file or several
 - **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
 - **Column resizing** — drag headers to resize, double-click to auto-fit
+- **English and Japanese** — follows the language of macOS; change it in **View → Language**
 - **Offline & private** — no network calls, no telemetry, no cloud; queries are read-only and cannot modify your CSV or reach any other file; an export always goes to a new file
 
 ---

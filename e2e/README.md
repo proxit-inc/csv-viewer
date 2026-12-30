@@ -27,6 +27,7 @@ in English, whatever the language of the Mac.
 | Unreadable file                                   | F11         |
 | Rows that do not fit the columns                  | F13         |
 | Language: Japanese and back, same view            | L01         |
+| Language: errors, menu bar                        | L02 L03     |
 | Window title                                      | F12         |
 | Switch tabs by click and `⌘1`–`⌘9`                | T01         |
 | Close tabs by button and `⌘W`, free the session   | T02         |

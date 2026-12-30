@@ -85,7 +85,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | Command | Purpose |
 |---|---|
 | `open_csv_file(path, tab_id, options?)` | Detect encoding/delimiter, unless `ReadOptions` set them (it also has `header` and `firstLine`; the lines above are cut off before anything else looks at the text). Where the detection is in doubt, the default encoding from `settings.json` is used → load into DuckDB → lock the connection down (`enable_external_access=false`, `lock_configuration=true`) → return `FileMetadata` (including `encoding_confident`) |
-| `get_csv_data_range(tab_id, start_row, end_row, generation)` | Page the tab's *current view* (`csv_data` or `csv_result`) ordered by its ordinal column → return `DataRange` (rows, `generation`, original `row_ids` when the view still carries them). A stale request `generation` is ignored, not an error — the frontend discards mismatched responses. The only command whose error crosses IPC as a discriminated `CommandError { code, message }` rather than a bare string — `code` is `tabNotFound` (an ordinary close/switch race, not shown to the user) or `connection`/`internal` (drives the tab's ⚠ icon) |
+| `get_csv_data_range(tab_id, start_row, end_row, generation)` | Page the tab's *current view* (`csv_data` or `csv_result`) ordered by its ordinal column → return `DataRange` (rows, `generation`, original `row_ids` when the view still carries them). A stale request `generation` is ignored, not an error — the frontend discards mismatched responses. Its error drives the tab's ⚠ icon, except for `tabNotFound` (an ordinary close/switch race) |
 | `copy_cells(tab_id, request)` | Build the selected cells of the current view as clipboard text (TSV with or without headers, or a Markdown table; capped at 1,000,000 cells). Unlike paging, a stale `generation` is an error, because row and column numbers mean something else in another view |
 | `export_csv(tab_id, request, on_progress)` | Write the current view to a new CSV/TSV file in the requested encoding, quoting, line ending, column range and rows per file, reporting progress over a channel. Reads 10,000 rows at a time so that the connection stays free, writes to temporary files and renames them at the end. Refuses a file that is open in a tab. Characters Shift_JIS doesn't have are reported (`unmappable`) and nothing is written, unless `replaceUnmappable` is set |
 | `cancel_export()` | Stop the running export; there is only ever one, as its dialog is modal |
@@ -113,7 +113,7 @@ AG-Grid Infinite Row Model drives all data fetching. `src/components/DataGrid/da
 
 ### Languages
 
-Every text of the window is in `src/i18n/en.ts`, and `ja.ts` has the same keys (`tsc` fails on a missing one). Components read them with `useText()`, other code with `text()`; never write a text into a component. Messages that come from the backend are still in English. Unit tests and E2E specs run in English (`e2e/language.ts`).
+Every text of the window is in `src/i18n/en.ts`, and `ja.ts` has the same keys (`tsc` fails on a missing one). Components read them with `useText()`, other code with `text()`; never write a text into a component. A failed command is rejected with `CsvError` (`types.rs`) as `{ code, …fields, message }`: `message` is the English text, and `ja.ts` has a text per `code` (add the variant to `i18n/backendError.ts` too). Show it with `errorText(err)`. What DuckDB and the system say stays in English. The menu bar (`menu.rs`) has its texts in Rust and is built again when the language changes. Unit tests and E2E specs run in English (`e2e/language.ts`).
 
 ### Frontend Directory Layout
 
@@ -144,7 +144,7 @@ src/
 │   └── StatusBar.tsx
 ├── hooks/{useFileOpen,useOpenRequests,useRecentFiles,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
 ├── store/appReducer.ts
-├── i18n/{index,en,ja}.ts          # texts of the window, useText()
+├── i18n/{index,en,ja,backendError}.ts  # texts of the window, useText(), errorText()
 └── types/index.ts
 ```
 
@@ -153,13 +153,14 @@ src/
 ```
 src-tauri/src/
 ├── main.rs / lib.rs
-├── language.rs      # language of the window: settings, otherwise macOS
+├── language.rs      # language of the app: settings, otherwise macOS
+├── menu.rs          # menu bar, with Open Recent and Language
 ├── settings.rs      # settings.json in the app config folder (recent files, default encoding, language)
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
 ├── commands/
 │   ├── {mod,file,data,copy,diagnose,export,search,values}.rs
-│   ├── open.rs      # files opened from Finder/Dock, File > Open Recent menu
+│   ├── open.rs      # files opened from Finder/Dock, recent files
 │   ├── query.rs     # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs      # csv_data / csv_result table + internal column-name rules
 ├── sql/{mod,validate,wrap}.rs   # single-statement gate + CTAS/SELECT wrapping
