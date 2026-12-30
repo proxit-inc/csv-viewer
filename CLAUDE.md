@@ -91,6 +91,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `cancel_export()` | Stop the running export; there is only ever one, as its dialog is modal |
 | `search_csv(tab_id, query)` | Text search over the current view (capped at 10,000 hits) → return `SearchResponse` |
 | `count_values(tab_id, column)` | The 200 most frequent values of a column in the current view, with row counts and the number of different values (5 s timeout). Empty and NULL count as one value, `""` |
+| `diagnose(tab_id)` | Look through `csv_data` for quotes that are not closed (found by `csv/quotes.rs` at load), unreadable characters, and values that Excel changes on opening the file. Called after the file is shown; runs on a connection of its own, with a 10 s timeout after which it returns what it has |
 | `apply_query(tab_id, request)` | Run a `where` predicate (+ optional sort) or a `sql` SELECT against the current view, materialize it as `csv_result` via CTAS, bump `generation` → return `QueryOutcome` |
 | `preview_query(tab_id, request, request_id)` | Same query, run read-only (`SELECT … LIMIT 100` inside a rolled-back transaction) for the live preview panel → return `QueryPreview` |
 | `clear_query(tab_id)` | Drop `csv_result`, revert the view to `csv_data`, bump `generation` |
@@ -121,7 +122,7 @@ src/
 │   ├── NoticeBar.tsx              # shared warning/error banner shell (tone + dismiss)
 │   ├── EncodingNotice.tsx         # low-confidence encoding warning + "Reopen as" picker
 │   ├── LargeFileNotice.tsx        # large-row-count warning + Close file
-│   ├── SkippedRowsNotice.tsx      # rows that don't fit the columns
+│   ├── DiagnosisNotice.tsx        # skipped rows, broken quotes, values Excel would change
 │   ├── SearchBar.tsx              # text/where/sql mode switch, shown only when ⌘F active
 │   ├── SqlEditor.tsx              # CodeMirror 6, lazy-loaded on first sql-mode open
 │   ├── QueryPreviewPanel.tsx      # ≤100-row live preview under the editor
@@ -150,12 +151,12 @@ src-tauri/src/
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
 ├── commands/
-│   ├── {mod,file,data,copy,export,search,values}.rs
+│   ├── {mod,file,data,copy,diagnose,export,search,values}.rs
 │   ├── open.rs      # files opened from Finder/Dock, File > Open Recent menu
 │   ├── query.rs     # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs      # csv_data / csv_result table + internal column-name rules
 ├── sql/{mod,validate,wrap}.rs   # single-statement gate + CTAS/SELECT wrapping
-└── csv/{mod,encoding,delimiter}.rs
+└── csv/{mod,encoding,delimiter,quotes}.rs
 ```
 
 ## Key Technical Decisions

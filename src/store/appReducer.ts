@@ -4,7 +4,7 @@ import { MAX_QUERY_HISTORY } from "../types";
 export const NO_NOTICES_DISMISSED: CsvTab["dismissedNotices"] = {
   encoding: false,
   largeRows: false,
-  skippedRows: false,
+  diagnosis: false,
   firstLine: false,
 };
 
@@ -55,6 +55,17 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         ...state,
         tabs: state.tabs.map((t): CsvTab =>
           t.id === tabId ? { ...t, metadata, isLoading: false } : t,
+        ),
+      };
+    }
+
+    case "TAB_DIAGNOSED": {
+      const { tabId, metadata, diagnosis } = action.payload;
+      return {
+        ...state,
+        tabs: state.tabs.map((t): CsvTab =>
+          // The tab may have been reloaded since.
+          t.id === tabId && t.metadata === metadata ? { ...t, diagnosis } : t,
         ),
       };
     }
@@ -339,6 +350,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 ...t,
                 isLoading: true,
                 metadata: null,
+                diagnosis: null,
                 generation: 0,
                 resultView: null,
                 preview: null,

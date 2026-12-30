@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { NO_NOTICES_DISMISSED } from "../store/appReducer";
 import { DEFAULT_READ_OPTIONS } from "../types";
-import type { FileMetadata, AppAction, CsvTab, ReadOptions } from "../types";
+import type { Diagnosis, FileMetadata, AppAction, CsvTab, ReadOptions } from "../types";
 
 // Finder and the file picker can spell the same accented or Japanese name with
 // different code points.
@@ -44,6 +44,7 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] 
           filePath: path,
           filename: path.split("/").pop() ?? "file.csv",
           metadata: null,
+          diagnosis: null,
           isLoading: true,
           scrollOffset: 0,
           searchQuery: "",
@@ -73,6 +74,13 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] 
         options: reloadWith,
       });
       dispatch({ type: "TAB_METADATA_LOADED", payload: { tabId, metadata } });
+      // Not awaited, and only logged when it fails: the file can be used
+      // without it, and the tab may have been closed meanwhile.
+      invoke<Diagnosis>("diagnose", { tabId })
+        .then((diagnosis) =>
+          dispatch({ type: "TAB_DIAGNOSED", payload: { tabId, metadata, diagnosis } }),
+        )
+        .catch((err) => console.error("Failed to check the data:", err));
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error("Failed to open file:", msg);

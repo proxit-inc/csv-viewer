@@ -1,5 +1,6 @@
 pub mod copy;
 pub mod data;
+pub mod diagnose;
 pub mod export;
 pub mod file;
 pub mod open;
