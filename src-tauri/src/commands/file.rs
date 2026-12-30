@@ -1,33 +1,121 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use duckdb::Connection;
+use encoding_rs::Encoding;
+use tauri::Manager;
 
 use crate::{
     commands::view,
     csv::{delimiter::detect_delimiter, encoding::detect_encoding},
+    settings::SettingsStore,
     state::{DuckDBState, TabSession},
-    types::FileMetadata,
+    types::{CsvError, FileMetadata, ReadOptions},
 };
 
-/// Resolves the encoding to load with: an explicit override wins outright
-/// (the user picked it, so it's confident by definition), falling back to
-/// automatic detection otherwise. Returns `Err` for a label that doesn't map
-/// to any known encoding (`encoding_rs::Encoding::for_label` uses the WHATWG
-/// label registry, so this rejects typos/unsupported names up front rather
-/// than surfacing a confusing failure later in the load).
-fn resolve_encoding(
-    raw: &[u8],
-    encoding_override: Option<&str>,
-) -> Result<(&'static encoding_rs::Encoding, bool), String> {
-    match encoding_override {
-        Some(label) => encoding_rs::Encoding::for_label(label.as_bytes())
-            .map(|enc| (enc, true))
-            .ok_or_else(|| format!("Unknown encoding: {}", label)),
-        None => {
-            let detection = detect_encoding(raw);
-            Ok((detection.encoding, detection.confident))
+struct Decoded<'a> {
+    text: Cow<'a, str>,
+    encoding: &'static Encoding,
+    /// False when the text may be garbled; drives the encoding notice.
+    confident: bool,
+    had_errors: bool,
+}
+
+/// Decodes with the encoding the user chose, or else the detected one. Where
+/// the detection is in doubt, `fallback` (the user's default) is used instead.
+/// `Err` for a label outside the WHATWG registry.
+fn decode<'a>(
+    raw: &'a [u8],
+    chosen: Option<&str>,
+    fallback: Option<&'static Encoding>,
+) -> Result<Decoded<'a>, String> {
+    if let Some(label) = chosen {
+        let encoding = Encoding::for_label(label.as_bytes())
+            .ok_or_else(|| format!("Unknown encoding: {label}"))?;
+        let (text, _, had_errors) = encoding.decode(raw);
+        // Errors here mean that the file isn't in that encoding, but the user
+        // asked to see it that way.
+        return Ok(Decoded {
+            text,
+            encoding,
+            confident: true,
+            had_errors,
+        });
+    }
+
+    let detection = detect_encoding(raw);
+    let encoding = match fallback {
+        Some(fallback) if !detection.confident => fallback,
+        _ => detection.encoding,
+    };
+    let (text, _, had_errors) = encoding.decode(raw);
+    // Detection only samples the start of the file. Errors further on prove a
+    // confident guess wrong, typically when the start is plain ASCII.
+    if detection.confident && had_errors {
+        if let Some(fallback) = fallback {
+            let (text, _, had_errors) = fallback.decode(raw);
+            if !had_errors {
+                return Ok(Decoded {
+                    text,
+                    encoding: fallback,
+                    confident: false,
+                    had_errors,
+                });
+            }
         }
     }
+    Ok(Decoded {
+        text,
+        encoding,
+        confident: detection.confident && !had_errors,
+        had_errors,
+    })
+}
+
+/// `text` from its `first_line`th line on (from 1), counting the lines as a
+/// text editor does, not as records.
+fn from_line(text: &str, first_line: usize) -> Result<&str, String> {
+    let bytes = text.as_bytes();
+    let mut line = 1;
+    let mut start = 0;
+    while line < first_line {
+        let Some(end) = bytes[start..]
+            .iter()
+            .position(|b| matches!(b, b'\n' | b'\r'))
+        else {
+            break;
+        };
+        start += end + 1;
+        if bytes[start - 1] == b'\r' && bytes.get(start) == Some(&b'\n') {
+            start += 1;
+        }
+        line += 1;
+    }
+    if start == bytes.len() && line > 1 {
+        line -= 1;
+    }
+    if line < first_line {
+        return Err(format!(
+            "Can't start at line {first_line}: the file has {line} line{}",
+            if line == 1 { "" } else { "s" }
+        ));
+    }
+    Ok(&text[start..])
+}
+
+/// DuckDB numbers the columns of a file without a header from 0, padded to
+/// the same length: `column00`. Counting from 1 matches the "#" column.
+fn number_columns_from_one(conn: &Connection) -> Result<(), CsvError> {
+    let names = view::display_columns(conn, view::BASE_TABLE)?;
+    // Backwards, so that a new name is never still taken.
+    for (i, name) in names.iter().enumerate().rev() {
+        conn.execute_batch(&format!(
+            "ALTER TABLE csv_data RENAME COLUMN \"{}\" TO \"column{}\"",
+            view::quote_ident(name),
+            i + 1
+        ))?;
+    }
+    Ok(())
 }
 
 const DELIMITER_SAMPLE_BYTES: usize = 8_192;
@@ -82,30 +170,44 @@ impl Drop for TempFile {
     }
 }
 
+/// `load_csv_with` for tests that don't need the other options.
+#[cfg(test)]
 pub(crate) fn load_csv(
     path: &str,
-    encoding_override: Option<&str>,
+    encoding: Option<&str>,
+) -> Result<(Connection, FileMetadata), String> {
+    let options = ReadOptions {
+        encoding: encoding.map(str::to_string),
+        ..Default::default()
+    };
+    load_csv_with(path, &options, None)
+}
+
+fn load_csv_with(
+    path: &str,
+    options: &ReadOptions,
+    fallback: Option<&'static Encoding>,
 ) -> Result<(Connection, FileMetadata), String> {
     let path = path.to_string();
     // Reject paths containing null bytes to prevent injection.
     if path.contains('\0') {
         return Err("Invalid file path: contains null byte".into());
     }
+    if let Some(c @ ('"' | '\n' | '\r')) = options.delimiter {
+        return Err(format!("{c:?} can't be a delimiter"));
+    }
 
     let raw = std::fs::read(&path).map_err(|e| format!("Cannot read file: {}", e))?;
 
-    let (encoding, mut confident) = resolve_encoding(&raw, encoding_override)?;
-    let (decoded, _, had_errors) = encoding.decode(&raw);
-    // Detection only samples the first ENCODING_SAMPLE_BYTES; `decode` covers
-    // the whole file, so a replacement-character substitution past that
-    // sample is evidence the guess was wrong even when chardetng itself
-    // reported confidence. Doesn't apply to an explicit override — the user
-    // chose it deliberately, and had_errors there just means the file
-    // genuinely isn't in that encoding (see the temp-file condition below,
-    // which still loads the lossily-decoded text rather than erroring).
-    if encoding_override.is_none() && had_errors {
-        confident = false;
-    }
+    let Decoded {
+        text,
+        encoding,
+        confident,
+        had_errors,
+    } = decode(&raw, options.encoding.as_deref(), fallback)?;
+    // Cut off here rather than with DuckDB's `skip`, so that the lines left
+    // out don't take part in detecting the delimiter either.
+    let decoded = from_line(&text, options.first_line)?;
 
     // Truncate the delimiter sample at a UTF-8 char boundary. `decoded.len()` is a
     // byte length, so a raw `&decoded[..DELIMITER_SAMPLE_BYTES]` slice panics when
@@ -116,7 +218,9 @@ pub(crate) fn load_csv(
     while !decoded.is_char_boundary(sample_len) {
         sample_len -= 1;
     }
-    let delimiter = detect_delimiter(&decoded[..sample_len]);
+    let delimiter = options
+        .delimiter
+        .unwrap_or_else(|| detect_delimiter(&decoded[..sample_len]));
 
     // DuckDB's read_csv_auto assumes UTF-8. For non-UTF-8 source files, write the
     // already-decoded text to a UTF-8 temp file and load from that instead of the
@@ -126,7 +230,7 @@ pub(crate) fn load_csv(
     // this, DuckDB would read the raw, invalid bytes directly and fail with a
     // low-level "Invalid unicode" error instead of loading the lossily-decoded
     // (U+FFFD-substituted) text the user asked to see.
-    let temp_file = if encoding != encoding_rs::UTF_8 || had_errors {
+    let temp_file = if encoding != encoding_rs::UTF_8 || had_errors || options.first_line > 1 {
         let temp_path =
             std::env::temp_dir().join(format!("csv-viewer-{}.csv", uuid::Uuid::new_v4()));
         std::fs::write(&temp_path, decoded.as_bytes())
@@ -144,6 +248,7 @@ pub(crate) fn load_csv(
 
     let delim_str = match delimiter {
         '\t' => "\\t".to_string(),
+        '\'' => "''".to_string(),
         c => c.to_string(),
     };
 
@@ -157,19 +262,26 @@ pub(crate) fn load_csv(
     conn.execute_batch(&format!(
         "CREATE TABLE csv_data AS \
          SELECT (row_number() OVER () - 1) AS __row_id, * \
-         FROM read_csv_auto('{}', delim='{}', header=true, ignore_errors=true, \
+         FROM read_csv_auto('{}', delim='{}', header={}, ignore_errors=true, \
          store_rejects=true, all_varchar=true)",
-        escaped_path, delim_str
+        escaped_path, delim_str, options.header
     ))
     .map_err(|e| format!("DuckDB load error: {}", e))?;
+
+    if !options.header {
+        number_columns_from_one(&conn).map_err(|e| e.to_string())?;
+    }
 
     let content = if temp_file.is_some() {
         decoded.as_bytes()
     } else {
         &raw
     };
-    let (skipped_rows, skipped_lines) =
+    let (skipped_rows, mut skipped_lines) =
         take_skipped_rows(&conn, content).map_err(|e| format!("DuckDB load error: {}", e))?;
+    for line in &mut skipped_lines {
+        *line += options.first_line.saturating_sub(1);
+    }
 
     drop(temp_file);
 
@@ -227,11 +339,16 @@ pub(crate) fn load_csv(
 pub fn open_csv_file(
     path: String,
     tab_id: String,
-    encoding: Option<String>,
+    options: Option<ReadOptions>,
     app: tauri::AppHandle,
     state: tauri::State<'_, DuckDBState>,
 ) -> Result<FileMetadata, String> {
-    let (conn, metadata) = load_csv(&path, encoding.as_deref())
+    let fallback = app
+        .state::<SettingsStore>()
+        .get()
+        .default_encoding
+        .and_then(|label| Encoding::for_label(label.as_bytes()));
+    let (conn, metadata) = load_csv_with(&path, &options.unwrap_or_default(), fallback)
         .inspect_err(|_| super::open::file_failed(&app, &path))?;
     super::open::file_opened(&app, &path);
 
@@ -359,6 +476,140 @@ mod tests {
             .query_row("SELECT city FROM csv_data LIMIT 1", [], |r| r.get(0))
             .expect("should read decoded city column");
         assert!(["東京", "大阪", "名古屋", "福岡", "札幌"].contains(&city.as_str()));
+    }
+
+    fn load_with(
+        content: &[u8],
+        options: ReadOptions,
+    ) -> Result<(Connection, FileMetadata), String> {
+        let file = TempFile(
+            std::env::temp_dir().join(format!("csv-viewer-test-{}.csv", uuid::Uuid::new_v4())),
+        );
+        std::fs::write(&file.0, content).unwrap();
+        load_csv_with(file.0.to_str().unwrap(), &options, None)
+    }
+
+    fn first_row(conn: &Connection) -> Vec<String> {
+        let columns = view::display_columns(conn, view::BASE_TABLE).unwrap().len();
+        conn.query_row(
+            "SELECT * EXCLUDE (__row_id) FROM csv_data ORDER BY __row_id",
+            [],
+            |r| (0..columns).map(|i| r.get(i)).collect(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn without_a_header_the_first_line_is_data_and_columns_are_numbered() {
+        for columns in [1, 2, 10, 11, 101] {
+            let line = |row: usize| {
+                let cells: Vec<String> = (1..=columns).map(|c| format!("r{row}c{c}")).collect();
+                cells.join(",") + "\n"
+            };
+            let content = line(1) + &line(2);
+            let options = ReadOptions {
+                header: false,
+                ..Default::default()
+            };
+            let (conn, metadata) = load_with(content.as_bytes(), options).unwrap();
+            assert_eq!(metadata.total_rows, 2);
+            let names: Vec<String> = (1..=columns).map(|c| format!("column{c}")).collect();
+            assert_eq!(metadata.headers, names);
+            let last = first_row(&conn).pop().unwrap();
+            assert_eq!(last, format!("r1c{columns}"));
+        }
+    }
+
+    #[test]
+    fn starts_at_the_chosen_line_and_ignores_what_is_above() {
+        // The lines above would make both the delimiter and the columns wrong.
+        for eol in ["\n", "\r\n"] {
+            let content = [
+                "売上;2026;年度",
+                "\"unclosed",
+                "id,name",
+                "1,東京",
+                "2,x,EXTRA",
+                "",
+            ];
+            for encoding in [encoding_rs::UTF_8, encoding_rs::SHIFT_JIS] {
+                let bytes = encoding.encode(&content.join(eol)).0.into_owned();
+                let options = ReadOptions {
+                    first_line: 3,
+                    encoding: Some(encoding.name().to_string()),
+                    ..Default::default()
+                };
+                let (conn, metadata) = load_with(&bytes, options).unwrap();
+                assert_eq!(metadata.headers, ["id", "name"]);
+                assert_eq!(metadata.delimiter, ",");
+                assert_eq!(first_row(&conn), ["1", "東京"]);
+                // Numbered as in the file, not as in the part that was read.
+                assert_eq!(metadata.skipped_lines, [5]);
+            }
+        }
+    }
+
+    #[test]
+    fn from_line_counts_every_kind_of_line_ending() {
+        for text in ["a\nb\nc", "a\r\nb\r\nc", "a\rb\rc", "a\r\nb\nc"] {
+            assert_eq!(from_line(text, 1), Ok(text));
+            assert_eq!(from_line(text, 3), Ok("c"));
+        }
+        assert_eq!(from_line("a\n\nc", 2), Ok("\nc"));
+        for text in ["a\nb", "a\nb\n"] {
+            let err = from_line(text, 3).unwrap_err();
+            assert_eq!(err, "Can't start at line 3: the file has 2 lines");
+        }
+        assert_eq!(from_line("", 1), Ok(""));
+        assert!(from_line("", 2).is_err());
+    }
+
+    #[test]
+    fn reads_with_the_chosen_delimiter() {
+        for delimiter in ['|', ' ', ':', '\'', '\\', '、', '\t'] {
+            let content = format!("a,x{delimiter}b\n1,5{delimiter}2\n");
+            let options = ReadOptions {
+                delimiter: Some(delimiter),
+                ..Default::default()
+            };
+            let (conn, metadata) = load_with(content.as_bytes(), options).unwrap();
+            assert_eq!(metadata.headers, ["a,x", "b"], "{delimiter:?}");
+            assert_eq!(first_row(&conn), ["1,5", "2"], "{delimiter:?}");
+            assert_eq!(metadata.delimiter, delimiter.to_string());
+        }
+        for delimiter in ['"', '\n', '\r'] {
+            let options = ReadOptions {
+                delimiter: Some(delimiter),
+                ..Default::default()
+            };
+            assert!(load_with(b"a,b\n", options).is_err());
+        }
+    }
+
+    #[test]
+    fn the_default_encoding_is_used_only_when_the_detection_is_in_doubt() {
+        let sjis = Some(encoding_rs::SHIFT_JIS);
+        let mut late = b"id,name\n".to_vec();
+        late.extend(b"1,ascii only\n".repeat(2_000));
+        late.extend_from_slice(&encoding_rs::SHIFT_JIS.encode("2,東京\n").0);
+        let decoded = decode(&late, None, sjis).unwrap();
+        assert_eq!(decoded.encoding, encoding_rs::SHIFT_JIS);
+        assert!(decoded.text.ends_with("東京\n") && !decoded.confident);
+        assert_eq!(
+            decode(&late, None, None).unwrap().encoding,
+            encoding_rs::UTF_8
+        );
+
+        let unknown = b"caf\xe9,S\xe3o Paulo,Z\xfcrich\n".repeat(200);
+        let latin = Some(encoding_rs::WINDOWS_1252);
+        let decoded = decode(&unknown, None, latin).unwrap();
+        assert!(decoded.text.starts_with("café,São Paulo") && !decoded.confident);
+
+        let certain = "id,都市\n1,東京\n".as_bytes();
+        let decoded = decode(certain, None, sjis).unwrap();
+        assert!(decoded.encoding == encoding_rs::UTF_8 && decoded.confident);
+        let chosen = decode(&late, Some("euc-jp"), sjis).unwrap();
+        assert_eq!(chosen.encoding, encoding_rs::EUC_JP);
     }
 
     #[test]

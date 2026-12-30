@@ -1,6 +1,13 @@
 import type { AppState, AppAction, CsvTab } from "../types";
 import { MAX_QUERY_HISTORY } from "../types";
 
+export const NO_NOTICES_DISMISSED: CsvTab["dismissedNotices"] = {
+  encoding: false,
+  largeRows: false,
+  skippedRows: false,
+  firstLine: false,
+};
+
 export const initialState: AppState = {
   tabs: [],
   activeTabId: null,
@@ -319,7 +326,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     }
 
     case "TAB_RELOAD_START": {
-      const { tabId, encoding } = action.payload;
+      const { tabId, options } = action.payload;
       // The backend creates a brand-new session at generation 0 with no
       // ResultView, so every field derived from the old session must reset
       // too — otherwise datasource.ts's generation check discards every
@@ -343,13 +350,19 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 sort: [],
                 scrollOffset: 0,
                 connectionError: null,
-                encodingOverride: encoding,
-                dismissedNotices: { encoding: false, largeRows: false, skippedRows: false },
+                readOptions: options,
+                dismissedNotices: NO_NOTICES_DISMISSED,
               }
             : t,
         ),
       };
     }
+
+    case "TAB_RELOAD_FAILED":
+      return {
+        ...state,
+        tabs: state.tabs.map((t): CsvTab => (t.id === action.payload.id ? action.payload : t)),
+      };
 
     case "NOTICE_DISMISS": {
       const { tabId, notice } = action.payload;

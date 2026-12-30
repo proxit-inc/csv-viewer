@@ -12,6 +12,9 @@ const MAX_RECENT_FILES: usize = 10;
 pub struct Settings {
     /// Paths only, most recent first. Never any file content.
     pub recent_files: Vec<String>,
+    /// Label of the encoding to read a file with when the detection is in
+    /// doubt. UTF-8 when missing.
+    pub default_encoding: Option<String>,
 }
 
 impl Settings {
@@ -116,10 +119,10 @@ mod tests {
         let store = SettingsStore::load(dir.file());
         assert!(store.update(|s| s.add_recent_file("/tmp/売上.csv")));
         assert!(!store.update(|s| s.remove_recent_file("/other.csv")));
-        assert_eq!(
-            SettingsStore::load(dir.file()).get().recent_files,
-            ["/tmp/売上.csv"]
-        );
+        store.update(|s| s.default_encoding = Some("shift_jis".into()));
+        let settings = SettingsStore::load(dir.file()).get();
+        assert_eq!(settings.recent_files, ["/tmp/売上.csv"]);
+        assert_eq!(settings.default_encoding.as_deref(), Some("shift_jis"));
     }
 
     #[test]

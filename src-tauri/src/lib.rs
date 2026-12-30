@@ -36,6 +36,8 @@ pub fn run() {
             commands::file::close_tab,
             commands::open::take_pending_files,
             commands::open::get_recent_files,
+            commands::open::get_default_encoding,
+            commands::open::set_default_encoding,
             commands::data::get_csv_data_range,
             commands::copy::copy_cells,
             commands::export::export_csv,

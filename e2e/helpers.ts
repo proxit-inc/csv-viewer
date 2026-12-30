@@ -164,6 +164,18 @@ export const pageHas = (text: string) =>
 export const expectText = (text: string, timeout?: number) =>
   eventually(() => pageHas(text), true, timeout);
 
+/** Picks an option of a dialog's <select>, by its label. */
+export const choose = (label: string, value: string) =>
+  browser.execute(
+    (l, v) => {
+      const el = document.querySelector<HTMLSelectElement>(`dialog select[aria-label="${l}"]`)!;
+      el.value = v;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+    label,
+    value,
+  );
+
 /** Picks a <select> option; the embedded driver's option click has no effect. */
 export const select = (value: string) =>
   browser.execute((v) => {

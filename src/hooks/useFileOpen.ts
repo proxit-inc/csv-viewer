@@ -1,12 +1,9 @@
 import { useEffect, useRef } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import type { FileMetadata, AppAction, CsvTab } from "../types";
-
-interface OpenFileOptions {
-  encoding?: string;
-  reload?: boolean;
-}
+import { NO_NOTICES_DISMISSED } from "../store/appReducer";
+import { DEFAULT_READ_OPTIONS } from "../types";
+import type { FileMetadata, AppAction, CsvTab, ReadOptions } from "../types";
 
 // Finder and the file picker can spell the same accented or Japanese name with
 // different code points.
@@ -18,7 +15,7 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] 
     tabsRef.current = tabs;
   });
 
-  const openFile = async (tabId: string, forcePath?: string, opts?: OpenFileOptions) => {
+  const openFile = async (tabId: string, forcePath?: string, reloadWith?: ReadOptions) => {
     let path: string | null = forcePath ?? null;
 
     if (!path) {
@@ -32,16 +29,13 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] 
 
     const filePath = path;
     const existing = tabsRef.current.find((t) => isSamePath(t.filePath, filePath));
-    if (existing && !opts?.reload) {
+    if (existing && !reloadWith) {
       dispatch({ type: "TAB_SWITCH", payload: { tabId: existing.id } });
       return;
     }
 
-    if (opts?.reload) {
-      dispatch({
-        type: "TAB_RELOAD_START",
-        payload: { tabId, encoding: opts.encoding ?? null },
-      });
+    if (reloadWith) {
+      dispatch({ type: "TAB_RELOAD_START", payload: { tabId, options: reloadWith } });
     } else {
       dispatch({
         type: "TAB_ADD",
@@ -66,8 +60,8 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] 
           sort: [],
           queryHistory: { where: [], sql: [] },
           connectionError: null,
-          encodingOverride: null,
-          dismissedNotices: { encoding: false, largeRows: false, skippedRows: false },
+          readOptions: DEFAULT_READ_OPTIONS,
+          dismissedNotices: NO_NOTICES_DISMISSED,
         },
       });
     }
@@ -76,20 +70,18 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] 
       const metadata = await invoke<FileMetadata>("open_csv_file", {
         path,
         tabId,
-        encoding: opts?.encoding,
+        options: reloadWith,
       });
       dispatch({ type: "TAB_METADATA_LOADED", payload: { tabId, metadata } });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error("Failed to open file:", msg);
-      dispatch({ type: "TAB_CLOSE", payload: { tabId } });
-      // A failed reload leaves no backend session behind for open_csv_file to
-      // have inserted (it only inserts on success), but a *previous*
-      // successful load's session is still alive — close_tab frees it. Also
-      // safe (and a no-op backend-side) on a failed initial open, where no
-      // session was ever created.
-      if (opts?.reload) invoke("close_tab", { tabId }).catch(console.error);
-      dispatch({ type: "SET_ERROR", payload: `Failed to open file: ${msg}` });
+      if (reloadWith && existing) dispatch({ type: "TAB_RELOAD_FAILED", payload: existing });
+      else dispatch({ type: "TAB_CLOSE", payload: { tabId } });
+      dispatch({
+        type: "SET_ERROR",
+        payload: `Failed to ${reloadWith ? "reload" : "open"} file: ${msg}`,
+      });
     }
   };
 

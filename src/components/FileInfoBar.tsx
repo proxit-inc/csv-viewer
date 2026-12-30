@@ -1,4 +1,5 @@
-import type { FileMetadata } from "../types";
+import { DELIMITER_NAMES } from "../types";
+import type { FileMetadata, ReadOptions } from "../types";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -6,18 +7,13 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function delimLabel(delim: string): string {
-  if (delim === ",") return "Comma (,)";
-  if (delim === "\t") return "Tab";
-  if (delim === ";") return "Semicolon (;)";
-  return delim;
-}
-
 interface FileInfoBarProps {
   metadata: FileMetadata;
+  readOptions: ReadOptions;
+  onReadOptions: () => void;
 }
 
-export function FileInfoBar({ metadata }: FileInfoBarProps) {
+export function FileInfoBar({ metadata, readOptions, onReadOptions }: FileInfoBarProps) {
   return (
     <div
       className="flex items-center gap-3 px-3 border-b text-xs overflow-x-auto"
@@ -40,9 +36,22 @@ export function FileInfoBar({ metadata }: FileInfoBarProps) {
       <Sep />
       <span>{metadata.encoding}</span>
       <Sep />
-      <span>{delimLabel(metadata.delimiter)}</span>
+      <span>{DELIMITER_NAMES[metadata.delimiter] ?? metadata.delimiter}</span>
       <Sep />
       <span>{formatBytes(metadata.fileSize)}</span>
+      {!readOptions.header && (
+        <>
+          <Sep />
+          <span>No header</span>
+        </>
+      )}
+      <button
+        onClick={onReadOptions}
+        className="ml-auto underline"
+        title="Encoding, delimiter, header and first line of this file"
+      >
+        Reading options…
+      </button>
     </div>
   );
 }

@@ -9,19 +9,8 @@ import * as app from "../helpers";
 async function openExport(choices: Record<string, string> = {}) {
   await app.toolbar("Export").click();
   await expect($("dialog")).toBeDisplayed();
-  for (const [label, value] of Object.entries(choices)) await choose(label, value);
+  for (const [label, value] of Object.entries(choices)) await app.choose(label, value);
 }
-/** By script: the embedded driver's option click has no effect. */
-const choose = (label: string, value: string) =>
-  browser.execute(
-    (l, v) => {
-      const el = document.querySelector<HTMLSelectElement>(`dialog select[aria-label="${l}"]`)!;
-      el.value = v;
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    },
-    label,
-    value,
-  );
 async function exportTo(file: string) {
   const dialog = await browser.tauri.mock("plugin:dialog|save");
   await dialog.mockResolvedValue(file);
@@ -79,8 +68,8 @@ describe("export", () => {
     await openExport();
     await expect($('select[aria-label="Encoding"]')).toHaveValue("utf8Bom");
     await expect($('select[aria-label="Columns"]')).toHaveValue("all");
-    await choose("Encoding", "utf8");
-    await choose("Line endings", "lf");
+    await app.choose("Encoding", "utf8");
+    await app.choose("Line endings", "lf");
   });
 
   it("X03 asks before replacing characters Shift_JIS doesn't have", async () => {

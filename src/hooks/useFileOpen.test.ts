@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useFileOpen } from "./useFileOpen";
+import { DEFAULT_READ_OPTIONS } from "../types";
 import type { CsvTab, FileMetadata } from "../types";
 
 const { invokeMock, openMock } = vi.hoisted(() => ({
@@ -104,15 +105,15 @@ describe("useFileOpen", () => {
 
     await act(async () => {
       await result.current.openFile("tab-1", "/tmp/data.csv", {
+        ...DEFAULT_READ_OPTIONS,
         encoding: "windows-1252",
-        reload: true,
       });
     });
 
     expect(invokeMock).toHaveBeenCalledWith("open_csv_file", {
       path: "/tmp/data.csv",
       tabId: "tab-1",
-      encoding: "windows-1252",
+      options: { ...DEFAULT_READ_OPTIONS, encoding: "windows-1252" },
     });
   });
 
@@ -136,14 +137,14 @@ describe("useFileOpen", () => {
 
     await act(async () => {
       await result.current.openFile("tab-1", "/tmp/data.csv", {
+        ...DEFAULT_READ_OPTIONS,
         encoding: "shift_jis",
-        reload: true,
       });
     });
 
     expect(dispatch).toHaveBeenNthCalledWith(1, {
       type: "TAB_RELOAD_START",
-      payload: { tabId: "tab-1", encoding: "shift_jis" },
+      payload: { tabId: "tab-1", options: { ...DEFAULT_READ_OPTIONS, encoding: "shift_jis" } },
     });
     expect(dispatch).toHaveBeenNthCalledWith(2, {
       type: "TAB_METADATA_LOADED",
@@ -151,27 +152,25 @@ describe("useFileOpen", () => {
     });
   });
 
-  it("closes the tab and calls close_tab when a reload fails", async () => {
-    invokeMock.mockImplementation((cmd: string) => {
-      if (cmd === "open_csv_file") return Promise.reject(new Error("bad encoding"));
-      return Promise.resolve();
-    });
+  it("puts the tab back as it was when a reload fails", async () => {
+    invokeMock.mockRejectedValue("Can't start at line 9: the file has 2 lines");
     const dispatch = vi.fn();
-    const { result } = renderHook(() => useFileOpen(dispatch));
+    const tab = { id: "tab-1", filePath: "/tmp/data.csv", generation: 3 } as CsvTab;
+    const { result } = renderHook(() => useFileOpen(dispatch, [tab]));
 
     await act(async () => {
       await result.current.openFile("tab-1", "/tmp/data.csv", {
-        encoding: "not-a-real-encoding",
-        reload: true,
+        ...DEFAULT_READ_OPTIONS,
+        firstLine: 9,
       });
     });
 
-    expect(dispatch).toHaveBeenNthCalledWith(2, { type: "TAB_CLOSE", payload: { tabId: "tab-1" } });
-    expect(invokeMock).toHaveBeenCalledWith("close_tab", { tabId: "tab-1" });
+    expect(dispatch).toHaveBeenNthCalledWith(2, { type: "TAB_RELOAD_FAILED", payload: tab });
     expect(dispatch).toHaveBeenNthCalledWith(3, {
       type: "SET_ERROR",
-      payload: "Failed to open file: bad encoding",
+      payload: "Failed to reload file: Can't start at line 9: the file has 2 lines",
     });
+    expect(invokeMock).not.toHaveBeenCalledWith("close_tab", expect.anything());
   });
 
   it("switches to the tab that already has the file instead of opening it twice", async () => {

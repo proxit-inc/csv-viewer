@@ -59,6 +59,16 @@ pub fn get_recent_files(settings: tauri::State<'_, SettingsStore>) -> Vec<String
     settings.get().recent_files
 }
 
+#[tauri::command]
+pub fn get_default_encoding(settings: tauri::State<'_, SettingsStore>) -> Option<String> {
+    settings.get().default_encoding
+}
+
+#[tauri::command]
+pub fn set_default_encoding(encoding: Option<String>, settings: tauri::State<'_, SettingsStore>) {
+    settings.update(|s| s.default_encoding = encoding);
+}
+
 pub fn file_opened(app: &AppHandle, path: &str) {
     if app
         .state::<SettingsStore>()
