@@ -15,12 +15,12 @@ const TIMEOUT_MS: u64 = 10_000;
 /// Apart from the first, these are values that Excel changes on opening a CSV
 /// file, whether they are quoted or not, as tried with Excel for Mac 16.118 in
 /// Japanese. It asks before converting `LeadingZeros` (without a sign),
-/// `LongNumber` and `Exponent`; the others change whatever the answer is.
+/// `LongNumber`, `Exponent` and `MonthName`; the others change whatever the answer is.
 ///
 /// Left out, because they would be reported for many ordinary files: full
 /// dates, which only look different (`2026-12-31`), and zeros at the end of
 /// decimals (`1.50`).
-const RULES: [(FindingKind, &str); 7] = [
+const RULES: [(FindingKind, &str); 8] = [
     (FindingKind::Unreadable, r".*\x{FFFD}.*"),
     (
         // Also `+1+1`, `-abc` and `@SUM(1)`, but not `-5`, `@abc` or `- abc`.
@@ -44,8 +44,12 @@ const RULES: [(FindingKind, &str); 7] = [
          |(1[3-9]|2[0-9]|3[01])[-/](0?[1-9]|1[0-2])\
          |[0-9]{4}[-/](0?[1-9]|1[0-2])\
          |[0-9]{1,2}[-/](0?[1-9]|1[0-2])[-/](0?[1-9]|[12][0-9]|3[01])\
-         |(?i:(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[- ]?[0-9]{1,4})\
-         |(?i:[0-9]{1,2}[- ]?(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec))",
+         |(?i:(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[- ][0-9]{1,4}|[0-9]{1,2}[- ](jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec))",
+    ),
+    (
+        // `MAR1`, which also is the name of a gene.
+        FindingKind::MonthName,
+        "(?i:(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[0-9]{1,4}|[0-9]{1,2}(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec))",
     ),
 ];
 
@@ -244,7 +248,14 @@ mod tests {
             ("13-32", None),
             ("2026/13", None),
             ("03-1234", None),
-            ("MAR1", Some(FindingKind::Date)),
+            ("MAR1", Some(FindingKind::MonthName)),
+            ("1mar", Some(FindingKind::MonthName)),
+            ("SEPT2", Some(FindingKind::MonthName)),
+            ("Mar-1", Some(FindingKind::Date)),
+            ("DEC", None),
+            ("10:30", None),
+            ("1.2.3", None),
+            ("1-2-3-4", None),
             ("1-Mar", Some(FindingKind::Date)),
             ("MARCH", None),
             ("2026-12-31", None),

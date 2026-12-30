@@ -30,11 +30,12 @@ const EXCEL_CHANGES: Partial<Record<Finding["kind"], string>> = {
   plusSign: "would lose the plus sign in Excel",
   exponent: "could become a number in Excel",
   date: "would become a date in Excel",
+  monthName: "could become a date in Excel",
   formula: "would be run as a formula in Excel",
 };
 
 /// What Excel asks about on opening the file. The rest it changes either way.
-const EXCEL_ASKS: Finding["kind"][] = ["leadingZeros", "longNumber", "exponent"];
+const EXCEL_ASKS: Finding["kind"][] = ["leadingZeros", "longNumber", "exponent", "monthName"];
 
 function summary(
   { headers, skippedRows, skippedLines }: DiagnosisNoticeProps["metadata"],
@@ -123,8 +124,8 @@ export function DiagnosisNotice({
           </ul>
           {findings.some((f) => EXCEL_ASKS.includes(f.kind)) && (
             <p className="mt-1" style={{ color: "var(--col-text3)" }}>
-              Excel may ask whether to convert leading zeros, long numbers and exponents. “Don’t
-              Convert” keeps those, but dates, formulas and signs change anyway.
+              Excel may ask whether to convert data. “Don’t Convert” keeps the values listed here
+              with “could” or “rounds”, but not those with “would”.
             </p>
           )}
           {(hasView || !diagnosis!.complete) && (

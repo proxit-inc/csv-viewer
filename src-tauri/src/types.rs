@@ -38,6 +38,7 @@ pub enum FindingKind {
     PlusSign,
     Exponent,
     Date,
+    MonthName,
 }
 
 /// One problem in one column, or the broken quotes of the whole file.

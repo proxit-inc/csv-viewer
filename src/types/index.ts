@@ -192,7 +192,8 @@ export interface Finding {
     | "longNumber"
     | "plusSign"
     | "exponent"
-    | "date";
+    | "date"
+    | "monthName";
   /// Null for broken quotes whose row could not be read.
   column: number | null;
   count: number;
