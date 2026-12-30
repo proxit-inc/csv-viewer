@@ -6,7 +6,7 @@ export const markLineBreaks = (value: string | undefined) => value?.replace(LINE
 /** For the detail pane, where a lone CR would not start a new line. */
 export const normalizeLineBreaks = (value: string) => value.replace(LINE_BREAK, "\n");
 
-const TOKEN = /"(?:[^"\\]+|\\.)*"|[[\]{}:,]|[^\s"[\]{}:,]+/g;
+const TOKEN = /"[^"\\]*(?:\\.[^"\\]*)*"|[[\]{}:,]|[^\s"[\]{}:,]+/g;
 const MAX_DEPTH = 100;
 
 /**

@@ -20,6 +20,12 @@ describe("formatJson", () => {
     );
   });
 
+  it("handles long strings, with and without escapes", () => {
+    for (const text of ["!".repeat(1_000_000), '\\"'.repeat(500_000)]) {
+      expect(formatJson(JSON.stringify([text]))).toBe(JSON.stringify([text], null, 2));
+    }
+  });
+
   it("leaves everything else alone", () => {
     for (const value of ["", "12", '"text"', "null", "[draft] note", "{a: 1}"]) {
       expect(formatJson(value)).toBeNull();
