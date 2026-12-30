@@ -6,13 +6,25 @@ English | [日本語](README_ja.md)
 [![Platform](https://img.shields.io/badge/platform-macOS%2011%2B-lightgrey)](https://github.com/proxit-inc/csv-viewer/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-A fast, local CSV file viewer for macOS. View large files (100k+ rows) across multiple tabs with instant search, SQL filtering, and sorting — no data ever leaves your machine.
+Open CSV files on your Mac exactly as they are: leading zeros stay, dates stay text, and Shift_JIS is readable. Search, filter and sort 100,000 rows and more — no data ever leaves your machine.
 
 **[Download for macOS](https://github.com/proxit-inc/csv-viewer/releases/latest/download/CSV-Viewer-macOS.dmg)** — free, for Intel and Apple Silicon. macOS blocks the first launch, so see [First launch](#first-launch).
 
 Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 
 ![Opening a Shift_JIS CSV file: the Japanese text is readable and the codes keep their leading zeros](docs/assets/open.gif)
+
+### Compared with opening the file in Excel
+
+| In the CSV file | Excel, with its default settings | CSV Viewer |
+|---|---|---|
+| `00123` | `123` | `00123` |
+| `1234567890123456` (16 digits) | `1234567890123450` | `1234567890123456` |
+| `1-2` | A date | `1-2` |
+| Japanese text in UTF-8 without a BOM | Can be garbled | Readable |
+| More than 1,048,576 rows | The rest is left out | All rows |
+
+Newer versions of Excel can turn off some of these conversions. See what Microsoft says about [zeros and large numbers](https://support.microsoft.com/en-us/office/keeping-leading-zeros-and-large-numbers-1bf7b935-36e1-4985-842f-5dfa51f85fe7), [UTF-8](https://support.microsoft.com/en-us/office/opening-csv-utf-8-files-correctly-in-excel-8a935af5-3416-4edd-ba7e-3dfd2bc4a032) and [the row limit](https://support.microsoft.com/en-us/office/excel-specifications-and-limits-1672b34d-7043-467e-8e27-269d656771c3).
 
 ---
 

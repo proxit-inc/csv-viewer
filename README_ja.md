@@ -6,13 +6,25 @@
 [![Platform](https://img.shields.io/badge/platform-macOS%2011%2B-lightgrey)](https://github.com/proxit-inc/csv-viewer/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Mac で CSV ファイルをすばやく見るためのアプリです。10万行を超える大きなファイルも、タブで並べて開き、検索、絞り込み、並べ替えができます。データが Mac の外に出ることはありません。
+CSV ファイルを、中身を変えずにそのまま見るための Mac アプリです。先頭の0は消えず、日付に変わることもなく、Shift_JIS も文字化けしません。10万行を超えるファイルも、検索、絞り込み、並べ替えができます。データが Mac の外に出ることはありません。
 
 **[macOS 版をダウンロード](https://github.com/proxit-inc/csv-viewer/releases/latest/download/CSV-Viewer-macOS.dmg)**（無料、Intel と Apple シリコンの両方に対応）。最初に開くときは macOS に止められるので、[最初に開くとき](#最初に開くとき)を見てください。
 
 **Tauri 2**、**React 19**、**TypeScript**、**DuckDB** で作っています。
 
 ![Shift_JIS の CSV を開いたところ。日本語が文字化けせず、コードの先頭の0も残っている](docs/assets/open.gif)
+
+### Excel で開いた場合との違い
+
+| CSV ファイルの中身 | Excel（最初の設定のまま） | CSV Viewer |
+|---|---|---|
+| `00123` | `123` | `00123` |
+| `1234567890123456`（16桁） | `1234567890123450` | `1234567890123456` |
+| `1-2` | 日付になる | `1-2` |
+| BOM のない UTF-8 の日本語 | 文字化けすることがある | 読める |
+| 1,048,576行を超えるファイル | 残りの行は読み込まれない | すべての行 |
+
+新しい Excel では、一部の変換を止められます。Microsoft の説明（英語）：[先頭の0と大きな数](https://support.microsoft.com/en-us/office/keeping-leading-zeros-and-large-numbers-1bf7b935-36e1-4985-842f-5dfa51f85fe7)、[UTF-8](https://support.microsoft.com/en-us/office/opening-csv-utf-8-files-correctly-in-excel-8a935af5-3416-4edd-ba7e-3dfd2bc4a032)、[行数の上限](https://support.microsoft.com/en-us/office/excel-specifications-and-limits-1672b34d-7043-467e-8e27-269d656771c3)
 
 ---
 
