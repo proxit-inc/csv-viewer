@@ -25,6 +25,7 @@ Built with **Tauri 2** + **React 19** + **TypeScript** + **DuckDB**.
 - **Filter with SQL `WHERE`** — type a predicate like `amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
 - **Filter without SQL** — right-click a cell to keep or exclude the rows with its value, or a column header to pick from its values, listed with how many rows have each
 - **Query with SQL** — run any `SELECT` against the loaded file (`SELECT city, count(*) AS n FROM csv_data GROUP BY city`) in a built-in editor with column autocomplete
+- **Row details** — `⌘I` opens a pane with the selected row's values one under the other, in full: long text wraps, line breaks are kept, and JSON is indented
 - **Copy cells** — select cells by dragging, whole rows from the row numbers, or a column by right-clicking its header, then `⌘C`; right-click to copy with headers or as a Markdown table
 - **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
 - **Column resizing** — drag headers to resize, double-click to auto-fit
@@ -88,6 +89,10 @@ Drag over cells to select them, then press `⌘C`, or right-click to copy with h
 
 ![Selecting cells by dragging and copying them as a Markdown table](docs/assets/copy.gif)
 
+### Row details
+
+The grid keeps every row one line high and marks line breaks with `↵`. To read a row in full, press `⌘I`, click **Details** in the toolbar, or right-click a cell and choose **Show row details**. The pane follows the row you click. The **Copy** button next to a value copies it exactly as it is in the file, even where the pane indents JSON for reading.
+
 ### Read-only, always
 
 Queries can only read. `INSERT` / `UPDATE` / `DELETE` / `CREATE` are rejected, the CSV on disk is never written to, and the query engine cannot open any other file on your machine. Mistyped queries get plain-language errors (with a copy button) rather than raw database jargon.
@@ -132,6 +137,7 @@ You only need to do this once for each version you install. On macOS 12 or earli
 | `↑` / `↓` | Previous / next query history entry (in the Where input) |
 | `Ctrl+Space` | Column-name autocomplete (in the SQL editor) |
 | `⌘C` | Copy the selected cells |
+| `⌘I` | Show / hide the row details |
 | `⌘W` | Close active tab |
 | `⌘1`–`⌘9` | Switch to tab N |
 | `⌘Q` | Quit |

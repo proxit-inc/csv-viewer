@@ -5,6 +5,7 @@ interface Options {
   onSearch: () => void;
   onSearchSql: () => void;
   onSearchClose: () => void;
+  onToggleDetail: () => void;
   onCloseTab: () => void;
   onSwitchTab: (index: number) => void;
 }
@@ -27,6 +28,9 @@ export function useKeyboardShortcuts(opts: Options) {
       } else if (meta && key === "f") {
         e.preventDefault();
         opts.onSearch();
+      } else if (meta && key === "i") {
+        e.preventDefault();
+        opts.onToggleDetail();
       } else if (e.key === "Escape") {
         opts.onSearchClose();
       } else if (meta && key === "w") {

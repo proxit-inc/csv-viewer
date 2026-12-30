@@ -1,10 +1,12 @@
-import { FolderOpen, Search, ArrowUpDown, Filter } from "lucide-react";
+import { FolderOpen, Search, ArrowUpDown, Filter, PanelRight } from "lucide-react";
 
 interface ToolbarProps {
   onOpen: () => void;
   onSearch: () => void;
   onFilter: () => void;
   onClearSort: () => void;
+  onToggleDetail: () => void;
+  isDetailOpen: boolean;
   hasSort: boolean;
   hasFile: boolean;
 }
@@ -14,6 +16,8 @@ export function Toolbar({
   onSearch,
   onFilter,
   onClearSort,
+  onToggleDetail,
+  isDetailOpen,
   hasSort,
   hasFile,
 }: ToolbarProps) {
@@ -69,6 +73,18 @@ export function Toolbar({
       >
         <Filter size={14} />
         Filter
+      </button>
+
+      <button
+        onClick={onToggleDetail}
+        disabled={!hasFile}
+        aria-pressed={isDetailOpen}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white aria-pressed:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        style={{ color: "var(--col-text)" }}
+        title="Show the selected row's values in full (⌘I)"
+      >
+        <PanelRight size={14} />
+        Details
       </button>
     </div>
   );

@@ -44,6 +44,8 @@ async function openMenu(selector: string) {
       onFilter={onFilter}
       onFetchStatus={vi.fn()}
       onError={vi.fn()}
+      isDetailOpen={false}
+      onDetailOpenChange={vi.fn()}
     />,
   );
   if (rowsLoad) await screen.findByText("Tokyo");
@@ -69,7 +71,7 @@ it("doesn't take a row that is still loading for an empty one", async () => {
 
 it("offers no filter on the row numbers", async () => {
   await openMenu('.ag-cell[col-id="__rowNum"]');
-  expect(items()).toHaveLength(3);
+  expect(items().filter((item) => /filter|exclude/i.test(item!))).toEqual([]);
 });
 
 it("lists a column's values from its header", async () => {

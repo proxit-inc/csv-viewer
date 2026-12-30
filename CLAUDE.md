@@ -125,7 +125,7 @@ src/
 │   ├── ResultBar.tsx              # "csv_data (100,000 rows)" → "… → filtered (n rows)" + Reset
 │   ├── CopyButton.tsx
 │   ├── ContextMenu.tsx
-│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,ValuesMenu.tsx}
+│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,formatValue.ts,ValuesMenu.tsx,RowDetail.tsx}
 │   ├── EmptyState.tsx
 │   ├── LoadingState.tsx           # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx          # catches render errors

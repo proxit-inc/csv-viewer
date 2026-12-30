@@ -31,6 +31,7 @@ export default function App() {
   const { openFile } = useFileOpen(dispatch, state.tabs);
   const { applyQuery, clearQuery } = useQuery(dispatch);
   const [appVersion, setAppVersion] = useState("");
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
 
   const activeTab = state.tabs.find((t) => t.id === state.activeTabId) ?? null;
 
@@ -142,6 +143,7 @@ export default function App() {
     },
     onSearchClose: () =>
       activeTab && dispatch({ type: "SEARCH_CLOSE", payload: { tabId: activeTab.id } }),
+    onToggleDetail: () => activeTab?.metadata && setIsDetailOpen((isOpen) => !isOpen),
     onCloseTab: () => activeTab && handleCloseTab(activeTab.id),
     onSwitchTab: (index) => {
       const tab = state.tabs[index];
@@ -172,6 +174,8 @@ export default function App() {
         onFilter={handleFilter}
         onFetchStatus={handleFetchStatus}
         onError={(message) => dispatch({ type: "SET_ERROR", payload: message })}
+        isDetailOpen={isDetailOpen}
+        onDetailOpenChange={setIsDetailOpen}
       />
     );
   };
@@ -189,6 +193,8 @@ export default function App() {
           dispatch({ type: "SEARCH_MODE_SET", payload: { tabId: activeTab.id, mode: "where" } });
         }}
         onClearSort={() => handleSortChange([])}
+        onToggleDetail={() => setIsDetailOpen((isOpen) => !isOpen)}
+        isDetailOpen={isDetailOpen}
         hasSort={!!activeTab?.sort.length}
         hasFile={!!activeTab?.metadata}
       />
