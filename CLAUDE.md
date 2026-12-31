@@ -168,7 +168,7 @@ src-tauri/src/
 │   ├── query.rs     # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs      # csv_data / csv_result table + internal column-name rules
 ├── sql/{mod,validate,wrap}.rs   # single-statement gate + CTAS/SELECT wrapping
-└── csv/{mod,encoding,delimiter,quotes}.rs
+└── csv/{mod,encoding,mac_japanese,delimiter,quotes}.rs
 ```
 
 ## Key Technical Decisions

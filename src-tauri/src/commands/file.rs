@@ -2,12 +2,16 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use duckdb::Connection;
-use encoding_rs::Encoding;
 use tauri::Manager;
 
 use crate::{
     commands::view,
-    csv::{delimiter::detect_delimiter, encoding::detect_encoding, quotes::escape_broken_quotes},
+    csv::{
+        delimiter::detect_delimiter,
+        encoding::{detect_encoding, TextEncoding},
+        mac_japanese,
+        quotes::escape_broken_quotes,
+    },
     settings::SettingsStore,
     state::{DuckDBState, TabSession},
     types::{CommandError, CsvError, FileMetadata, ReadOptions},
@@ -15,7 +19,7 @@ use crate::{
 
 struct Decoded<'a> {
     text: Cow<'a, str>,
-    encoding: &'static Encoding,
+    encoding: TextEncoding,
     /// False when the text may be garbled; drives the encoding notice.
     confident: bool,
     had_errors: bool,
@@ -23,16 +27,16 @@ struct Decoded<'a> {
 
 /// Decodes with the encoding the user chose, or else the detected one. Where
 /// the detection is in doubt, `fallback` (the user's default) is used instead.
-/// `Err` for a label outside the WHATWG registry.
+/// `Err` for a label that `TextEncoding` doesn't know.
 fn decode<'a>(
     raw: &'a [u8],
     chosen: Option<&str>,
-    fallback: Option<&'static Encoding>,
+    fallback: Option<TextEncoding>,
 ) -> Result<Decoded<'a>, CsvError> {
     if let Some(label) = chosen {
-        let encoding = Encoding::for_label(label.as_bytes())
+        let encoding = TextEncoding::for_label(label)
             .ok_or_else(|| CsvError::invalid_request(format!("unknown encoding {label}")))?;
-        let (text, _, had_errors) = encoding.decode(raw);
+        let (text, had_errors) = encoding.decode(raw);
         // Errors here mean that the file isn't in that encoding, but the user
         // asked to see it that way.
         return Ok(Decoded {
@@ -46,28 +50,64 @@ fn decode<'a>(
     let detection = detect_encoding(raw);
     let encoding = match fallback {
         Some(fallback) if !detection.confident => fallback,
-        _ => detection.encoding,
+        _ => TextEncoding::Web(detection.encoding),
     };
-    let (text, _, had_errors) = encoding.decode(raw);
-    // Detection only samples the start of the file. Errors further on prove a
-    // confident guess wrong, typically when the start is plain ASCII.
-    if detection.confident && had_errors {
-        if let Some(fallback) = fallback {
-            let (text, _, had_errors) = fallback.decode(raw);
-            if !had_errors {
-                return Ok(Decoded {
-                    text,
-                    encoding: fallback,
-                    confident: false,
-                    had_errors,
-                });
-            }
-        }
-    }
-    Ok(Decoded {
+    let (text, had_errors) = encoding.decode(raw);
+    let decoded = Decoded {
         text,
         encoding,
         confident: detection.confident && !had_errors,
+        had_errors,
+    };
+    if decoded.confident {
+        return Ok(decoded);
+    }
+
+    if let Some(mac) = decode_mac_japanese(raw) {
+        // The detector only knows the Shift_JIS of Windows and rules it out for
+        // the characters of the Mac, so it is asked again without them.
+        let as_windows = encoding_rs::SHIFT_JIS.encode(&mac.text).0;
+        let detection = detect_encoding(&as_windows);
+        if detection.encoding == encoding_rs::SHIFT_JIS {
+            return Ok(Decoded {
+                confident: detection.confident,
+                ..mac
+            });
+        }
+    }
+    // Detection only samples the start of the file. Errors further on prove a
+    // confident guess wrong, typically when the start is plain ASCII.
+    if let Some(fallback) = fallback.filter(|_| had_errors) {
+        let (text, had_errors) = fallback.decode(raw);
+        if !had_errors {
+            return Ok(Decoded {
+                text,
+                encoding: fallback,
+                confident: false,
+                had_errors,
+            });
+        }
+        if fallback == TextEncoding::Web(encoding_rs::SHIFT_JIS) {
+            if let Some(mac) = decode_mac_japanese(raw) {
+                return Ok(mac);
+            }
+        }
+    }
+    Ok(decoded)
+}
+
+/// The file as the Shift_JIS of the Mac, if all of it can be read that way and
+/// it has characters that Windows doesn't, whose Shift_JIS is far more common.
+fn decode_mac_japanese(raw: &[u8]) -> Option<Decoded<'_>> {
+    if !mac_japanese::is_used_in(raw) {
+        return None;
+    }
+    let encoding = TextEncoding::MacJapanese;
+    let (text, had_errors) = encoding.decode(raw);
+    (!had_errors).then_some(Decoded {
+        text,
+        encoding,
+        confident: false,
         had_errors,
     })
 }
@@ -192,7 +232,7 @@ fn load_failed(e: impl std::fmt::Display) -> CsvError {
 fn load_csv_with(
     path: &str,
     options: &ReadOptions,
-    fallback: Option<&'static Encoding>,
+    fallback: Option<TextEncoding>,
 ) -> Result<(Connection, FileMetadata), CsvError> {
     let path = path.to_string();
     // Reject paths containing null bytes to prevent injection.
@@ -241,7 +281,7 @@ fn load_csv_with(
     // this, DuckDB would read the raw, invalid bytes directly and fail with a
     // low-level "Invalid unicode" error instead of loading the lossily-decoded
     // (U+FFFD-substituted) text the user asked to see.
-    let is_original = encoding == encoding_rs::UTF_8
+    let is_original = encoding == TextEncoding::Web(encoding_rs::UTF_8)
         && !had_errors
         && options.first_line <= 1
         && !has_broken_quotes;
@@ -371,7 +411,7 @@ pub fn open_csv_file(
         .state::<SettingsStore>()
         .get()
         .default_encoding
-        .and_then(|label| Encoding::for_label(label.as_bytes()));
+        .and_then(|label| TextEncoding::for_label(&label));
     let (conn, metadata) = load_csv_with(&path, &options.unwrap_or_default(), fallback)
         .inspect_err(|_| super::open::file_failed(&app, &path))?;
     super::open::file_opened(&app, &path);
@@ -670,28 +710,100 @@ mod tests {
 
     #[test]
     fn the_default_encoding_is_used_only_when_the_detection_is_in_doubt() {
-        let sjis = Some(encoding_rs::SHIFT_JIS);
+        let web = TextEncoding::Web;
+        let sjis = Some(web(encoding_rs::SHIFT_JIS));
         let mut late = b"id,name\n".to_vec();
         late.extend(b"1,ascii only\n".repeat(2_000));
         late.extend_from_slice(&encoding_rs::SHIFT_JIS.encode("2,東京\n").0);
         let decoded = decode(&late, None, sjis).unwrap();
-        assert_eq!(decoded.encoding, encoding_rs::SHIFT_JIS);
+        assert_eq!(decoded.encoding, web(encoding_rs::SHIFT_JIS));
         assert!(decoded.text.ends_with("東京\n") && !decoded.confident);
         assert_eq!(
             decode(&late, None, None).unwrap().encoding,
-            encoding_rs::UTF_8
+            web(encoding_rs::UTF_8)
         );
 
         let unknown = b"caf\xe9,S\xe3o Paulo,Z\xfcrich\n".repeat(200);
-        let latin = Some(encoding_rs::WINDOWS_1252);
+        let latin = Some(web(encoding_rs::WINDOWS_1252));
         let decoded = decode(&unknown, None, latin).unwrap();
         assert!(decoded.text.starts_with("café,São Paulo") && !decoded.confident);
 
         let certain = "id,都市\n1,東京\n".as_bytes();
         let decoded = decode(certain, None, sjis).unwrap();
-        assert!(decoded.encoding == encoding_rs::UTF_8 && decoded.confident);
+        assert!(decoded.encoding == web(encoding_rs::UTF_8) && decoded.confident);
         let chosen = decode(&late, Some("euc-jp"), sjis).unwrap();
-        assert_eq!(chosen.encoding, encoding_rs::EUC_JP);
+        assert_eq!(chosen.encoding, web(encoding_rs::EUC_JP));
+    }
+
+    #[test]
+    fn reads_the_shift_jis_of_the_mac_and_of_windows() {
+        let sjis = TextEncoding::for_label("shift_jis");
+        // Made by macOS: `㈱` alone would be `⑭` on Windows, without an error.
+        let mac = include_bytes!("../../../e2e/fixtures/mac_japanese.csv");
+        let decoded = decode(mac, None, None).unwrap();
+        assert_eq!(decoded.encoding, TextEncoding::MacJapanese);
+        assert!(decoded.confident && !decoded.had_errors);
+        assert_eq!(decoded.text.lines().nth(1), Some("001,Ⅱ型 ①番,㈱山田商店"));
+        let chosen = decode(mac, Some("shift_jis"), None).unwrap();
+        assert!(chosen.had_errors && chosen.text.contains("⑭山田商店"));
+
+        let windows = "型名,時間\nⅡ型 ①番 ㈱髙﨑,10時～12時 －5\n";
+        let raw = encoding_rs::SHIFT_JIS.encode(windows).0;
+        for chosen in [None, Some("x-mac-japanese")] {
+            let decoded = decode(&raw, chosen, None).unwrap();
+            assert_eq!(decoded.text == windows, chosen.is_none());
+            assert!(!decoded.had_errors);
+        }
+
+        // Too short to be certain, but no reason to take it for a Mac's.
+        for text in ["①", "㈱a", "a,①\n", "Ⅱ,㍻\n"] {
+            let raw = encoding_rs::SHIFT_JIS.encode(text).0;
+            let decoded = decode(&raw, None, None).unwrap();
+            assert_ne!(decoded.encoding, TextEncoding::MacJapanese, "{text}");
+        }
+
+        // Nor is a damaged byte.
+        let damaged = [&*raw, b"\xFF\n"].concat();
+        for default in [None, sjis] {
+            let decoded = decode(&damaged, None, default).unwrap();
+            assert_ne!(decoded.encoding, TextEncoding::MacJapanese);
+            assert!(decoded.had_errors && !decoded.confident);
+        }
+
+        // Both, in one UTF-8 file.
+        let utf8 = "時間\n10時〜12時 と 10時～12時\n";
+        assert_eq!(decode(utf8.as_bytes(), None, None).unwrap().text, utf8);
+
+        let mut late = b"id,name\n".to_vec();
+        late.extend(b"1,ascii only\n".repeat(2_000));
+        late.extend_from_slice(b"2,\x93\x8C\x8B\x9E\x85\xA0\n");
+        let decoded = decode(&late, None, sjis).unwrap();
+        assert_eq!(decoded.encoding, TextEncoding::MacJapanese);
+        assert!(decoded.text.ends_with("東京Ⅱ\n") && !decoded.confident);
+
+        // Other encodings that the detector is unsure about stay what they were.
+        let gbk = include_bytes!("../../../e2e/fixtures/gbk.csv");
+        let long = encoding_rs::GBK
+            .encode("城市,名称\n上海,电脑公司\n广州,图书馆\n")
+            .0;
+        let big5 = encoding_rs::BIG5
+            .encode("城市,名稱\n臺北,電腦公司\n高雄,圖書館\n")
+            .0;
+        let korean = encoding_rs::EUC_KR
+            .encode("도시,이름\n서울,전자상가\n부산,도서관\n")
+            .0;
+        let latin = b"caf\xe9,S\xe3o Paulo,Z\xfcrich\n";
+        for raw in [&gbk[..], &long, &big5, &korean, latin] {
+            for raw in [raw.to_vec(), raw.repeat(300)] {
+                let decoded = decode(&raw, None, None).unwrap();
+                assert_ne!(decoded.encoding, TextEncoding::MacJapanese);
+            }
+        }
+
+        // Unreadable either way.
+        let broken = [mac.as_slice(), b"\x85\xFC\n"].concat();
+        let decoded = decode(&broken, None, None).unwrap();
+        assert!(decoded.had_errors && !decoded.confident);
     }
 
     #[test]

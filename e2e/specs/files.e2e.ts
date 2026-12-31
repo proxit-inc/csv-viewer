@@ -95,6 +95,13 @@ describe("files", () => {
     expect((await app.column(1)).slice(0, 2)).toEqual(["大阪", "名古屋"]);
   });
 
+  it("F16 reads the Shift_JIS of a Mac, whose ①, Ⅱ and ㈱ differ", async () => {
+    await app.openFile(app.fixture("mac_japanese.csv"));
+    await expect(app.fileInfo("Shift_JIS (Mac)")).toBeDisplayed();
+    await app.expectColumn(1, ["Ⅱ型 ①番", "Ⅳ型 ⑫番", "㎡単価"]);
+    await app.expectColumn(2, ["㈱山田商店", "大阪商事㈲", "東京～大阪"]);
+  });
+
   it("F08 warns on uncertain encoding and reopens with the chosen one", async () => {
     await app.openFile(app.fixture("gbk.csv"));
     await app.expectText("Encoding detection was uncertain — reading this file as UTF-8");

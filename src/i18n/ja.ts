@@ -135,6 +135,7 @@ export const ja: Text = {
   encodings: {
     "utf-8": "UTF-8",
     shift_jis: "Shift_JIS（CP932）",
+    "x-mac-japanese": "Shift_JIS（Mac）",
     "euc-jp": "EUC-JP",
     "iso-2022-jp": "ISO-2022-JP",
     "utf-16le": "UTF-16 LE",
@@ -271,7 +272,7 @@ export const ja: Text = {
         row === null ? `列の名前「${column}」` : `${n(row)}行目の「${column}」列`
       }にある「${character}」です。まだ何も書き出していません。`,
     unmappableHint:
-      "戻って UTF-8 を選ぶと、すべての文字を書き出せます。このまま書き出すと、「?」に置き換わります（「¥」は「\\」、「‾」は「~」、「−」は「－」になります）。",
+      "戻って UTF-8 を選ぶと、すべての文字を書き出せます。このまま書き出すと、「?」か、見た目の近い文字に置き換わります（「〜」は「～」、「¥」は「\\」など）。",
     back: "戻る",
     replace: "置き換えて書き出す",
     done: (rows, files) =>

@@ -33,7 +33,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **Multi-tab viewing** — open or drag and drop multiple CSV/TSV files, each with its own independent in-memory DuckDB connection
 - **Opens from Finder** — choose CSV Viewer in **Open With**, or drop files on its Dock icon; recent files are listed on the start screen and in **File → Open Recent**
 - **Large file support** — 100,000 rows load in under 3 seconds; virtual scrolling keeps memory under 200 MB
-- **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS, EUC-JP) detected automatically; if the encoding is uncertain, a notice lets you reopen the file with the right one
+- **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS of Windows and of the Mac, EUC-JP) detected automatically; if the encoding is uncertain, a notice lets you reopen the file with the right one
 - **Reading options** — set the encoding, the delimiter (any character), whether there is a header, and the line to start at, for files with title lines above the table
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Data check** — after a file opens, a notice names the columns whose values Excel could change (leading zeros, numbers over 15 digits, values that look like dates or formulas), quotes that aren't closed, and unreadable characters, and takes you to them

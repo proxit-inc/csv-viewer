@@ -76,7 +76,8 @@ Sixteen commands, registered in `src-tauri/src/lib.rs`, implemented under `src-t
 
 ```
 User selects file (dialog or drag-and-drop)
-  → chardetng + encoding_rs      detect encoding (UTF-8 / Shift_JIS / EUC-JP; BOM short-circuits),
+  → chardetng + encoding_rs      detect encoding (UTF-8 / Shift_JIS / EUC-JP; BOM short-circuits;
+                                 Shift_JIS of the Mac if Windows' doesn't fit: csv/mac_japanese.rs),
                                  or use the encoding the user chose. In doubt: the default encoding
   → from_line()                  cut off the lines above `firstLine`, if set
   → detect_delimiter()           hand-rolled scoring over the first 8 KB (, / \t / ;).
@@ -199,7 +200,7 @@ src-tauri/src/                         # Rust backend
 │   ├── query.rs                       # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs                        # csv_data / csv_result table + internal column-name rules
 ├── sql/{mod,validate,wrap}.rs         # single-statement gate + CTAS/SELECT wrapping
-└── csv/{mod,encoding,delimiter}.rs
+└── csv/{mod,encoding,mac_japanese,delimiter,quotes}.rs
 ```
 
 The window uses macOS's `titleBarStyle: "Transparent"` (set in `src-tauri/tauri.conf.json`), so the system draws the traffic lights over the app's own chrome.
