@@ -78,35 +78,22 @@ fn get_data_range_in(
     let columns = view::display_columns(conn, table)?;
     let col_count = columns.len();
 
-    // The source-row-id column, when present, is excluded from the `*`
-    // expansion (so it doesn't show up twice among the display columns) and
-    // then re-selected explicitly as the last column, so its value can be
-    // read positionally at `col_count` below. For `csv_data`, `ordinal` and
-    // `src_row_id_col` are the very same column (`__row_id` doubling as
-    // both) — DuckDB's EXCLUDE list rejects a repeated name, so this only
-    // adds `src_row_id_col` to the exclude list when it differs from
-    // `ordinal`, rather than always listing both.
-    let extra_exclude = match src_row_id_col {
-        Some(c) if c != ordinal => format!(", \"{}\"", view::quote_ident(c)),
-        _ => String::new(),
-    };
-    let src_fragment = src_row_id_col
-        .map(|c| format!(", \"{}\"", view::quote_ident(c)))
-        .unwrap_or_default();
-
-    // `COLUMNS(* EXCLUDE (...))::VARCHAR` casts every display column to text
-    // — needed because a `sql`-mode result can carry non-VARCHAR columns
-    // (e.g. `count(*)` is BIGINT), and `row.get::<_, Option<String>>` below
-    // only succeeds for columns DuckDB already reports as text (verified
-    // against duckdb-rs's `impl FromSql for String`, which does not
-    // stringify other types). The cast is scoped to the EXCLUDE'd star only,
-    // so `src_fragment`'s own column — appended after, untouched — keeps its
-    // native integer type for the `i64` read further down.
-    let sql = format!(
-        "SELECT COLUMNS(* EXCLUDE (\"{}\"{extra_exclude}))::VARCHAR{src_fragment} FROM {table} \
-         ORDER BY {ordinal} LIMIT {limit} OFFSET {offset}",
-        view::quote_ident(ordinal)
-    );
+    // Each column by name, so that no internal one gets in between: the
+    // original row number is read by its position, after the last of them.
+    //
+    // The cast to text is needed because a `sql`-mode result can carry
+    // non-VARCHAR columns (e.g. `count(*)` is BIGINT), and
+    // `row.get::<_, Option<String>>` below only succeeds for columns DuckDB
+    // already reports as text (verified against duckdb-rs's `impl FromSql for
+    // String`, which does not stringify other types).
+    let select = columns
+        .iter()
+        .map(|c| format!("\"{}\"::VARCHAR", view::quote_ident(c)))
+        .chain(src_row_id_col.map(|c| format!("\"{}\"", view::quote_ident(c))))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sql =
+        format!("SELECT {select} FROM {table} ORDER BY {ordinal} LIMIT {limit} OFFSET {offset}");
 
     let mut stmt = conn.prepare(&sql)?;
     let mut row_ids: Vec<usize> = Vec::new();
