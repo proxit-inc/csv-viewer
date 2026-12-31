@@ -76,8 +76,12 @@ describe("where filter", () => {
     await $("button=Copy error").click();
     await app.expectText("Copied");
     expect(await app.copied()).toEqual([message]);
+    // The preview comes a moment later, with the same message.
+    const timesShown = () =>
+      browser.execute((m) => document.body.innerText.split(m).length - 1, message);
+    await app.eventually(timesShown, 2);
     await $('button[title="Dismiss"]').click();
-    await app.eventually(() => app.pageHas(message), false);
+    await app.eventually(timesShown, 0);
   });
 
   it("W07 shows a preview error, keeps the last rows, and copies either", async () => {

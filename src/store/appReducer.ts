@@ -177,7 +177,14 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         tabs: state.tabs.map((t): CsvTab =>
-          t.id === tabId ? { ...t, queryStatus: { state: "idle" } } : t,
+          t.id === tabId
+            ? {
+                ...t,
+                queryStatus: { state: "idle" },
+                // The preview of the same query fails with the same message.
+                preview: t.preview && { ...t.preview, error: null },
+              }
+            : t,
         ),
       };
     }

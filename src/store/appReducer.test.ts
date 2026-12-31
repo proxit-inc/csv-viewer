@@ -442,6 +442,22 @@ describe("appReducer", () => {
     });
   });
 
+  it("QUERY_STATUS_CLEAR also clears the error of the preview, but not its rows", () => {
+    const preview = {
+      requestId: 1,
+      columns: ["a"],
+      rows: [["1"]],
+      elapsedMs: 0,
+      busy: false,
+      error: "boom",
+    };
+    const state = appReducer(stateWithTabs([makeTab("a", { preview })], "a"), {
+      type: "QUERY_STATUS_CLEAR",
+      payload: { tabId: "a" },
+    });
+    expect(state.tabs[0].preview).toEqual({ ...preview, error: null });
+  });
+
   it("SET_ERROR and CLEAR_ERROR manage errorMessage", () => {
     const withError = appReducer(initialState, { type: "SET_ERROR", payload: "boom" });
     expect(withError.errorMessage).toBe("boom");
