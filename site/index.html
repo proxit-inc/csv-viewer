@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV Viewer</title>
+<meta name="description" content="A free CSV viewer for macOS. CSV を中身を変えずに見る、無料の Mac アプリです。">
+<link rel="canonical" href="https://proxit-inc.github.io/csv-viewer/">
+<link rel="alternate" hreflang="ja" href="https://proxit-inc.github.io/csv-viewer/ja/">
+<link rel="alternate" hreflang="en" href="https://proxit-inc.github.io/csv-viewer/en/">
+<link rel="alternate" hreflang="x-default" href="https://proxit-inc.github.io/csv-viewer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CSV Viewer">
+<meta property="og:description" content="Open CSV files on your Mac exactly as they are. CSV を中身を変えずに見る Mac アプリ">
+<meta property="og:url" content="https://proxit-inc.github.io/csv-viewer/">
+<meta property="og:image" content="https://proxit-inc.github.io/csv-viewer/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css">
+<script>
+// The first of the browser's languages that the site has; the links below are for when this can't run.
+const language = navigator.languages.map((l) => l.slice(0, 2)).find((l) => l === "ja" || l === "en");
+location.replace(`${language ?? "en"}/`);
+</script>
+</head>
+<body>
+<main class="band">
+  <div class="wrap">
+    <h1>CSV Viewer</h1>
+    <p class="lede"><a href="en/">English</a></p>
+    <p class="lede"><a href="ja/" lang="ja">日本語</a></p>
+  </div>
+</main>
+</body>
+</html>

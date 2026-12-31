@@ -81,12 +81,14 @@ in English, whatever the language of the Mac.
 | Search and Reset failure banners                  | E02         |
 | Rendering crash screen                            | E03         |
 
-## Recording the README's GIFs
+## Recording the README's GIFs and the site's pictures
 
-`pnpm e2e:build && pnpm demo` records `docs/assets/*.gif` from the real app
-with made-up data (`e2e/demo/`). Run it after changing how a recorded feature
-looks. It needs `ffmpeg`. The mouse pointer, the key names and the clipboard
-card are drawn on top; everything else is the app.
+`pnpm e2e:build && pnpm demo` records `docs/assets/*.gif` and takes the site's
+pictures (`site/assets/{open,values,sql}-{en,ja}.png`) from the real app with
+made-up data (`e2e/demo/`). Run it after changing how a recorded feature looks;
+`--spec e2e/demo/site.ts` does the site only. It needs `ffmpeg`. The mouse
+pointer, the key names and the clipboard card are drawn on top; everything else
+is the app.
 
 ## Checked only up to the native boundary
 

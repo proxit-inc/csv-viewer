@@ -115,6 +115,8 @@ AG-Grid Infinite Row Model drives all data fetching. `src/components/DataGrid/da
 
 `README_ja.md` is the Japanese `README.md`: change both together, with the button names as in `ja.ts`.
 
+The site (`site/`, plain HTML without a build, published by `pages.yml` on a push to main) has the same page in `site/ja/` and `site/en/`: change both together. It loads nothing from other hosts and has no analytics.
+
 Every text of the window is in `src/i18n/en.ts`, and `ja.ts` has the same keys (`tsc` fails on a missing one). Components read them with `useText()`, other code with `text()`; never write a text into a component. A failed command is rejected with `CsvError` (`types.rs`) as `{ code, …fields, message }`: `message` is the English text, and `ja.ts` has a text per `code` (add the variant to `i18n/backendError.ts` too). Show it with `errorText(err)`. What DuckDB and the system say stays in English. The menu bar (`menu.rs`) has its texts in Rust and is built again when the language changes. Unit tests and E2E specs run in English (`e2e/language.ts`).
 
 ### Frontend Directory Layout

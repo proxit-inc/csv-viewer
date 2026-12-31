@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV Viewer: open CSV files on your Mac as they are</title>
+<meta name="description" content="A free CSV viewer for macOS that keeps leading zeros, leaves dates as text and reads Shift_JIS. Search, filter and sort files of 100,000 rows and more.">
+<link rel="canonical" href="https://proxit-inc.github.io/csv-viewer/en/">
+<link rel="alternate" hreflang="ja" href="https://proxit-inc.github.io/csv-viewer/ja/">
+<link rel="alternate" hreflang="en" href="https://proxit-inc.github.io/csv-viewer/en/">
+<link rel="alternate" hreflang="x-default" href="https://proxit-inc.github.io/csv-viewer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CSV Viewer: open CSV files on your Mac as they are">
+<meta property="og:description" content="A free CSV viewer for macOS that keeps leading zeros, leaves dates as text and reads Shift_JIS. Search, filter and sort files of 100,000 rows and more.">
+<meta property="og:url" content="https://proxit-inc.github.io/csv-viewer/en/">
+<meta property="og:image" content="https://proxit-inc.github.io/csv-viewer/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="home" href="./"><img src="../assets/icon.png" width="256" height="256" alt="">CSV Viewer</a>
+    <a class="in" href="#troubles">Common problems</a>
+    <a class="in" href="#features">Features</a>
+    <a class="in" href="#install">Install</a>
+    <a href="../ja/" hreflang="ja" lang="ja">日本語</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div class="text">
+      <div>
+        <h1>Open CSV files on your Mac exactly as they are</h1>
+        <p class="about">Leading zeros stay, dates stay text, and Shift_JIS is readable. Search, filter and sort files of 100,000 rows and more.</p>
+      </div>
+      <div class="get">
+        <a class="button" href="https://github.com/proxit-inc/csv-viewer/releases/latest/download/CSV-Viewer-macOS.dmg">Download for macOS</a>
+        <p>Free, under the MIT License. For macOS 11 or later, on Intel and Apple Silicon.</p>
+        <p>macOS blocks the first launch. <a href="#install">How to open it</a></p>
+      </div>
+    </div>
+    <img class="shot" src="../assets/open-en.png" width="1800" height="1056" alt="A CSV file open in the app: the product codes keep their leading zeros, and a notice names the columns Excel would change">
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Compared with opening the file in Excel</h2>
+    <table>
+      <thead><tr><th>In the CSV file</th><th>Excel, with its default settings</th><th>CSV Viewer</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><span><code>00123</code></span></th><td class="wrong" data-label="Excel"><span><code>123</code></span></td><td class="right" data-label="CSV Viewer"><span><code>00123</code></span></td></tr>
+        <tr><th scope="row"><span><code>1234567890123456</code> (16 digits)</span></th><td class="wrong" data-label="Excel"><span><code>1234567890123450</code></span></td><td class="right" data-label="CSV Viewer"><span><code>1234567890123456</code></span></td></tr>
+        <tr><th scope="row"><span><code>1-2</code></span></th><td class="wrong" data-label="Excel"><span>A date</span></td><td class="right" data-label="CSV Viewer"><span><code>1-2</code></span></td></tr>
+        <tr><th scope="row"><span>Japanese text in UTF-8 without a BOM</span></th><td class="wrong" data-label="Excel"><span>Can be garbled</span></td><td class="right" data-label="CSV Viewer"><span>Readable</span></td></tr>
+        <tr><th scope="row"><span>More than 1,048,576 rows</span></th><td class="wrong" data-label="Excel"><span>The rest is left out</span></td><td class="right" data-label="CSV Viewer"><span>All rows</span></td></tr>
+      </tbody>
+    </table>
+    <p class="note">Newer versions of Excel can turn off some of these conversions. See what Microsoft says about <a href="https://support.microsoft.com/en-us/office/keeping-leading-zeros-and-large-numbers-1bf7b935-36e1-4985-842f-5dfa51f85fe7">zeros and large numbers</a>, <a href="https://support.microsoft.com/en-us/office/opening-csv-utf-8-files-correctly-in-excel-8a935af5-3416-4edd-ba7e-3dfd2bc4a032">UTF-8</a> and <a href="https://support.microsoft.com/en-us/office/excel-specifications-and-limits-1672b34d-7043-467e-8e27-269d656771c3">the row limit</a>.</p>
+  </div>
+</section>
+
+<section class="band pale" id="troubles">
+  <div class="wrap">
+    <h2>Common problems with CSV files</h2>
+    <div class="troubles">
+      <div>
+        <h3>The text is garbled</h3>
+        <p>This happens when an app expects a different encoding from the one the file was saved in.</p>
+        <p>CSV Viewer detects UTF-8, Shift_JIS and EUC-JP. If it gets one wrong, choose another in “Reading options…”. To pass the file on to Excel, choose “Use Excel settings” in “Export”, and the text stays readable there.</p>
+      </div>
+      <div>
+        <h3>Leading zeros disappear</h3>
+        <p>Excel reads postal codes and product codes as numbers. If you then save the file, the zeros are gone from it too.</p>
+        <p>CSV Viewer shows whether the zeros are still in the file, and names the columns that Excel could change.</p>
+      </div>
+      <div>
+        <h3>The file is too big to open</h3>
+        <p>Excel loads up to 1,048,576 rows and leaves out the rest.</p>
+        <p>CSV Viewer has no row limit, and opens 100,000 rows in under 3 seconds. It loads the file into memory, so it isn’t suited to files of several GB.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <div class="wrap">
+    <h2>Features</h2>
+    <div class="feature">
+      <div>
+        <h3>Filter without writing SQL</h3>
+        <p>Right-click a column header to list its values with the number of rows for each. Pick one to keep only those rows. Right-clicking a cell works too.</p>
+      </div>
+      <img class="shot" src="../assets/values-en.png" width="1800" height="1056" alt="The values of the city column with their row counts, ready to filter by" loading="lazy">
+    </div>
+    <div class="feature">
+      <div>
+        <h3>Query with SQL</h3>
+        <p>The open file is a table called <code>csv_data</code>, and you can run any <code>SELECT</code> on it. Column names are completed for you, and the file is never changed.</p>
+      </div>
+      <img class="shot" src="../assets/sql-en.png" width="1800" height="1236" alt="A SELECT statement adding up the amounts per city" loading="lazy">
+    </div>
+    <dl class="more">
+      <div><dt>Search</dt><dd>Find text with <code>⌘F</code> and step through the matching cells</dd></div>
+      <div><dt>Row details</dt><dd>Read one row in full, with long text, line breaks and JSON</dd></div>
+      <div><dt>Copy</dt><dd>Copy the selected cells, with headers or as a Markdown table</dd></div>
+      <div><dt>Export</dt><dd>Save the rows shown to a new file in UTF-8 or Shift_JIS</dd></div>
+      <div><dt>Data check</dt><dd>Get told about quotes that aren’t closed and unreadable characters</dd></div>
+      <div><dt>English and Japanese</dt><dd>Follows the language of macOS, or choose one in the menu</dd></div>
+    </dl>
+    <p class="note">Every feature is described in the <a href="https://github.com/proxit-inc/csv-viewer#readme">README on GitHub</a>.</p>
+  </div>
+</section>
+
+<section class="band private">
+  <div class="wrap">
+    <h2>The app makes no network calls</h2>
+    <p class="lede">Your files and how you use the app never leave your Mac, and the CSV you open is never changed. The source code is on <a href="https://github.com/proxit-inc/csv-viewer">GitHub</a>, so you can check.</p>
+  </div>
+</section>
+
+<section class="band install" id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p class="lede">The app isn’t notarized by Apple, so macOS blocks the first launch. These steps open it. You need them once for each version you install.</p>
+    <ol class="steps">
+      <li>Open the downloaded file and drag <strong>CSV Viewer</strong> to the Applications folder.</li>
+      <li>Open CSV Viewer from Applications. When macOS says that Apple could not verify it, click “Done”, not “Move to Trash”.</li>
+      <li>Go to System Settings → Privacy &amp; Security. Under Security, click “Open Anyway” next to CSV Viewer.</li>
+      <li>Click “Open Anyway” again, and confirm with your password or Touch ID.</li>
+    </ol>
+    <p class="note">On macOS 12 and earlier, the same button is in System Preferences → Security &amp; Privacy → General.</p>
+    <a class="button" href="https://github.com/proxit-inc/csv-viewer/releases/latest/download/CSV-Viewer-macOS.dmg">Download for macOS</a>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/proxit-inc/csv-viewer">GitHub</a>
+    <a href="https://github.com/proxit-inc/csv-viewer/releases">Release notes</a>
+    <a href="https://github.com/proxit-inc/csv-viewer/issues">Report a problem</a>
+    <a href="https://github.com/proxit-inc/csv-viewer/blob/main/LICENSE">MIT License</a>
+    <a href="../ja/" hreflang="ja" lang="ja">日本語</a>
+    <p>This site uses no analytics and no cookies. © PROXIT, Inc.</p>
+  </div>
+</footer>
+</body>
+</html>

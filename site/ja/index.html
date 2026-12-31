@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV Viewer：CSV を中身を変えずに見る Mac アプリ</title>
+<meta name="description" content="先頭の0は消えず、日付にも変わらず、Shift_JIS も文字化けしない、無料の Mac 用 CSV ビューアです。10万行を超えるファイルも、検索、絞り込み、並べ替えができます。">
+<link rel="canonical" href="https://proxit-inc.github.io/csv-viewer/ja/">
+<link rel="alternate" hreflang="ja" href="https://proxit-inc.github.io/csv-viewer/ja/">
+<link rel="alternate" hreflang="en" href="https://proxit-inc.github.io/csv-viewer/en/">
+<link rel="alternate" hreflang="x-default" href="https://proxit-inc.github.io/csv-viewer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CSV Viewer：CSV を中身を変えずに見る Mac アプリ">
+<meta property="og:description" content="先頭の0は消えず、日付にも変わらず、Shift_JIS も文字化けしない、無料の Mac 用 CSV ビューアです。10万行を超えるファイルも、検索、絞り込み、並べ替えができます。">
+<meta property="og:url" content="https://proxit-inc.github.io/csv-viewer/ja/">
+<meta property="og:image" content="https://proxit-inc.github.io/csv-viewer/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="home" href="./"><img src="../assets/icon.png" width="256" height="256" alt="">CSV Viewer</a>
+    <a class="in" href="#troubles">困ったとき</a>
+    <a class="in" href="#features">できること</a>
+    <a class="in" href="#install">入れ方</a>
+    <a href="../en/" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div class="text">
+      <div>
+        <h1>CSV を、中身を変えずにそのまま見る Mac アプリ</h1>
+        <p class="about">先頭の0は消えず、日付に変わることもなく、Shift_JIS も文字化けしません。10万行を超えるファイルも、検索、絞り込み、並べ替えができます。</p>
+      </div>
+      <div class="get">
+        <a class="button" href="https://github.com/proxit-inc/csv-viewer/releases/latest/download/CSV-Viewer-macOS.dmg">macOS 版をダウンロード</a>
+        <p>無料（MIT ライセンス）。macOS 11 以降、Intel と Apple シリコンの両方に対応しています。</p>
+        <p>最初に開くときは macOS に止められます。<a href="#install">開き方</a></p>
+      </div>
+    </div>
+    <img class="shot" src="../assets/open-ja.png" width="1800" height="1056" alt="Shift_JIS の CSV を開いた画面。商品コードの先頭の0が残り、Excel で値が変わる列を知らせている">
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Excel で開いた場合との違い</h2>
+    <table>
+      <thead><tr><th>CSV ファイルの中身</th><th>Excel（最初の設定のまま）</th><th>CSV Viewer</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><span><code>00123</code></span></th><td class="wrong" data-label="Excel"><span><code>123</code></span></td><td class="right" data-label="CSV Viewer"><span><code>00123</code></span></td></tr>
+        <tr><th scope="row"><span><code>1234567890123456</code>（16桁）</span></th><td class="wrong" data-label="Excel"><span><code>1234567890123450</code></span></td><td class="right" data-label="CSV Viewer"><span><code>1234567890123456</code></span></td></tr>
+        <tr><th scope="row"><span><code>1-2</code></span></th><td class="wrong" data-label="Excel"><span>日付になる</span></td><td class="right" data-label="CSV Viewer"><span><code>1-2</code></span></td></tr>
+        <tr><th scope="row"><span>BOM のない UTF-8 の日本語</span></th><td class="wrong" data-label="Excel"><span>文字化けすることがある</span></td><td class="right" data-label="CSV Viewer"><span>読める</span></td></tr>
+        <tr><th scope="row"><span>1,048,576行を超えるファイル</span></th><td class="wrong" data-label="Excel"><span>残りの行は読み込まれない</span></td><td class="right" data-label="CSV Viewer"><span>すべての行</span></td></tr>
+      </tbody>
+    </table>
+    <p class="note">新しい Excel では、一部の変換を止められます。Microsoft の説明（英語）：<a href="https://support.microsoft.com/en-us/office/keeping-leading-zeros-and-large-numbers-1bf7b935-36e1-4985-842f-5dfa51f85fe7">先頭の0と大きな数</a>、<a href="https://support.microsoft.com/en-us/office/opening-csv-utf-8-files-correctly-in-excel-8a935af5-3416-4edd-ba7e-3dfd2bc4a032">UTF-8</a>、<a href="https://support.microsoft.com/en-us/office/excel-specifications-and-limits-1672b34d-7043-467e-8e27-269d656771c3">行数の上限</a></p>
+  </div>
+</section>
+
+<section class="band pale" id="troubles">
+  <div class="wrap">
+    <h2>CSV でよくある困りごと</h2>
+    <div class="troubles">
+      <div>
+        <h3>Mac で CSV が文字化けする</h3>
+        <p>ファイルの文字コードと、開くアプリが想定する文字コードが違うと起きます。</p>
+        <p>CSV Viewer は UTF-8、Shift_JIS、EUC-JP を自動で見分けます。違っていたら「読み込み設定…」で選び直せます。Excel で使うときは、「書き出し」の「Excel 向けの設定にする」で、文字化けしないファイルを作れます。</p>
+      </div>
+      <div>
+        <h3>先頭の0が消える</h3>
+        <p>郵便番号や商品コードを、Excel が数として読むために起きます。そのまま保存すると、ファイルからも0が消えます。</p>
+        <p>CSV Viewer で開くと、ファイルに0が残っているかをそのまま確かめられます。Excel で変わる可能性のある列も知らせます。</p>
+      </div>
+      <div>
+        <h3>大きい CSV が開けない</h3>
+        <p>Excel が読み込めるのは1,048,576行までで、残りの行は表示されません。</p>
+        <p>CSV Viewer に行数の上限はなく、10万行なら3秒以内に開きます。ファイルをメモリに読み込むため、数 GB のファイルには向きません。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <div class="wrap">
+    <h2>できること</h2>
+    <div class="feature">
+      <div>
+        <h3>SQL を書かずに絞り込む</h3>
+        <p>列の見出しを右クリックすると、値の一覧と行数が出ます。選ぶと、その値の行だけになります。セルの右クリックでも絞り込めます。</p>
+      </div>
+      <img class="shot" src="../assets/values-ja.png" width="1800" height="1056" alt="都市の列の値と行数を一覧にし、絞り込む値を選ぶ画面" loading="lazy">
+    </div>
+    <div class="feature">
+      <div>
+        <h3>SQL で集計する</h3>
+        <p>開いたファイルは <code>csv_data</code> という表になり、好きな <code>SELECT</code> 文を実行できます。列の名前は補完され、元のファイルは書き換わりません。</p>
+      </div>
+      <img class="shot" src="../assets/sql-ja.png" width="1800" height="1236" alt="SELECT 文で、都市ごとの合計を出した画面" loading="lazy">
+    </div>
+    <dl class="more">
+      <div><dt>検索</dt><dd><code>⌘F</code> で探し、一致したセルを順に移動できます</dd></div>
+      <div><dt>行の詳細</dt><dd>長い文、改行、JSON も、1行分をすべて表示します</dd></div>
+      <div><dt>コピー</dt><dd>選んだセルを、見出し付きや Markdown の表でもコピーできます</dd></div>
+      <div><dt>書き出し</dt><dd>表示中の行を、UTF-8 や Shift_JIS の新しいファイルに保存します</dd></div>
+      <div><dt>データの確認</dt><dd>閉じていない引用符や、読み取れない文字がある場所を知らせます</dd></div>
+      <div><dt>日本語と英語</dt><dd>macOS の言語に合わせて表示し、メニューで変えられます</dd></div>
+    </dl>
+    <p class="note">すべての機能と使い方は、<a href="https://github.com/proxit-inc/csv-viewer/blob/main/README_ja.md">GitHub の説明</a>にあります。</p>
+  </div>
+</section>
+
+<section class="band private">
+  <div class="wrap">
+    <h2>アプリは通信しません</h2>
+    <p class="lede">開いたファイルも、利用状況も、Mac の外には送りません。開いた CSV を書き換えることもありません。ソースコードは <a href="https://github.com/proxit-inc/csv-viewer">GitHub</a> で公開しているので、確かめられます。</p>
+  </div>
+</section>
+
+<section class="band install" id="install">
+  <div class="wrap">
+    <h2>入れ方</h2>
+    <p class="lede">Apple の公証を受けていないため、最初に開くときに macOS が止めます。次の手順で開けます。この操作は、入れた版ごとに1回だけです。</p>
+    <ol class="steps">
+      <li>ダウンロードしたファイルを開き、<strong>CSV Viewer</strong> を「アプリケーション」フォルダにドラッグします。</li>
+      <li>「アプリケーション」から CSV Viewer を開きます。Apple が検証できなかった、という表示が出たら「完了」をクリックします。「ゴミ箱に入れる」ではありません。</li>
+      <li>「システム設定」→「プライバシーとセキュリティ」を開き、「セキュリティ」にある CSV Viewer の横の「このまま開く」をクリックします。</li>
+      <li>もう一度「このまま開く」をクリックし、パスワードか Touch ID で許可します。</li>
+    </ol>
+    <p class="note">macOS 12 以前では、「システム環境設定」→「セキュリティとプライバシー」→「一般」に同じボタンがあります。</p>
+    <a class="button" href="https://github.com/proxit-inc/csv-viewer/releases/latest/download/CSV-Viewer-macOS.dmg">macOS 版をダウンロード</a>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/proxit-inc/csv-viewer">GitHub</a>
+    <a href="https://github.com/proxit-inc/csv-viewer/releases">変更点</a>
+    <a href="https://github.com/proxit-inc/csv-viewer/issues">不具合の報告と要望</a>
+    <a href="https://github.com/proxit-inc/csv-viewer/blob/main/LICENSE">ライセンス（MIT）</a>
+    <a href="../en/" hreflang="en" lang="en">English</a>
+    <p>このサイトは、アクセス解析も Cookie も使っていません。© PROXIT, Inc.</p>
+  </div>
+</footer>
+</body>
+</html>
