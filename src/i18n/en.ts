@@ -101,6 +101,7 @@ export const en = {
   encodings: {
     "utf-8": "UTF-8",
     shift_jis: "Shift_JIS (CP932)",
+    "x-mac-japanese": "Shift_JIS (Mac)",
     "euc-jp": "EUC-JP",
     "iso-2022-jp": "ISO-2022-JP",
     "utf-16le": "UTF-16 LE",
@@ -240,7 +241,7 @@ export const en = {
         row === null ? `the column name “${column}”` : `row ${n(row)}, column “${column}”`
       }. Nothing has been exported yet.`,
     unmappableHint:
-      "Go back to choose UTF-8, which has every character, or export with “?” in their place (“\\” for “¥”, “~” for “‾”, “－” for “−”).",
+      "Go back to choose UTF-8, which has every character, or export with “?” or a character that looks alike in their place, such as “～” for “〜” and “\\” for “¥”.",
     back: "Back",
     replace: "Replace and export",
     done: (rows: number, files: string[]) =>

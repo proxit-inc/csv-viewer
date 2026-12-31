@@ -13,7 +13,7 @@ in English, whatever the language of the Mac.
 | Open from Finder, switch to a file already open   | F15         |
 | File info, status bar, cells                      | F05         |
 | Delimiter detection: comma, tab, semicolon        | F05 F06     |
-| Encoding detection: UTF-8, Shift_JIS, EUC-JP      | F05 F07     |
+| Encoding detection: UTF-8, Shift_JIS, EUC-JP      | F05 F07 F16 |
 | Uncertain encoding notice, reopen as, dismiss     | F08         |
 | Loading state, 100k rows in under 3 s             | F09         |
 | Reading options: header, first line, delimiter    | R01 R02     |

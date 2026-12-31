@@ -77,12 +77,13 @@ export const MAX_QUERY_HISTORY = 50;
 /// shown for the source file itself.
 export const LARGE_FILE_ROW_THRESHOLD = 1_000_000;
 
-/// `label` is the WHATWG label passed to Rust (`encoding_rs::Encoding::for_label`);
-/// `name` is what encoding_rs reports back in `FileMetadata.encoding`, so the
+/// `label` is what is passed to Rust (`TextEncoding::for_label`), a WHATWG label
+/// except for the Mac's; `name` is what it reports back in `FileMetadata.encoding`, so the
 /// currently-loaded encoding can be matched without a reverse lookup.
 export const ENCODING_OPTIONS = [
   { label: "utf-8", name: "UTF-8" },
   { label: "shift_jis", name: "Shift_JIS" },
+  { label: "x-mac-japanese", name: "Shift_JIS (Mac)" },
   { label: "euc-jp", name: "EUC-JP" },
   { label: "iso-2022-jp", name: "ISO-2022-JP" },
   { label: "utf-16le", name: "UTF-16LE" },

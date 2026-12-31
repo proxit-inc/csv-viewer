@@ -1,7 +1,50 @@
 use chardetng::EncodingDetector;
+use std::borrow::Cow;
+
 use encoding_rs::{Encoding, EUC_JP, SHIFT_JIS, UTF_8};
 
+use super::mac_japanese;
+
 const ENCODING_SAMPLE_BYTES: usize = 16_384;
+
+/// How a file can be read: as an encoding of browsers, or as the Shift_JIS of
+/// the Mac, which they don't have.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TextEncoding {
+    Web(&'static Encoding),
+    MacJapanese,
+}
+
+impl TextEncoding {
+    /// `None` for a label that is neither a browser's nor `x-mac-japanese`.
+    pub fn for_label(label: &str) -> Option<Self> {
+        if label == "x-mac-japanese" {
+            return Some(TextEncoding::MacJapanese);
+        }
+        Encoding::for_label(label.as_bytes()).map(TextEncoding::Web)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            TextEncoding::Web(encoding) => encoding.name(),
+            TextEncoding::MacJapanese => "Shift_JIS (Mac)",
+        }
+    }
+
+    /// The text, and whether something in it couldn't be read.
+    pub fn decode(self, raw: &[u8]) -> (Cow<'_, str>, bool) {
+        match self {
+            TextEncoding::Web(encoding) => {
+                let (text, _, had_errors) = encoding.decode(raw);
+                (text, had_errors)
+            }
+            TextEncoding::MacJapanese => {
+                let (text, had_errors) = mac_japanese::decode(raw);
+                (text.into(), had_errors)
+            }
+        }
+    }
+}
 
 pub struct Detection {
     pub encoding: &'static Encoding,

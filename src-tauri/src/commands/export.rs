@@ -326,6 +326,17 @@ impl CellEncoder {
         }
         // The encoder turns these into `\`, `~` and `－` without a word.
         let is_altered = |c| matches!(c, '\u{A5}' | '\u{203E}' | '\u{2212}');
+        // It doesn't have these, although Shift_JIS has them as characters that
+        // look the same: Windows and the Mac read them differently.
+        let look_alike = |c| match c {
+            '\u{301C}' => '\u{FF5E}', // 〜 ～
+            '\u{2014}' => '\u{2015}', // — ―
+            '\u{2016}' => '\u{2225}', // ‖ ∥
+            '\u{A2}' => '\u{FFE0}',   // ¢ ￠
+            '\u{A3}' => '\u{FFE1}',   // £ ￡
+            '\u{AC}' => '\u{FFE2}',   // ¬ ￢
+            c => c,
+        };
         if !text.contains(is_altered) {
             let start = out.len();
             let mut encoder = SHIFT_JIS.new_encoder();
@@ -343,7 +354,7 @@ impl CellEncoder {
             let mut encoder = SHIFT_JIS.new_encoder();
             let mut utf8 = [0; 4];
             let (result, _, written) = encoder.encode_from_utf8_without_replacement(
-                c.encode_utf8(&mut utf8),
+                look_alike(c).encode_utf8(&mut utf8),
                 &mut buffer,
                 true,
             );
@@ -353,7 +364,7 @@ impl CellEncoder {
             } else {
                 &buffer[..written]
             });
-            if is_unmappable || is_altered(c) {
+            if is_unmappable || is_altered(c) || look_alike(c) != c {
                 self.unmappable
                     .get_or_insert_with(|| Unmappable {
                         count: 0,
@@ -600,6 +611,28 @@ mod tests {
         let (text, _, had_errors) = SHIFT_JIS.decode(&bytes);
         assert!(!had_errors);
         assert_eq!(text, "a,b\n東京,x\n??,\\5\n");
+    }
+
+    #[test]
+    fn writes_the_look_alike_that_shift_jis_has_only_when_asked() {
+        let dir = TempDir::new();
+        let s = table("a VARCHAR", "(0, '10〜12時～'), (1, '—‖¢£¬−')");
+        let sjis = ExportRequest {
+            encoding: ExportEncoding::ShiftJis,
+            ..request(&dir.path("out.csv"))
+        };
+        let ExportOutcome::Unmappable(found) = run(&s, &sjis).unwrap() else {
+            panic!("expected unmappable characters");
+        };
+        assert_eq!((found.count, found.character.as_str()), (7, "〜"));
+
+        let replaced = ExportRequest {
+            replace_unmappable: true,
+            ..sjis
+        };
+        run(&s, &replaced).unwrap();
+        let bytes = fs::read(dir.path("out.csv")).unwrap();
+        assert_eq!(SHIFT_JIS.decode(&bytes).0, "a\n10～12時～\n―∥￠￡￢－\n");
     }
 
     #[test]
