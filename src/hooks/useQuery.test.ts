@@ -32,7 +32,11 @@ describe("useQuery", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "QUERY_RUN_START", payload: { tabId: "tab-1" } });
     expect(dispatch).toHaveBeenCalledWith({
       type: "QUERY_RUN_SUCCESS",
-      payload: { tabId: "tab-1", outcome },
+      payload: {
+        tabId: "tab-1",
+        request: { mode: "where", predicate: "1=1", sort: [] },
+        outcome,
+      },
     });
     expect(dispatch).toHaveBeenCalledWith({
       type: "HISTORY_PUSH",

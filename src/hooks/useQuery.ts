@@ -37,7 +37,7 @@ export function useQuery(dispatch: React.Dispatch<AppAction>) {
     dispatch({ type: "QUERY_RUN_START", payload: { tabId } });
     try {
       const outcome = await invoke<QueryOutcome>("apply_query", { tabId, request });
-      dispatch({ type: "QUERY_RUN_SUCCESS", payload: { tabId, outcome } });
+      dispatch({ type: "QUERY_RUN_SUCCESS", payload: { tabId, request, outcome } });
       // Sort-only re-applies (see App.tsx's handleSortChange) pass
       // recordHistory: false — clicking a column header shouldn't push a
       // "1=1" placeholder predicate into the where history.

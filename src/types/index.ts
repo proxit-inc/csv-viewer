@@ -32,6 +32,8 @@ export interface CsvTab {
   /// generation-triggered remount, since AG-Grid's own sort indicator would
   /// otherwise reset to unsorted on every apply/clear.
   sort: SortSpec[];
+  /// What led to `resultView`, in order, to do it again after a reload.
+  appliedQueries: QueryRequest[];
   /// Most-recently-applied predicate/SQL first, capped at 50 entries per
   /// mode. In-memory only — there is no persistence layer in this app, so
   /// history does not survive closing the tab.
@@ -239,7 +241,11 @@ export type AppAction =
   | { type: "TAB_ADD"; payload: CsvTab }
   | { type: "TAB_CLOSE"; payload: { tabId: string } }
   | { type: "TAB_SWITCH"; payload: { tabId: string } }
-  | { type: "TAB_METADATA_LOADED"; payload: { tabId: string; metadata: FileMetadata } }
+  /// `view` is the result of the queries applied again after a reload.
+  | {
+      type: "TAB_METADATA_LOADED";
+      payload: { tabId: string; metadata: FileMetadata; view?: QueryOutcome };
+    }
   /// `metadata` tells which load of the tab was checked.
   | {
       type: "TAB_DIAGNOSED";
@@ -263,7 +269,10 @@ export type AppAction =
   | { type: "QUERY_PREVIEW_UPDATE"; payload: { tabId: string; preview: PreviewState } }
   | { type: "QUERY_PREVIEW_ERROR"; payload: { tabId: string; message: string } }
   | { type: "QUERY_RUN_START"; payload: { tabId: string } }
-  | { type: "QUERY_RUN_SUCCESS"; payload: { tabId: string; outcome: QueryOutcome } }
+  | {
+      type: "QUERY_RUN_SUCCESS";
+      payload: { tabId: string; request: QueryRequest; outcome: QueryOutcome };
+    }
   | { type: "QUERY_RUN_ERROR"; payload: { tabId: string; message: string } }
   | { type: "QUERY_CLEAR"; payload: { tabId: string; outcome: QueryOutcome } }
   | { type: "SORT_SET"; payload: { tabId: string; sort: SortSpec[] } }
@@ -273,7 +282,11 @@ export type AppAction =
   | { type: "CLEAR_ERROR" }
   | { type: "TAB_ERROR_SET"; payload: { tabId: string; message: string } }
   | { type: "TAB_ERROR_CLEAR"; payload: { tabId: string } }
-  | { type: "TAB_RELOAD_START"; payload: { tabId: string; options: ReadOptions } }
+  /// `keepView` when the same view is going to be shown again.
+  | {
+      type: "TAB_RELOAD_START";
+      payload: { tabId: string; options: ReadOptions; keepView?: boolean };
+    }
   /// Puts back the tab as it was: the backend still has its old session.
   | { type: "TAB_RELOAD_FAILED"; payload: CsvTab }
   | { type: "NOTICE_DISMISS"; payload: { tabId: string; notice: Notice } };

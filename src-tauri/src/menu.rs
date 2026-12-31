@@ -1,5 +1,5 @@
-//! The menu bar: what Tauri has by default, plus File > Open Recent and
-//! View > Language.
+//! The menu bar: what Tauri has by default, plus File > Open Recent and Reload
+//! File, and View > Language.
 
 use std::path::Path;
 
@@ -7,7 +7,7 @@ use tauri::menu::{
     AboutMetadata, CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu,
     HELP_SUBMENU_ID, WINDOW_SUBMENU_ID,
 };
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::commands::open;
 use crate::language::{self, Language};
@@ -15,6 +15,7 @@ use crate::settings::SettingsStore;
 
 const RECENT_ITEM_PREFIX: &str = "open-recent:";
 const CLEAR_RECENT_ID: &str = "clear-recent";
+const RELOAD_ID: &str = "reload-file";
 const LANGUAGE_ITEMS: [(&str, Option<Language>); 3] = [
     ("language:system", None),
     ("language:en", Some(Language::En)),
@@ -112,6 +113,13 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 true,
                 &[
                     &recent,
+                    &MenuItem::with_id(
+                        app,
+                        RELOAD_ID,
+                        pick("Reload File", "ファイルを読み込み直す"),
+                        true,
+                        Some("CmdOrCtrl+R"),
+                    )?,
                     &separator()?,
                     &PredefinedMenuItem::close_window(app, ja("ウインドウを閉じる"))?,
                 ],
@@ -173,6 +181,8 @@ pub fn on_event(app: &AppHandle, event: MenuEvent) {
         open::request_open(app, vec![path.to_string()]);
     } else if id == CLEAR_RECENT_ID {
         open::clear_recent_files(app);
+    } else if id == RELOAD_ID {
+        let _ = app.emit("reload-file", ());
     } else if let Some((_, language)) = LANGUAGE_ITEMS.iter().find(|(item, _)| *item == id) {
         language::choose(app, *language);
     }

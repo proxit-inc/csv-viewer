@@ -1,7 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { appReducer, initialState, NO_NOTICES_DISMISSED } from "./appReducer";
+import { appReducer, EVERY_ROW, initialState, NO_NOTICES_DISMISSED } from "./appReducer";
 import { DEFAULT_READ_OPTIONS } from "../types";
-import type { AppState, CsvTab, FileMetadata, QueryOutcome, SortSpec } from "../types";
+import type {
+  AppState,
+  CsvTab,
+  FileMetadata,
+  QueryOutcome,
+  QueryRequest,
+  SortSpec,
+} from "../types";
 
 function makeTab(id: string, overrides: Partial<CsvTab> = {}): CsvTab {
   return {
@@ -24,6 +31,7 @@ function makeTab(id: string, overrides: Partial<CsvTab> = {}): CsvTab {
     resultView: null,
     preview: null,
     sort: [],
+    appliedQueries: [],
     queryHistory: { where: [], sql: [] },
     connectionError: null,
     readOptions: DEFAULT_READ_OPTIONS,
@@ -44,6 +52,12 @@ function makeOutcome(overrides: Partial<QueryOutcome> = {}): QueryOutcome {
     ...overrides,
   };
 }
+
+const where = (predicate: string, sortBy?: string): QueryRequest => ({
+  mode: "where",
+  predicate,
+  sort: sortBy ? [{ column: sortBy, descending: false }] : [],
+});
 
 function stateWithTabs(tabs: CsvTab[], activeTabId: string | null): AppState {
   return { ...initialState, tabs, activeTabId };
@@ -203,11 +217,12 @@ describe("appReducer", () => {
     const outcome = makeOutcome({ generation: 3 });
     const state = appReducer(stateWithTabs(tabs, "a"), {
       type: "QUERY_RUN_SUCCESS",
-      payload: { tabId: "a", outcome },
+      payload: { tabId: "a", request: where("x"), outcome },
     });
 
     const tabA = state.tabs[0];
     expect(tabA.generation).toBe(3);
+    expect(tabA.appliedQueries).toEqual([where("x")]);
     expect(tabA.resultView).toEqual(outcome);
     expect(tabA.queryStatus).toEqual({ state: "idle" });
     expect(tabA.searchHits).toEqual([]);
@@ -222,7 +237,7 @@ describe("appReducer", () => {
     const tabs = [makeTab("a", { sort: [{ column: "a", descending: true }] })];
     const state = appReducer(stateWithTabs(tabs, "a"), {
       type: "QUERY_RUN_SUCCESS",
-      payload: { tabId: "a", outcome: makeOutcome({ description }) },
+      payload: { tabId: "a", request: where("x"), outcome: makeOutcome({ description }) },
     });
     expect(state.tabs[0].sort).toEqual(expected);
   });
@@ -560,6 +575,62 @@ describe("appReducer", () => {
 
     const restored = appReducer(state, { type: "TAB_RELOAD_FAILED", payload: tabs[0] });
     expect(restored.tabs).toEqual(tabs);
+  });
+
+  it("remembers the applied queries, but only the last of several sorts, until a clear", () => {
+    const requests = [
+      where(EVERY_ROW, "a"),
+      where(EVERY_ROW, "b"),
+      where("x", "b"),
+      where(EVERY_ROW, "c"),
+      where(EVERY_ROW),
+    ];
+    const state = requests.reduce(
+      (s, request) =>
+        appReducer(s, {
+          type: "QUERY_RUN_SUCCESS",
+          payload: { tabId: "a", request, outcome: makeOutcome() },
+        }),
+      stateWithTabs([makeTab("a")], "a"),
+    );
+    expect(state.tabs[0].appliedQueries).toEqual([
+      where(EVERY_ROW, "b"),
+      where("x", "b"),
+      where(EVERY_ROW),
+    ]);
+
+    const cleared = appReducer(state, {
+      type: "QUERY_CLEAR",
+      payload: { tabId: "a", outcome: makeOutcome() },
+    });
+    expect(cleared.tabs[0].appliedQueries).toEqual([]);
+  });
+
+  it("TAB_RELOAD_START with keepView keeps what is needed to show the same view", () => {
+    const kept = {
+      sort: [{ column: "a", descending: true }],
+      appliedQueries: [where("x", "a")],
+      scrollOffset: 42,
+    };
+    const tab = makeTab("a", {
+      ...kept,
+      generation: 3,
+      resultView: makeOutcome({ generation: 3 }),
+      dismissedNotices: { encoding: true, largeRows: true, diagnosis: true, firstLine: true },
+    });
+    const reload = (keepView: boolean) =>
+      appReducer(stateWithTabs([tab], "a"), {
+        type: "TAB_RELOAD_START",
+        payload: { tabId: "a", options: DEFAULT_READ_OPTIONS, keepView },
+      }).tabs[0];
+
+    expect(reload(true)).toMatchObject({
+      ...kept,
+      generation: 0,
+      resultView: null,
+      dismissedNotices: { encoding: true, largeRows: true, diagnosis: false, firstLine: true },
+    });
+    expect(reload(false)).toMatchObject({ sort: [], appliedQueries: [], scrollOffset: 0 });
   });
 
   it("FILTER_CHOSEN shows the condition in the where bar without the old preview", () => {

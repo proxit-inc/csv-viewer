@@ -159,6 +159,61 @@ describe("files", () => {
     await app.eventually(() => app.pageHas(warning), false);
   });
 
+  it("F17 reloads a changed file with ⌘R and the menu, keeping the view", async () => {
+    const growing = path.join(dir, "growing.csv");
+    const rows = ["1,Tokyo,30", "2,Osaka,5", "3,Tokyo,9"];
+    const write = () => writeFileSync(growing, `id,city,n\n${rows.join("\n")}\n`);
+    write();
+    await app.openFile(growing);
+    await app.expectResultBar("csv_data (3 rows)");
+
+    rows.push("4,Tokyo,100");
+    write();
+    await browser.keys([Key.Command, "r"]);
+    await app.expectResultBar("csv_data (4 rows)");
+
+    await app.openWhere();
+    await app.applyWhere("city = 'Tokyo'");
+    await app.expectResultBar("4 rows → filtered (3 rows)");
+    await app.sortBy("n");
+    await app.expectColumn(2, ["9", "30", "100"]);
+    rows.push("5,Tokyo,20", "6,Osaka,1");
+    write();
+    // The menu item can't be clicked from here; this is the event it sends.
+    await browser.tauri.emitEvent("reload-file", null);
+    await app.expectResultBar("6 rows → filtered (4 rows)");
+    await app.expectColumn(2, ["9", "20", "30", "100"]);
+    await expect(app.whereInput()).toHaveValue("city = 'Tokyo'");
+
+    await $("button=Reset").click();
+    await app.expectResultBar("csv_data (6 rows)");
+    await browser.keys([Key.Command, "r"]);
+    await app.expectColumn("#", ["1", "2", "3", "4", "5", "6"]);
+    await app.expectResultBar("csv_data (6 rows)");
+  });
+
+  it("F18 shows the whole file when the filter no longer fits, and keeps the tab when the file is gone", async () => {
+    const changing = path.join(dir, "changing.csv");
+    writeFileSync(changing, "id,city\n1,Tokyo\n2,Osaka\n");
+    await app.openFile(changing);
+    await app.openWhere();
+    await app.applyWhere("city = 'Tokyo'");
+    await app.expectResultBar("2 rows → filtered (1 rows)");
+
+    writeFileSync(changing, "id,town\n1,Tokyo\n2,Osaka\n3,Nara\n");
+    await browser.keys([Key.Command, "r"]);
+    await app.expectText("the filter, the sort or the query could not be applied again:");
+    await app.expectResultBar("csv_data (3 rows)");
+    await app.expectColumn(1, ["Tokyo", "Osaka", "Nara"]);
+    await $("button=Dismiss").click();
+
+    rmSync(changing);
+    await browser.keys([Key.Command, "r"]);
+    await app.expectText("Failed to reload file: Cannot read file");
+    await app.expectResultBar("csv_data (3 rows)");
+    await app.expectColumn(1, ["Tokyo", "Osaka", "Nara"]);
+  });
+
   it("F11 reports a file that cannot be read and closes its tab", async () => {
     await app.pickInDialog(path.join(dir, "missing.csv"));
     await app.toolbar("Open").click();

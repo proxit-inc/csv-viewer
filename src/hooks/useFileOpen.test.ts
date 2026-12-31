@@ -144,7 +144,11 @@ describe("useFileOpen", () => {
 
     expect(dispatch).toHaveBeenNthCalledWith(1, {
       type: "TAB_RELOAD_START",
-      payload: { tabId: "tab-1", options: { ...DEFAULT_READ_OPTIONS, encoding: "shift_jis" } },
+      payload: {
+        tabId: "tab-1",
+        options: { ...DEFAULT_READ_OPTIONS, encoding: "shift_jis" },
+        keepView: false,
+      },
     });
     expect(dispatch).toHaveBeenNthCalledWith(2, {
       type: "TAB_METADATA_LOADED",
@@ -171,6 +175,67 @@ describe("useFileOpen", () => {
       payload: "Failed to reload file: Can't start at line 9: the file has 2 lines",
     });
     expect(invokeMock).not.toHaveBeenCalledWith("close_tab", expect.anything());
+  });
+
+  describe("reloading with the view kept", () => {
+    const metadata = { totalRows: 9 } as FileMetadata;
+    const queries = ["a = 1", "b = 2"].map((predicate) => ({ mode: "where", predicate, sort: [] }));
+    const tab = { id: "tab-1", filePath: "/tmp/data.csv", appliedQueries: queries } as unknown;
+
+    const reload = async (tabsAfter: CsvTab[], apply: (predicate: string) => unknown) => {
+      let finishLoading = () => {};
+      const loaded = new Promise<void>((resolve) => (finishLoading = resolve));
+      const dispatch = vi.fn();
+      const { result, rerender } = renderHook(({ tabs }) => useFileOpen(dispatch, tabs), {
+        initialProps: { tabs: [tab as CsvTab] },
+      });
+      invokeMock.mockImplementation(async (command: string, args) => {
+        if (command === "open_csv_file") return loaded.then(() => metadata);
+        if (command === "clear_query") return { generation: 2 };
+        if (command === "apply_query") return apply(args.request.predicate);
+        return new Promise(() => {});
+      });
+      const done = result.current.openFile("tab-1", "/tmp/data.csv", DEFAULT_READ_OPTIONS, {
+        keepView: true,
+      });
+      rerender({ tabs: tabsAfter });
+      finishLoading();
+      await done;
+      return dispatch.mock.calls.map(([action]) => action).slice(1);
+    };
+
+    it("applies the queries again, in order, before it shows the file", async () => {
+      const applied: string[] = [];
+      const actions = await reload([tab as CsvTab], (predicate) => {
+        applied.push(predicate);
+        return { generation: applied.length };
+      });
+      expect(applied).toEqual(["a = 1", "b = 2"]);
+      expect(actions).toEqual([
+        {
+          type: "TAB_METADATA_LOADED",
+          payload: { tabId: "tab-1", metadata, view: { generation: 2 } },
+        },
+      ]);
+    });
+
+    const failSecond = (predicate: string) => {
+      if (predicate === "b = 2") throw new Error("no column b");
+      return { generation: 1 };
+    };
+
+    it("shows the whole file and the reason when one can't be applied", async () => {
+      const actions = await reload([tab as CsvTab], failSecond);
+      expect(actions).toEqual([
+        { type: "TAB_METADATA_LOADED", payload: { tabId: "tab-1", metadata } },
+        { type: "QUERY_CLEAR", payload: { tabId: "tab-1", outcome: { generation: 2 } } },
+        { type: "SET_ERROR", payload: expect.stringContaining("no column b") },
+      ]);
+    });
+
+    it("says nothing when the tab was closed meanwhile", async () => {
+      expect(await reload([], failSecond)).toEqual([]);
+    });
   });
 
   it("switches to the tab that already has the file instead of opening it twice", async () => {

@@ -35,6 +35,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **Large file support** — 100,000 rows load in under 3 seconds; virtual scrolling keeps memory under 200 MB
 - **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS of Windows and of the Mac, EUC-JP) detected automatically; if the encoding is uncertain, a notice lets you reopen the file with the right one
 - **Reading options** — set the encoding, the delimiter (any character), whether there is a header, and the line to start at, for files with title lines above the table
+- **Reload** — `⌘R` reads the file again after another app has changed it, and applies the same filter, sort or query to the new rows
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Data check** — after a file opens, a notice names the columns whose values Excel could change (leading zeros, numbers over 15 digits, values that look like dates or formulas), quotes that aren't closed, and unreadable characters, and takes you to them
 - **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid
@@ -165,6 +166,7 @@ You only need to do this once for each version you install. On macOS 12 or earli
 | Shortcut | Action |
 |---|---|
 | `⌘O` | Open file |
+| `⌘R` | Read the file again, keeping the filter, the sort or the query |
 | `⌘F` | Open / focus search bar |
 | `⌘⇧F` | Open search bar in SQL mode |
 | `ESC` | Close search bar |
