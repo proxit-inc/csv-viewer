@@ -123,6 +123,25 @@ export const ja: Text = {
     noFile: "ファイルなし",
     totalRows: (count) => `全${n(count)}行`,
     tabs: (count) => `${n(count)}個のタブ`,
+    selected: (cells) => `${n(cells)}個のセルを選択`,
+    withValue: (count) => `値あり：${n(count)}`,
+    sum: (sum) => `合計：${sum}`,
+    average: (average) => `平均：${average}`,
+    onlyNumbers: (count) => `（数値${n(count)}個）`,
+  },
+
+  stats: {
+    title: "列の統計",
+    titleFor: (column) => `${column} の統計`,
+    rows: "行数",
+    empty: "空の値",
+    distinct: "値の種類",
+    min: "最小",
+    max: "最大",
+    sum: "合計",
+    average: "平均",
+    top: "多い値",
+    close: "閉じる",
   },
 
   goTo: {
@@ -229,6 +248,7 @@ export const ja: Text = {
     copyAsMarkdown: "Markdown の表でコピー",
     rowDetails: "行の詳細を表示",
     filterByValue: "値で絞り込む…",
+    statistics: "列の統計…",
     filterBy: (value) => (value === "" ? "空の値で絞り込む" : `「${value}」で絞り込む`),
     exclude: (value) => (value === "" ? "空の値を除く" : `「${value}」を除く`),
     counting: "集計中…",

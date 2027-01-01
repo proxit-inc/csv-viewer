@@ -6,6 +6,7 @@ pub mod file;
 pub mod open;
 pub mod query;
 pub mod search;
+pub mod stats;
 pub mod tabs;
 pub mod values;
 pub mod view;

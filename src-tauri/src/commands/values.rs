@@ -28,11 +28,24 @@ pub async fn count_values(
 }
 
 fn count(session: &TabSession, column: &str, timeout_ms: u64) -> Result<ColumnValues, CsvError> {
+    with_timeout(session, timeout_ms, |conn, table, _| {
+        count_in(conn, table, column)
+    })
+}
+
+/// Runs `read` with the connection, the table and the generation of the
+/// current view, and stops it after `timeout_ms`.
+pub(super) fn with_timeout<T>(
+    session: &TabSession,
+    timeout_ms: u64,
+    read: impl FnOnce(&duckdb::Connection, &str, u64) -> Result<T, CsvError>,
+) -> Result<T, CsvError> {
     let conn = session.conn.lock().unwrap();
     // Started only once the connection is ours: while waiting for it, the
     // interrupt would stop someone else's query.
     let watchdog = Watchdog::start(Arc::clone(&session.interrupt_handle), timeout_ms);
-    let result = count_in(&conn, &session.current_view().0, column);
+    let (table, generation, _) = session.current_view();
+    let result = read(&conn, &table, generation);
     let timed_out = watchdog.stop();
     match result {
         Err(_) if timed_out => Err(CsvError::QueryTimeout { ms: timeout_ms }),
@@ -40,7 +53,7 @@ fn count(session: &TabSession, column: &str, timeout_ms: u64) -> Result<ColumnVa
     }
 }
 
-fn count_in(
+pub(super) fn count_in(
     conn: &duckdb::Connection,
     table: &str,
     column: &str,

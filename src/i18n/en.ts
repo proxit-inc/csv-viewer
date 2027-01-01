@@ -89,6 +89,25 @@ export const en = {
     noFile: "No file",
     totalRows: (count: number) => `${n(count)} rows total`,
     tabs: (count: number) => plural(count, "tab"),
+    selected: (cells: number) => `${plural(cells, "cell")} selected`,
+    withValue: (count: number) => `Count: ${n(count)}`,
+    sum: (sum: string) => `Sum: ${sum}`,
+    average: (average: string) => `Average: ${average}`,
+    onlyNumbers: (count: number) => `(${plural(count, "number")})`,
+  },
+
+  stats: {
+    title: "Column statistics",
+    titleFor: (column: string) => `Statistics of ${column}`,
+    rows: "Rows",
+    empty: "Empty",
+    distinct: "Different values",
+    min: "Smallest",
+    max: "Largest",
+    sum: "Sum",
+    average: "Average",
+    top: "Most frequent values",
+    close: "Close",
   },
 
   goTo: {
@@ -195,6 +214,7 @@ export const en = {
     copyAsMarkdown: "Copy as Markdown table",
     rowDetails: "Show row details",
     filterByValue: "Filter by value…",
+    statistics: "Column statistics…",
     /** `value` is "" for empty and missing cells. */
     filterBy: (value: string) => `Filter by ${value === "" ? "empty" : `"${value}"`}`,
     exclude: (value: string) => `Exclude ${value === "" ? "empty" : `"${value}"`}`,

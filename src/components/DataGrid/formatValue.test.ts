@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatJson, markLineBreaks, normalizeLineBreaks } from "./formatValue";
+import { formatNumber, formatJson, markLineBreaks, normalizeLineBreaks } from "./formatValue";
 
 it("marks and normalizes every kind of line break", () => {
   expect(markLineBreaks("a\r\nb\nc\rd")).toBe("a↵b↵c↵d");
@@ -32,4 +32,12 @@ describe("formatJson", () => {
     }
     expect(formatJson("[".repeat(5000) + "]".repeat(5000))).toBeNull();
   });
+});
+
+it("shows numbers without the noise of floating point", () => {
+  expect(formatNumber(0.1 + 0.2)).toBe("0.3");
+  expect(formatNumber(1234567.5)).toBe("1,234,567.5");
+  expect(formatNumber(-3)).toBe("-3");
+  expect(formatNumber(1.5e-9)).toBe("1.5e-9");
+  expect(formatNumber(2e20)).toBe("200000000000000000000");
 });

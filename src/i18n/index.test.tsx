@@ -6,7 +6,7 @@ import { setLanguage } from ".";
 afterEach(() => act(() => setLanguage("en")));
 
 it("changes the language of what is on screen", () => {
-  render(<StatusBar activeTab={null} tabCount={2} appVersion="" />);
+  render(<StatusBar activeTab={null} selectionStats={null} tabCount={2} appVersion="" />);
   expect(screen.getByText("No file")).toBeInTheDocument();
   expect(screen.getByText("2 tabs")).toBeInTheDocument();
   act(() => setLanguage("ja"));

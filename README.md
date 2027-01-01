@@ -45,6 +45,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **Filter with SQL `WHERE`** — type a predicate like `amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
 - **Filter without SQL** — right-click a cell to keep or exclude the rows with its value, or a column header to pick from its values, listed with how many rows have each
 - **Query with SQL** — run any `SELECT` against the loaded file (`SELECT city, count(*) AS n FROM csv_data GROUP BY city`) in a built-in editor with column autocomplete
+- **Statistics** — right-click a column header for its smallest and largest value, sum, average, empty cells and most frequent values; select cells to see their count, sum and average at the bottom
 - **Row details** — `⌘I` opens a pane with the selected row's values one under the other, in full: long text wraps, line breaks are kept, and JSON is indented
 - **Copy cells** — select cells by dragging, whole rows from the row numbers, or a column by right-clicking its header, then `⌘C`; right-click to copy with headers or as a Markdown table
 - **Export** — save what the grid shows to a new CSV or TSV file, as UTF-8, UTF-8 with BOM (for Excel) or Shift_JIS, in one file or several

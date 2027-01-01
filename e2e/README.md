@@ -70,6 +70,8 @@ in English, whatever the language of the Mac.
 | Filter by a cell or exclude it, `Reset`, history  | V01 V04     |
 | Filter by empty, quotes, `%`, line breaks         | V02         |
 | Filter by one of a column's values, with counts   | V03 V04 V05 |
+| Column statistics, of the rows shown              | K01 K02     |
+| Count, sum and average of the selected cells      | K03         |
 | Query errors: explanation, copy, dismiss          | W06 W07 W09 |
 | Query errors: how to compare with a number        | W10         |
 | Drafts survive closing and mode switches          | W08 Q08     |

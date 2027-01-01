@@ -56,6 +56,8 @@ pub fn run() {
             commands::export::cancel_export,
             commands::search::search_csv,
             commands::values::count_values,
+            commands::stats::column_stats,
+            commands::stats::selection_stats,
             commands::diagnose::diagnose,
             commands::query::apply_query,
             commands::query::preview_query,

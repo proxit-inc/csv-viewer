@@ -28,6 +28,7 @@ import { copyCells } from "./copyCells";
 import { createDatasource } from "./datasource";
 import { excludePredicate, filterPredicate, valueLabel } from "./filterPredicate";
 import { markLineBreaks } from "./formatValue";
+import { ColumnStats } from "./ColumnStats";
 import { RowDetail } from "./RowDetail";
 import type { DetailTarget } from "./RowDetail";
 import type { CellRange } from "./useCellSelection";
@@ -102,6 +103,8 @@ interface DataGridProps {
   onDetailOpenChange: (isOpen: boolean) => void;
   /** Holds the selected cells; empty again whenever the view changes. */
   selectionRef: React.RefObject<CellRange | null>;
+  /** Called once the selection has settled, and with null when it is gone. */
+  onSelectionChange?: (range: CellRange | null) => void;
   /** A cell to scroll to and select; without a row, in one that is visible. */
   goTo?: { row: number | null; column: number } | null;
   onWentTo?: () => void;
@@ -124,6 +127,7 @@ export function DataGrid({
   isDetailOpen,
   onDetailOpenChange,
   selectionRef: rangeRef,
+  onSelectionChange,
   goTo,
   onWentTo,
 }: DataGridProps) {
@@ -188,6 +192,19 @@ export function DataGrid({
     }
   }, [searchHits, currentHitIndex]);
 
+  const onSelectionChangeRef = useRef(onSelectionChange);
+  useEffect(() => {
+    onSelectionChangeRef.current = onSelectionChange;
+  });
+  const selectionTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(selectionTimerRef.current);
+      onSelectionChangeRef.current?.(null);
+    },
+    [],
+  );
+
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
   const { isSelected, onMouseDown, select, selectForMenu } = useCellSelection({
     containerRef,
@@ -196,6 +213,11 @@ export function DataGrid({
     rowCount: totalRows,
     headerHeight: HEADER_HEIGHT,
     rangeRef,
+    onSelect: (range) => {
+      // Not for every cell that a drag passes.
+      clearTimeout(selectionTimerRef.current);
+      selectionTimerRef.current = setTimeout(() => onSelectionChangeRef.current?.(range), 150);
+    },
     onCellClick: (row, column) =>
       setDetailTarget((prev) =>
         prev?.row === row && prev.column === column ? prev : { row, column },
@@ -235,6 +257,8 @@ export function DataGrid({
   const [valuesMenu, setValuesMenu] = useState<{ x: number; y: number; column: string } | null>(
     null,
   );
+
+  const [statsColumn, setStatsColumn] = useState<string | null>(null);
 
   const menuTarget = (target: EventTarget): Pick<GridMenu, "column" | "value"> => {
     const element = (target as Element).closest(".ag-cell, .ag-header-cell");
@@ -506,6 +530,14 @@ export function DataGrid({
               { label: t.menu.copyWithHeaders, onSelect: () => copySelection("tsvWithHeaders") },
               { label: t.menu.copyAsMarkdown, onSelect: () => copySelection("markdown") },
               ...filterItems(menu),
+              ...(menu.column !== undefined && !menu.isCell
+                ? [
+                    {
+                      label: t.menu.statistics,
+                      onSelect: () => setStatsColumn(menu.column!),
+                    },
+                  ]
+                : []),
               ...(menu.isCell && !isDetailOpen
                 ? [
                     {
@@ -518,6 +550,9 @@ export function DataGrid({
                 : []),
             ]}
           />
+        )}
+        {statsColumn !== null && (
+          <ColumnStats tabId={tabId} column={statsColumn} onClose={() => setStatsColumn(null)} />
         )}
         {valuesMenu && (
           <ValuesMenu

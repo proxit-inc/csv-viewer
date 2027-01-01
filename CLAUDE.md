@@ -92,6 +92,8 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `cancel_export()` | Stop the running export; there is only ever one, as its dialog is modal |
 | `search_csv(tab_id, query)` | Text search over the current view (capped at 10,000 hits) → return `SearchResponse` |
 | `count_values(tab_id, column)` | The 200 most frequent values of a column in the current view, with row counts and the number of different values (5 s timeout). Empty and NULL count as one value, `""` |
+| `column_stats(tab_id, column)` | Rows, empty cells, different values, smallest, largest and the 10 most frequent values of a column in the current view; sum and average when all its values are numbers (5 s timeout) |
+| `selection_stats(tab_id, request)` | Cells, cells with a value, numbers and their sum in the selected range, for the status bar. A stale `generation` is an error, as for `copy_cells` |
 | `diagnose(tab_id)` | Look through `csv_data` for quotes that are not closed (found by `csv/quotes.rs` at load), unreadable characters, and values that Excel can change on opening the file. Called after the file is shown; runs on a connection of its own, with a 10 s timeout after which it returns what it has |
 | `apply_query(tab_id, request)` | Run a `where` predicate (+ optional sort) or a `sql` SELECT against the current view, materialize it as `csv_result` via CTAS, bump `generation` → return `QueryOutcome` |
 | `preview_query(tab_id, request, request_id)` | Same query, run read-only (`SELECT … LIMIT 100` inside a rolled-back transaction) for the live preview panel → return `QueryPreview` |
@@ -145,12 +147,12 @@ src/
 │   ├── ReadOptionsDialog.tsx      # encoding, delimiter, header, first line → reload
 │   ├── GoToDialog.tsx             # row number and column name → scroll there
 │   ├── ExportDialog.tsx           # options → progress → result of an export
-│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,formatValue.ts,ValuesMenu.tsx,RowDetail.tsx}
+│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,formatValue.ts,ValuesMenu.tsx,ColumnStats.tsx,RowDetail.tsx}
 │   ├── EmptyState.tsx
 │   ├── LoadingState.tsx           # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx          # catches render errors
 │   └── StatusBar.tsx
-├── hooks/{useFileOpen,useLastTabs,useMenuEvent,useOpenRequests,useRecentFiles,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
+├── hooks/{useFileOpen,useLastTabs,useMenuEvent,useOpenRequests,useRecentFiles,useSearch,useSelectionStats,useQuery,useKeyboardShortcuts,useDebounce}.ts
 ├── store/appReducer.ts
 ├── i18n/{index,en,ja,backendError}.ts  # texts of the window, useText(), errorText()
 └── types/index.ts
@@ -168,7 +170,7 @@ src-tauri/src/
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
 ├── commands/
-│   ├── {mod,file,data,copy,diagnose,export,search,values}.rs
+│   ├── {mod,file,data,copy,diagnose,export,search,stats,values}.rs
 │   ├── open.rs      # files opened from Finder/Dock, recent files
 │   ├── tabs.rs      # tabs of the last run
 │   ├── query.rs     # apply_query / preview_query / clear_query + timeout watchdog

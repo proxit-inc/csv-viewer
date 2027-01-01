@@ -40,3 +40,14 @@ export function formatJson(value: string): string | null {
   }
   return text;
 }
+
+/**
+ * To 15 digits, as Excel does: what a double holds past them is noise, like the
+ * 4 at the end of 0.1 + 0.2 = 0.30000000000000004.
+ */
+export function formatNumber(value: number): string {
+  const rounded = Number(value.toPrecision(15));
+  const size = Math.abs(rounded);
+  if (size !== 0 && (size < 1e-6 || size >= 1e15)) return String(rounded);
+  return rounded.toLocaleString("en-US", { maximumFractionDigits: 10 });
+}
