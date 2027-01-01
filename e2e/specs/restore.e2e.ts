@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { $, browser, expect } from "@wdio/globals";
 import { appBinary } from "../app";
+import type * as TauriWindow from "@tauri-apps/api/window";
 import * as app from "../helpers";
 
 describe("last run", () => {
@@ -19,7 +20,10 @@ describe("last run", () => {
         () => false,
       );
     // browser.closeWindow() throws when it was the last one.
-    await fetch(`${driver}/session/${browser.sessionId}/window`, { method: "DELETE" });
+    // The app can be gone before it answers.
+    await fetch(`${driver}/session/${browser.sessionId}/window`, { method: "DELETE" }).catch(
+      () => {},
+    );
     await browser.waitUntil(async () => !(await isRunning()), { timeoutMsg: "did not quit" });
     whileClosed();
     restarted = spawn(appBinary, {
@@ -64,5 +68,25 @@ describe("last run", () => {
     await restartApp();
     await expect($("p=No file open")).toBeDisplayed();
     expect(await app.tabNames()).toEqual([]);
+  });
+
+  // With displays of different scales, macOS can start the app on another one
+  // than it was on.
+  it("A03 comes back to the same place on every display", async () => {
+    const displays = await browser.execute(async () => {
+      const { window: api } = (window as unknown as { __TAURI__: { window: typeof TauriWindow } })
+        .__TAURI__;
+      return (await api.availableMonitors()).map(({ position, scaleFactor }) => ({
+        x: position.x / scaleFactor,
+        y: position.y / scaleFactor,
+      }));
+    });
+    for (const { x, y } of displays) {
+      await browser.setWindowRect(x + 130, y + 110, 840, 640);
+      const rect = await browser.getWindowRect();
+      expect(rect).toMatchObject({ x: x + 130, y: y + 110 });
+      await restartApp();
+      expect(await browser.getWindowRect()).toEqual(rect);
+    }
   });
 });

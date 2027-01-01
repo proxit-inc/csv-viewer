@@ -11,7 +11,7 @@ in English, whatever the language of the Mac.
 | Open by drag and drop, extension filter           | F04         |
 | Recent files, one that is gone                    | F14         |
 | Open from Finder, switch to a file already open   | F15         |
-| Restart: same window, same tabs, a file gone      | A01 A02     |
+| Restart: same window, same tabs, a file gone      | A01 A02 A03 |
 | File info, status bar, cells                      | F05         |
 | Delimiter detection: comma, tab, semicolon        | F05 F06     |
 | Encoding detection: UTF-8, Shift_JIS, EUC-JP      | F05 F07 F16 |
