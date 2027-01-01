@@ -32,6 +32,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 
 - **Multi-tab viewing** — open or drag and drop multiple CSV/TSV files, each with its own independent in-memory DuckDB connection
 - **Opens from Finder** — choose CSV Viewer in **Open With**, or drop files on its Dock icon; recent files are listed on the start screen and in **File → Open Recent**
+- **Opens from the terminal** — `open -a "CSV Viewer" a.csv b.csv` opens each file in a tab ([more](#opening-from-the-terminal))
 - **Large file support** — 100,000 rows load in under 3 seconds; virtual scrolling keeps memory under 200 MB
 - **Picks up where you left off** — the window comes back in its last size and place with the files you had open; turn the files off in **File → Reopen Tabs at Launch**
 - **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS of Windows and of the Mac, EUC-JP) detected automatically; if the encoding is uncertain, a notice lets you reopen the file with the right one
@@ -55,6 +56,21 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **Offline & private** — no network calls, no telemetry, no cloud; queries are read-only and cannot modify your CSV or reach any other file; an export always goes to a new file
 
 ---
+
+## Opening from the terminal
+
+```bash
+open -a "CSV Viewer" sales.csv
+open -a "CSV Viewer" *.csv      # each file in a tab
+```
+
+It works whether or not the app is running, and with any file extension. For a shorter command, add an alias to `~/.zshrc`:
+
+```bash
+alias csvv='open -a "CSV Viewer"'
+```
+
+In a new terminal window, `csvv sales.csv` then does the same.
 
 ## Reading options
 
