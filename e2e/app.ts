@@ -17,6 +17,7 @@ export function forgetLastRun() {
     startEmpty: __,
     window: ___,
     zoom: ____,
+    showInvisibles: _____,
     ...settings
   } = existsSync(settingsFile) ? JSON.parse(readFileSync(settingsFile, "utf8")) : {};
   mkdirSync(folder, { recursive: true });

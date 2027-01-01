@@ -29,6 +29,7 @@ import { copyCells } from "./copyCells";
 import { createDatasource } from "./datasource";
 import { excludePredicate, filterPredicate, valueLabel } from "./filterPredicate";
 import { markLineBreaks } from "./formatValue";
+import { InvisiblesCell } from "./InvisiblesCell";
 import { ColumnStats } from "./ColumnStats";
 import { RowDetail } from "./RowDetail";
 import type { DetailTarget } from "./RowDetail";
@@ -88,6 +89,8 @@ interface GridMenu {
 
 interface DataGridProps {
   columns: string[];
+  /** Marks spaces at the ends of values, zero-width characters and the like. */
+  showInvisibles?: boolean;
   layout?: ColumnLayout;
   onLayoutChange?: (layout: ColumnLayout) => void;
   totalRows: number;
@@ -115,6 +118,7 @@ interface DataGridProps {
 
 export function DataGrid({
   columns,
+  showInvisibles = false,
   layout = PLAIN_LAYOUT,
   onLayoutChange,
   totalRows,
@@ -426,6 +430,7 @@ export function DataGrid({
           headerName: column,
           field: `col_${idx}`,
           valueFormatter: ({ value }: ValueFormatterParams) => markLineBreaks(value),
+          cellRenderer: showInvisibles ? InvisiblesCell : undefined,
           // Not `width`, which would undo resizing whenever the layout changes.
           initialWidth: 150,
           // Null and false rather than undefined, which would change nothing.
@@ -462,7 +467,7 @@ export function DataGrid({
         };
       }),
     ],
-    [columns, shown, layout, sort, isSelected],
+    [columns, showInvisibles, shown, layout, sort, isSelected],
   );
 
   const handleSortChanged = (e: SortChangedEvent) => {

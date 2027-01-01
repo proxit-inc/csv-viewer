@@ -30,6 +30,7 @@ import { ReadOptionsDialog } from "./components/ReadOptionsDialog";
 import { DiagnosisNotice } from "./components/DiagnosisNotice";
 import { useFileOpen } from "./hooks/useFileOpen";
 import { useMenuEvent } from "./hooks/useMenuEvent";
+import { useShowInvisibles } from "./hooks/useShowInvisibles";
 import { useLastTabs } from "./hooks/useLastTabs";
 import { useSelectionStats } from "./hooks/useSelectionStats";
 import type { Selection } from "./hooks/useSelectionStats";
@@ -175,6 +176,7 @@ export default function App() {
     if (columns.length) setIsGoToOpen(true);
   };
   useMenuEvent("go-to", handleOpenGoTo);
+  const showInvisibles = useShowInvisibles();
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -277,6 +279,7 @@ export default function App() {
       <DataGrid
         key={`${activeTab.id}:${activeTab.generation}`}
         columns={columns}
+        showInvisibles={showInvisibles}
         layout={layout}
         onLayoutChange={(next) => setLayout(activeTab, columns, next)}
         totalRows={activeTab.resultView?.totalRows ?? activeTab.metadata.totalRows}

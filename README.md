@@ -56,6 +56,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **English and Japanese** — follows the language of macOS; change it in **View → Language**
 - **Offline & private** — no network calls, no telemetry, no cloud; queries are read-only and cannot modify your CSV or reach any other file; an export always goes to a new file
 - **Dark mode and text size** — follows macOS, or choose in **View → Appearance**; `⌘+` and `⌘−` change the size of the text
+- **Invisible characters** — **View → Show Invisible Characters** marks spaces at the start and end of values (`·`), full-width spaces (`□`), tabs (`→`) and zero-width characters (`U+200B`); copying still gives the value as it is
 
 ---
 

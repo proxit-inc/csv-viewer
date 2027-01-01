@@ -1,6 +1,7 @@
 mod appearance;
 mod commands;
 mod csv;
+mod invisibles;
 mod language;
 mod menu;
 mod settings;
@@ -53,6 +54,8 @@ pub fn run() {
             language::set_language,
             appearance::set_appearance,
             zoom::set_zoom,
+            invisibles::get_show_invisibles,
+            invisibles::set_show_invisibles,
             commands::data::get_csv_data_range,
             commands::data::find_row,
             commands::copy::copy_cells,
