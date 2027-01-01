@@ -5,7 +5,7 @@ use duckdb::Connection;
 use tauri::Manager;
 
 use crate::{
-    commands::view,
+    commands::{kind, view},
     csv::{
         delimiter::detect_delimiter,
         encoding::{detect_encoding, TextEncoding},
@@ -364,6 +364,7 @@ fn load_csv_with(
     let total_rows: usize = conn.query_row("SELECT COUNT(*) FROM csv_data", [], |r| r.get(0))?;
 
     let headers = view::display_columns(&conn, view::BASE_TABLE)?;
+    let numeric_columns = kind::numeric_columns(&conn, view::BASE_TABLE, &headers)?;
 
     let total_columns = headers.len();
     let file_size = std::fs::metadata(&path)
@@ -392,6 +393,7 @@ fn load_csv_with(
             encoding_confident: confident,
             delimiter: delimiter_str,
             headers,
+            numeric_columns,
             skipped_rows,
             skipped_lines,
             broken_quotes,

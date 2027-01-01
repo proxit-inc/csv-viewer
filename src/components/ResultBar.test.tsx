@@ -15,6 +15,7 @@ const metadata: FileMetadata = {
   encodingConfident: true,
   delimiter: ",",
   headers: ["id", "name", "city", "category", "value", "date"],
+  numericColumns: [],
   skippedRows: 0,
   skippedLines: [],
 };
@@ -31,6 +32,7 @@ describe("ResultBar", () => {
     const resultView: QueryOutcome = {
       generation: 1,
       columns: ["city"],
+      numericColumns: [],
       totalRows: 5,
       truncated: false,
       hasSourceRowId: true,
@@ -48,6 +50,7 @@ describe("ResultBar", () => {
     const resultView: QueryOutcome = {
       generation: 1,
       columns: ["city"],
+      numericColumns: [],
       totalRows: 1_000_000,
       truncated: true,
       hasSourceRowId: true,

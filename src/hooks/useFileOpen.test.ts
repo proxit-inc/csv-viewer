@@ -43,6 +43,7 @@ describe("useFileOpen", () => {
       encodingConfident: true,
       delimiter: ",",
       headers: ["id", "name"],
+      numericColumns: [],
       skippedRows: 0,
       skippedLines: [],
     };
@@ -96,6 +97,7 @@ describe("useFileOpen", () => {
       encodingConfident: true,
       delimiter: ",",
       headers: ["id", "name"],
+      numericColumns: [],
       skippedRows: 0,
       skippedLines: [],
     };
@@ -128,6 +130,7 @@ describe("useFileOpen", () => {
       encodingConfident: true,
       delimiter: ",",
       headers: ["id", "name"],
+      numericColumns: [],
       skippedRows: 0,
       skippedLines: [],
     };

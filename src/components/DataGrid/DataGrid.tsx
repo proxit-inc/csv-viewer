@@ -66,6 +66,7 @@ ModuleRegistry.registerModules([
 // all columns and discard user-resized widths (issue #7). Defined once at module scope.
 const DEFAULT_COL_DEF: ColDef = { resizable: true, sortable: true };
 
+const NO_COLUMNS: number[] = [];
 const HEADER_HEIGHT = 34;
 const ROW_HEIGHT = 28;
 
@@ -88,6 +89,8 @@ interface GridMenu {
 
 interface DataGridProps {
   columns: string[];
+  /** Positions of the columns to align right. */
+  numericColumns?: number[];
   layout?: ColumnLayout;
   onLayoutChange?: (layout: ColumnLayout) => void;
   totalRows: number;
@@ -115,6 +118,7 @@ interface DataGridProps {
 
 export function DataGrid({
   columns,
+  numericColumns = NO_COLUMNS,
   layout = PLAIN_LAYOUT,
   onLayoutChange,
   totalRows,
@@ -425,6 +429,7 @@ export function DataGrid({
         return {
           headerName: column,
           field: `col_${idx}`,
+          type: numericColumns.includes(idx) ? "rightAligned" : undefined,
           valueFormatter: ({ value }: ValueFormatterParams) => markLineBreaks(value),
           // Not `width`, which would undo resizing whenever the layout changes.
           initialWidth: 150,
@@ -462,7 +467,7 @@ export function DataGrid({
         };
       }),
     ],
-    [columns, shown, layout, sort, isSelected],
+    [columns, numericColumns, shown, layout, sort, isSelected],
   );
 
   const handleSortChanged = (e: SortChangedEvent) => {

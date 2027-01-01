@@ -47,6 +47,7 @@ function makeOutcome(overrides: Partial<QueryOutcome> = {}): QueryOutcome {
   return {
     generation: 1,
     columns: ["a", "b"],
+    numericColumns: [],
     totalRows: 5,
     truncated: false,
     hasSourceRowId: true,
@@ -144,6 +145,7 @@ describe("appReducer", () => {
       encodingConfident: true,
       delimiter: ",",
       headers: ["id", "name"],
+      numericColumns: [],
       skippedRows: 0,
       skippedLines: [],
     };
@@ -567,6 +569,7 @@ describe("appReducer", () => {
           encodingConfident: false,
           delimiter: ",",
           headers: ["a"],
+          numericColumns: [],
           skippedRows: 0,
           skippedLines: [],
         },

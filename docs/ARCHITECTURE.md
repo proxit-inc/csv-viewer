@@ -195,7 +195,7 @@ src-tauri/src/                         # Rust backend
 ├── state.rs                           # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs                           # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, CommandError
 ├── commands/
-│   ├── {mod,file,data,copy,export,search,search_scan,values}.rs
+│   ├── {mod,file,data,copy,export,kind,search,search_scan,values}.rs
 │   ├── open.rs                        # files opened from Finder/Dock, recent files
 │   ├── query.rs                       # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs                        # csv_data / csv_result table + internal column-name rules
