@@ -1,5 +1,5 @@
-//! The menu bar: what Tauri has by default, plus File > Open Recent, Reload File
-//! and Reopen Tabs at Launch, and View > Language.
+//! The menu bar: what Tauri has by default, plus File > Open Recent, Reload File,
+//! Show in Finder and Reopen Tabs at Launch, and View > Language.
 
 use std::path::Path;
 
@@ -16,6 +16,7 @@ use crate::settings::SettingsStore;
 const RECENT_ITEM_PREFIX: &str = "open-recent:";
 const CLEAR_RECENT_ID: &str = "clear-recent";
 const RELOAD_ID: &str = "reload-file";
+const SHOW_IN_FINDER_ID: &str = "show-in-finder";
 const REOPEN_TABS_ID: &str = "reopen-tabs";
 const LANGUAGE_ITEMS: [(&str, Option<Language>); 3] = [
     ("language:system", None),
@@ -121,6 +122,13 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                         true,
                         Some("CmdOrCtrl+R"),
                     )?,
+                    &MenuItem::with_id(
+                        app,
+                        SHOW_IN_FINDER_ID,
+                        pick("Show in Finder", "Finder で表示"),
+                        true,
+                        None::<&str>,
+                    )?,
                     &separator()?,
                     &CheckMenuItem::with_id(
                         app,
@@ -191,8 +199,9 @@ pub fn on_event(app: &AppHandle, event: MenuEvent) {
         open::request_open(app, vec![path.to_string()]);
     } else if id == CLEAR_RECENT_ID {
         open::clear_recent_files(app);
-    } else if id == RELOAD_ID {
-        let _ = app.emit("reload-file", ());
+    } else if id == RELOAD_ID || id == SHOW_IN_FINDER_ID {
+        // The page knows which tab is in front.
+        let _ = app.emit(id, ());
     } else if id == REOPEN_TABS_ID {
         tabs::toggle_reopening(app);
     } else if let Some((_, language)) = LANGUAGE_ITEMS.iter().find(|(item, _)| *item == id) {

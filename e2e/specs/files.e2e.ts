@@ -249,4 +249,40 @@ describe("files", () => {
     await app.eventually(app.tabNames, ["items.csv", "small.csv"]);
     await expect(app.fileInfo("6 rows")).toBeDisplayed();
   });
+
+  it("F19 shows where the file is, in Finder too, and copies the path", async () => {
+    const gone = path.join(dir, "moved.csv");
+    writeFileSync(gone, "a,b\n1,2\n");
+    await app.openFile(gone);
+    await app.openFile(app.fixture("items.csv"));
+    const items = app.fixture("items.csv");
+    const folder = $(`button=${path.dirname(items)}`);
+
+    // The real one would put a Finder window over the app on every run.
+    const finder = await browser.tauri.mock("show_in_finder");
+    await folder.click();
+    await browser.tauri.emitEvent("show-in-finder", null);
+    await app.eventually(async () => {
+      await finder.update();
+      return finder.mock.calls.map(([args]) => args);
+    }, [{ path: items }, { path: items }]);
+    await finder.mockRestore();
+
+    const choose = async (label: string) => {
+      await browser.execute(
+        (file) =>
+          document
+            .querySelector(`div[title="${file}"]`)!
+            .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })),
+        gone,
+      );
+      await $(`//button[@role="menuitem"][normalize-space(.)="${label}"]`).click();
+    };
+    await app.captureClipboard();
+    await choose("Copy path");
+    expect(await app.copied()).toEqual([gone]);
+    rmSync(gone);
+    await choose("Show in Finder");
+    await app.expectText("Can't show the file in Finder: Cannot read file");
+  });
 });

@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::menu;
 use crate::settings::SettingsStore;
+use crate::types::{CommandError, CsvError};
 
 /// Paths waiting for the frontend. When a double-click in Finder starts the
 /// app, they arrive before the page can listen for events, so the page also
@@ -98,6 +99,27 @@ pub fn clear_recent_files(app: &AppHandle) {
     {
         recent_files_changed(app);
     }
+}
+
+/// Opens the file's folder in Finder with the file selected. Off the main
+/// thread, which would freeze the window while a network drive answers.
+#[tauri::command(async)]
+pub fn show_in_finder(path: String) -> Result<(), CommandError> {
+    // `open` only says so on stderr, in English.
+    std::fs::metadata(&path).map_err(CsvError::unreadable)?;
+    let status = std::process::Command::new("/usr/bin/open")
+        .args(["-R", &path])
+        .status()
+        .map_err(|e| CsvError::Internal {
+            detail: e.to_string(),
+        })?;
+    if !status.success() {
+        return Err(CsvError::Internal {
+            detail: format!("Finder could not be opened ({status})"),
+        }
+        .into());
+    }
+    Ok(())
 }
 
 #[cfg(test)]

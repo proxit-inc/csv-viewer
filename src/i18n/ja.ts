@@ -89,6 +89,8 @@ export const ja: Text = {
     close: "タブを閉じる",
     open: "新しいファイルを開く",
     connectionError: "接続エラー",
+    showInFinder: "Finder で表示",
+    copyPath: "パスをコピー",
   },
 
   emptyState: {
@@ -102,6 +104,7 @@ export const ja: Text = {
     open: (reason) => `ファイルを開けませんでした：${reason}`,
     filesGone: (names) =>
       `前回開いていた次のファイルは、見つからないため開いていません：${names.join("、")}`,
+    showInFinder: (reason) => `Finder で表示できませんでした：${reason}`,
     reload: (reason) => `ファイルを読み込み直せませんでした：${reason}`,
     applyAgain: (reason) =>
       `ファイルを読み込み直しましたが、絞り込み・並べ替え・SQL をもう一度適用できませんでした：${reason}`,

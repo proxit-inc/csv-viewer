@@ -9,11 +9,19 @@ function formatBytes(bytes: number): string {
 
 interface FileInfoBarProps {
   metadata: FileMetadata;
+  filePath: string;
   readOptions: ReadOptions;
   onReadOptions: () => void;
+  onShowInFinder: () => void;
 }
 
-export function FileInfoBar({ metadata, readOptions, onReadOptions }: FileInfoBarProps) {
+export function FileInfoBar({
+  metadata,
+  filePath,
+  readOptions,
+  onReadOptions,
+  onShowInFinder,
+}: FileInfoBarProps) {
   const t = useText();
   return (
     <div
@@ -46,7 +54,15 @@ export function FileInfoBar({ metadata, readOptions, onReadOptions }: FileInfoBa
           <span>{t.fileInfo.noHeader}</span>
         </>
       )}
-      <button onClick={onReadOptions} className="ml-auto underline" title={t.fileInfo.optionsHint}>
+      <button
+        onClick={onShowInFinder}
+        className="ml-auto truncate hover:underline"
+        style={{ minWidth: 80 }}
+        title={`${t.tabs.showInFinder}\n${filePath}`}
+      >
+        {filePath.slice(0, filePath.lastIndexOf("/")) || "/"}
+      </button>
+      <button onClick={onReadOptions} className="underline" title={t.fileInfo.optionsHint}>
         {t.fileInfo.options}
       </button>
     </div>
