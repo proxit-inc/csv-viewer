@@ -76,12 +76,9 @@ fn export(
         (view::display_columns(&conn, &table)?, total_rows)
     };
     let columns = match &request.columns {
-        Some(range) => columns
-            .get(range.start..range.end)
-            .filter(|c| !c.is_empty())
-            .ok_or_else(|| {
-                CsvError::invalid_request("the selected columns are not in the table")
-            })?,
+        Some(indexes) => &view::pick_columns(&columns, indexes).ok_or_else(|| {
+            CsvError::invalid_request("the selected columns are not in the table")
+        })?,
         None => &columns,
     };
 
@@ -561,7 +558,7 @@ mod tests {
         });
         let path = dir.path("out.csv");
         let selected = ExportRequest {
-            columns: Some(0..2),
+            columns: Some(vec![0, 1]),
             ..request(&path)
         };
         run(&s, &selected).unwrap();
@@ -570,7 +567,7 @@ mod tests {
             "city,n\nTokyo,42\nOsaka,2\n"
         );
         let outside = ExportRequest {
-            columns: Some(2..4),
+            columns: Some(vec![2, 3]),
             ..request(&path)
         };
         assert!(run(&s, &outside).is_err());

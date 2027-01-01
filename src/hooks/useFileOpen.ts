@@ -82,6 +82,7 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] 
           preview: null,
           sort: [],
           appliedQueries: [],
+          columnLayouts: {},
           queryHistory: { where: [], sql: [] },
           connectionError: null,
           readOptions: DEFAULT_READ_OPTIONS,

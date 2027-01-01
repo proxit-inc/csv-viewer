@@ -1,4 +1,4 @@
-import { $, browser, expect } from "@wdio/globals";
+import { $, $$, browser, expect } from "@wdio/globals";
 import { Key } from "webdriverio";
 import * as app from "../helpers";
 
@@ -73,10 +73,11 @@ describe("where filter", () => {
       "Invalid query: \"Sapporo\" is being read as a column name, not text — for a text value, use single quotes: 'Sapporo'";
     await app.expectText(message);
     await app.expectResultBar("csv_data (6 rows)");
-    await $("button=Copy error").click();
+    // The preview has the same message and button, a moment later or, on a busy
+    // machine, already.
+    await $$("button=Copy error")[0].click();
     await app.expectText("Copied");
     expect(await app.copied()).toEqual([message]);
-    // The preview comes a moment later, with the same message.
     const timesShown = () =>
       browser.execute((m) => document.body.innerText.split(m).length - 1, message);
     await app.eventually(timesShown, 2);

@@ -32,6 +32,7 @@ function makeTab(id: string, overrides: Partial<CsvTab> = {}): CsvTab {
     preview: null,
     sort: [],
     appliedQueries: [],
+    columnLayouts: {},
     queryHistory: { where: [], sql: [] },
     connectionError: null,
     readOptions: DEFAULT_READ_OPTIONS,

@@ -1,5 +1,6 @@
 import type { AppState, AppAction, CsvTab, QueryRequest } from "../types";
 import { MAX_QUERY_HISTORY } from "../types";
+import { layoutKey } from "../columnLayout";
 
 export const NO_NOTICES_DISMISSED: CsvTab["dismissedNotices"] = {
   encoding: false,
@@ -304,6 +305,18 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 searchTruncated: false,
                 sort: [],
               }
+            : t,
+        ),
+      };
+    }
+
+    case "COLUMN_LAYOUT_SET": {
+      const { tabId, columns, layout } = action.payload;
+      return {
+        ...state,
+        tabs: state.tabs.map((t): CsvTab =>
+          t.id === tabId
+            ? { ...t, columnLayouts: { ...t.columnLayouts, [layoutKey(columns)]: layout } }
             : t,
         ),
       };

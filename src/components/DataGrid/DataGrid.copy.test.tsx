@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRef } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DataGrid } from "./DataGrid";
+import type { ColumnLayout } from "../../types";
 
 const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
@@ -42,10 +43,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-async function renderGrid() {
+async function renderGrid(layout?: ColumnLayout, onLayoutChange = vi.fn()) {
   render(
     <DataGrid
       columns={["a", "b", "c"]}
+      layout={layout}
+      onLayoutChange={onLayoutChange}
       totalRows={3}
       tabId="tab-1"
       generation={4}
@@ -97,8 +100,7 @@ describe("DataGrid cell selection and copy", () => {
           generation: 4,
           startRow: 1,
           endRow: 3,
-          startColumn: 1,
-          endColumn: 3,
+          columns: [1, 2],
           format: "tsv",
         },
       },
@@ -132,11 +134,35 @@ describe("DataGrid cell selection and copy", () => {
     expect(copyRequests()[0].request).toMatchObject({
       startRow: 0,
       endRow: 3,
-      startColumn: 1,
-      endColumn: 2,
+      columns: [1],
       format: "markdown",
     });
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("copies what is on screen when columns are pinned and hidden", async () => {
+    await renderGrid({ pinned: [2], hidden: [1] });
+    expect(screen.queryByText("b0")).toBeNull();
+    click(cell("c0"));
+    click(cell("a1"), { shiftKey: true });
+    expect(selected()).toEqual(["a0", "a1", "c0", "c1"]);
+    pressCopy();
+    expect(copyRequests()[0].request).toMatchObject({ startRow: 0, endRow: 2, columns: [2, 0] });
+  });
+
+  it("offers to pin and hide a column, but not to hide the last one", async () => {
+    const onLayoutChange = vi.fn();
+    await renderGrid({ pinned: [2], hidden: [1] }, onLayoutChange);
+    fireEvent.contextMenu(screen.getByText("c"));
+    fireEvent.click(screen.getByText("Unpin"));
+    expect(onLayoutChange).toHaveBeenLastCalledWith({ pinned: [], hidden: [1] });
+    fireEvent.contextMenu(screen.getByText("a"));
+    fireEvent.click(screen.getByText("Hide column"));
+    expect(onLayoutChange).toHaveBeenLastCalledWith({ pinned: [2], hidden: [0, 1] });
+    cleanup();
+    await renderGrid({ pinned: [], hidden: [0, 1] });
+    fireEvent.contextMenu(screen.getByText("c"));
+    expect(screen.queryByText("Hide column")).toBeNull();
   });
 
   it("keeps the selection when right-clicking inside it, and replaces it outside", async () => {

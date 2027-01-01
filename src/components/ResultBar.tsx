@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { FileMetadata, QueryOutcome } from "../types";
 import { useText } from "../i18n";
 
@@ -5,6 +6,7 @@ interface ResultBarProps {
   metadata: FileMetadata;
   resultView: QueryOutcome | null;
   onReset: () => void;
+  children?: ReactNode;
 }
 
 // Always rendered once a file is loaded (not just after a query is applied)
@@ -12,7 +14,7 @@ interface ResultBarProps {
 // — is visible on screen from the moment the file opens, per
 // docs/SEARCH_ARCHITECTURE.md §3-3's "csv_data (100,000 rows) → filtered
 // (1,234 rows)" baseline-to-narrowed design.
-export function ResultBar({ metadata, resultView, onReset }: ResultBarProps) {
+export function ResultBar({ metadata, resultView, onReset, children }: ResultBarProps) {
   const t = useText();
   return (
     <div
@@ -34,11 +36,14 @@ export function ResultBar({ metadata, resultView, onReset }: ResultBarProps) {
       ) : (
         <span>csv_data ({t.rows(metadata.totalRows)})</span>
       )}
-      {resultView && (
-        <button onClick={onReset} className="underline shrink-0">
-          {t.result.reset}
-        </button>
-      )}
+      <div className="flex shrink-0 items-center gap-4">
+        {children}
+        {resultView && (
+          <button onClick={onReset} className="underline">
+            {t.result.reset}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

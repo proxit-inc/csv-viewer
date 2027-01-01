@@ -203,6 +203,12 @@ export const en = {
     copy: "Copy as TSV",
   },
 
+  hiddenColumns: {
+    count: (count: number) => `${plural(count, "hidden column")}`,
+    title: "Show hidden columns",
+    showAll: "Show all",
+  },
+
   result: {
     kinds: { csv_data: "csv_data", filtered: "filtered", sql: "sql" },
     truncated: (rows: number) => `truncated at ${n(rows)} rows`,
@@ -215,6 +221,9 @@ export const en = {
     rowDetails: "Show row details",
     filterByValue: "Filter by value…",
     statistics: "Column statistics…",
+    pin: "Pin to the left",
+    unpin: "Unpin",
+    hide: "Hide column",
     /** `value` is "" for empty and missing cells. */
     filterBy: (value: string) => `Filter by ${value === "" ? "empty" : `"${value}"`}`,
     exclude: (value: string) => `Exclude ${value === "" ? "empty" : `"${value}"`}`,
@@ -264,6 +273,7 @@ export const en = {
     quoteChoices: { needed: "Only where needed", all: "Around every value" },
     lineEndings: "Line endings",
     columns: "Columns",
+    shownColumns: (shown: number, hidden: number) => `Shown (${shown}), without ${hidden} hidden`,
     allColumns: (count: number) => `All (${count})`,
     selectedColumns: (names: string[]) => `Selected (${names.length}): ${names.join(", ")}`,
     split: "Several files",

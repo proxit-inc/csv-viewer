@@ -89,9 +89,8 @@ fn of_selection(
             return Err(CsvError::invalid_request("the rows changed meanwhile"));
         }
         let columns = view::display_columns(conn, table)?;
-        let columns = columns
-            .get(request.start_column..request.end_column)
-            .filter(|c| !c.is_empty() && request.start_row < request.end_row)
+        let columns = view::pick_columns(&columns, &request.columns)
+            .filter(|_| request.start_row < request.end_row)
             .ok_or_else(|| CsvError::invalid_request("the selection is outside the table"))?;
         let select = columns
             .iter()
@@ -151,8 +150,7 @@ mod tests {
             generation: 0,
             start_row: rows.start,
             end_row: rows.end,
-            start_column: columns.start,
-            end_column: columns.end,
+            columns: columns.collect(),
         }
     }
 

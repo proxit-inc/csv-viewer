@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { GridApi } from "ag-grid-community";
 
-/** Half-open ranges of view row and display column indexes. */
+/**
+ * Half-open ranges of rows of the view, and of columns counted from the left on
+ * screen. Pinned and hidden columns make those other numbers than the view has.
+ */
 export interface CellRange {
   startRow: number;
   endRow: number;
@@ -19,29 +22,41 @@ const union = (a: CellRange, b: CellRange): CellRange => ({
 const contains = (outer: CellRange, inner: CellRange) =>
   JSON.stringify(union(outer, inner)) === JSON.stringify(outer);
 
+/** The selected cells in the view's own numbers, for the backend. */
+export interface SelectedCells {
+  startRow: number;
+  endRow: number;
+  columns: number[];
+}
+
+export const selectedCells = (
+  { startRow, endRow, startColumn, endColumn }: CellRange,
+  shown: number[],
+): SelectedCells => ({ startRow, endRow, columns: shown.slice(startColumn, endColumn) });
+
 /** What a click on `target` selects: a cell, or from "#" a whole row. */
-export function cellRangeAt(target: EventTarget | null, columnCount: number): CellRange | null {
+export function cellRangeAt(target: EventTarget | null, shown: number[]): CellRange | null {
   const cell = (target as Element | null)?.closest?.(".ag-cell");
   const row = Number(cell?.closest("[row-index]")?.getAttribute("row-index") ?? NaN);
   if (!cell || Number.isNaN(row)) return null;
-  return { startRow: row, endRow: row + 1, ...columnsOf(cell, columnCount) };
+  return { startRow: row, endRow: row + 1, ...columnsOf(cell, shown) };
 }
 
 /** What a right-click on a header selects: a column, or from "#" everything. */
 export function headerRangeAt(
   target: EventTarget | null,
-  columnCount: number,
+  shown: number[],
   rowCount: number,
 ): CellRange | null {
   const header = (target as Element | null)?.closest?.(".ag-header-cell");
   if (!header || rowCount === 0) return null;
-  return { startRow: 0, endRow: rowCount, ...columnsOf(header, columnCount) };
+  return { startRow: 0, endRow: rowCount, ...columnsOf(header, shown) };
 }
 
-function columnsOf(element: Element, columnCount: number) {
+function columnsOf(element: Element, shown: number[]) {
   const id = element.getAttribute("col-id") ?? "";
-  if (!id.startsWith("col_")) return { startColumn: 0, endColumn: columnCount };
-  const column = Number(id.replace("col_", ""));
+  if (!id.startsWith("col_")) return { startColumn: 0, endColumn: shown.length };
+  const column = shown.indexOf(Number(id.replace("col_", "")));
   return { startColumn: column, endColumn: column + 1 };
 }
 
@@ -51,12 +66,13 @@ const AUTO_SCROLL_ROWS = 3;
 interface Options {
   containerRef: React.RefObject<HTMLDivElement | null>;
   getApi: () => GridApi | undefined;
-  columnCount: number;
+  /** Indexes of the columns on screen, from left to right. */
+  shown: number[];
   rowCount: number;
   headerHeight: number;
   /** A cell was clicked or right-clicked; its column is null for the row number. */
   onCellClick: (row: number, column: number | null) => void;
-  onSelect: (range: CellRange) => void;
+  onSelect: (range: CellRange | null) => void;
   /** The selected cells, for the parent to read. */
   rangeRef: React.RefObject<CellRange | null>;
 }
@@ -95,6 +111,15 @@ export function useCellSelection(options: Options) {
     [rangeRef],
   );
 
+  const clear = useCallback(() => {
+    stopDragRef.current?.();
+    anchorRef.current = null;
+    if (!rangeRef.current) return;
+    rangeRef.current = null;
+    optionsRef.current.getApi()?.refreshCells({ force: true });
+    optionsRef.current.onSelect(null);
+  }, [rangeRef]);
+
   const isSelected = useCallback(
     (row: number, column: number) => {
       const r = rangeRef.current;
@@ -118,7 +143,7 @@ export function useCellSelection(options: Options) {
     };
     const onMove = (e: MouseEvent) => {
       pointerY = e.clientY;
-      const range = cellRangeAt(e.target, optionsRef.current.columnCount);
+      const range = cellRangeAt(e.target, optionsRef.current.shown);
       if (range) extendTo(range);
     };
     // Past the top or bottom edge no more mouse events name a new row, so keep
@@ -151,15 +176,18 @@ export function useCellSelection(options: Options) {
 
   const reportClick = (target: EventTarget | null) => {
     const id = (target as Element | null)?.closest?.(".ag-cell")?.getAttribute("col-id");
-    const range = cellRangeAt(target, options.columnCount);
+    const range = cellRangeAt(target, options.shown);
     if (range)
-      options.onCellClick(range.startRow, id?.startsWith("col_") ? range.startColumn : null);
+      options.onCellClick(
+        range.startRow,
+        id?.startsWith("col_") ? options.shown[range.startColumn] : null,
+      );
   };
 
   const onMouseDown = (e: React.MouseEvent) => {
     // Ctrl-click is a right-click on macOS.
     if (e.button !== 0 || e.ctrlKey) return;
-    const range = cellRangeAt(e.target, options.columnCount);
+    const range = cellRangeAt(e.target, options.shown);
     if (!range) return;
     stopDragRef.current?.();
     const anchor = e.shiftKey && anchorRef.current ? anchorRef.current : range;
@@ -171,13 +199,12 @@ export function useCellSelection(options: Options) {
   /** Selects what was right-clicked, unless it is already selected. */
   const selectForMenu = (target: EventTarget | null): boolean => {
     const range =
-      cellRangeAt(target, options.columnCount) ??
-      headerRangeAt(target, options.columnCount, options.rowCount);
+      cellRangeAt(target, options.shown) ?? headerRangeAt(target, options.shown, options.rowCount);
     if (!range) return false;
     reportClick(target);
     if (!rangeRef.current || !contains(rangeRef.current, range)) select(range, range);
     return true;
   };
 
-  return { isSelected, onMouseDown, select, selectForMenu };
+  return { isSelected, clear, onMouseDown, select, selectForMenu };
 }

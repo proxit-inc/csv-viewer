@@ -58,6 +58,16 @@ pub fn display_columns(conn: &Connection, table: &str) -> Result<Vec<String>, Cs
         .collect())
 }
 
+/// The display columns with these indexes, in the order given: the grid can show
+/// them in another order than the table has them. None when one doesn't exist, or
+/// without any.
+pub fn pick_columns(columns: &[String], indexes: &[usize]) -> Option<Vec<String>> {
+    if indexes.is_empty() {
+        return None;
+    }
+    indexes.iter().map(|&i| columns.get(i).cloned()).collect()
+}
+
 /// Which internal column (if any) in `cols` carries the original file row
 /// number. A `csv_result` can carry this under two different names
 /// depending on how it was produced:

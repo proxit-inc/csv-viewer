@@ -32,6 +32,8 @@ export interface CsvTab {
   /// generation-triggered remount, since AG-Grid's own sort indicator would
   /// otherwise reset to unsorted on every apply/clear.
   sort: SortSpec[];
+  /// Pinned and hidden columns, by the column names they were chosen for.
+  columnLayouts: Record<string, ColumnLayout>;
   /// What led to `resultView`, in order, to do it again after a reload.
   appliedQueries: QueryRequest[];
   /// Most-recently-applied predicate/SQL first, capped at 50 entries per
@@ -48,6 +50,13 @@ export interface CsvTab {
   /// wording.
   readOptions: ReadOptions;
   dismissedNotices: Record<Notice, boolean>;
+}
+
+/// Indexes into the columns of the view.
+export interface ColumnLayout {
+  /// From left to right.
+  pinned: number[];
+  hidden: number[];
 }
 
 /// Null means detected from the content.
@@ -296,6 +305,10 @@ export type AppAction =
     }
   | { type: "QUERY_RUN_ERROR"; payload: { tabId: string; message: string } }
   | { type: "QUERY_CLEAR"; payload: { tabId: string; outcome: QueryOutcome } }
+  | {
+      type: "COLUMN_LAYOUT_SET";
+      payload: { tabId: string; columns: string[]; layout: ColumnLayout };
+    }
   | { type: "SORT_SET"; payload: { tabId: string; sort: SortSpec[] } }
   | { type: "QUERY_STATUS_CLEAR"; payload: { tabId: string } }
   | { type: "HISTORY_PUSH"; payload: { tabId: string; mode: "where" | "sql"; entry: string } }

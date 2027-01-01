@@ -21,7 +21,8 @@ import type {
 } from "ag-grid-community";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
-import type { CopyFormat, SearchHit, SortSpec } from "../../types";
+import type { ColumnLayout, CopyFormat, SearchHit, SortSpec } from "../../types";
+import { hide, pin, PLAIN_LAYOUT, shownColumns, unpin } from "../../columnLayout";
 import { ContextMenu } from "../ContextMenu";
 import type { ContextMenuItem } from "../ContextMenu";
 import { copyCells } from "./copyCells";
@@ -31,8 +32,8 @@ import { markLineBreaks } from "./formatValue";
 import { ColumnStats } from "./ColumnStats";
 import { RowDetail } from "./RowDetail";
 import type { DetailTarget } from "./RowDetail";
-import type { CellRange } from "./useCellSelection";
-import { useCellSelection } from "./useCellSelection";
+import type { CellRange, SelectedCells } from "./useCellSelection";
+import { selectedCells, useCellSelection } from "./useCellSelection";
 import { ValuesMenu } from "./ValuesMenu";
 import { errorText, useText } from "../../i18n";
 
@@ -87,6 +88,8 @@ interface GridMenu {
 
 interface DataGridProps {
   columns: string[];
+  layout?: ColumnLayout;
+  onLayoutChange?: (layout: ColumnLayout) => void;
   totalRows: number;
   tabId: string;
   generation: number;
@@ -101,10 +104,10 @@ interface DataGridProps {
   onError: (message: string) => void;
   isDetailOpen: boolean;
   onDetailOpenChange: (isOpen: boolean) => void;
-  /** Holds the selected cells; empty again whenever the view changes. */
+  /** Holds the selected cells; empty again whenever the view or the layout changes. */
   selectionRef: React.RefObject<CellRange | null>;
   /** Called once the selection has settled, and with null when it is gone. */
-  onSelectionChange?: (range: CellRange | null) => void;
+  onSelectionChange?: (cells: SelectedCells | null) => void;
   /** A cell to scroll to and select; without a row, in one that is visible. */
   goTo?: { row: number | null; column: number } | null;
   onWentTo?: () => void;
@@ -112,6 +115,8 @@ interface DataGridProps {
 
 export function DataGrid({
   columns,
+  layout = PLAIN_LAYOUT,
+  onLayoutChange,
   totalRows,
   tabId,
   generation,
@@ -134,6 +139,7 @@ export function DataGrid({
   const t = useText();
   const gridRef = useRef<AgGridReact>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const shown = useMemo(() => shownColumns(columns.length, layout), [columns, layout]);
 
   // Always-fresh refs so unmount cleanup never holds stale values.
   const onScrollSaveRef = useRef(onScrollSave);
@@ -206,23 +212,34 @@ export function DataGrid({
   );
 
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
-  const { isSelected, onMouseDown, select, selectForMenu } = useCellSelection({
+  const { isSelected, clear, onMouseDown, select, selectForMenu } = useCellSelection({
     containerRef,
     getApi: () => gridRef.current?.api,
-    columnCount: columns.length,
+    shown,
     rowCount: totalRows,
     headerHeight: HEADER_HEIGHT,
     rangeRef,
     onSelect: (range) => {
       // Not for every cell that a drag passes.
       clearTimeout(selectionTimerRef.current);
-      selectionTimerRef.current = setTimeout(() => onSelectionChangeRef.current?.(range), 150);
+      selectionTimerRef.current = setTimeout(
+        () => onSelectionChangeRef.current?.(range && selectedCells(range, shown)),
+        150,
+      );
     },
     onCellClick: (row, column) =>
       setDetailTarget((prev) =>
         prev?.row === row && prev.column === column ? prev : { row, column },
       ),
   });
+  // The same numbers would now mean other columns.
+  const selectedLayoutRef = useRef(layout);
+  useEffect(() => {
+    if (selectedLayoutRef.current === layout) return;
+    selectedLayoutRef.current = layout;
+    clear();
+  }, [layout, clear]);
+
   const isReadyRef = useRef(false);
   const visibleRow = (api: GridApi) => {
     const { top, bottom } = api.getVerticalPixelRange();
@@ -239,7 +256,8 @@ export function DataGrid({
     const row = target.row ?? visibleRow(api);
     if (target.row !== null) api.ensureIndexVisible(row, "middle");
     api.ensureColumnVisible(`col_${column}`);
-    const cell = { startRow: row, endRow: row + 1, startColumn: column, endColumn: column + 1 };
+    const startColumn = shown.indexOf(column);
+    const cell = { startRow: row, endRow: row + 1, startColumn, endColumn: startColumn + 1 };
     select(cell, cell);
     setDetailTarget({ row, column });
   };
@@ -296,9 +314,26 @@ export function DataGrid({
     ];
   };
 
+  const layoutItems = ({ column, isCell }: GridMenu): ContextMenuItem[] => {
+    if (column === undefined || isCell) return [];
+    const index = columns.indexOf(column);
+    const isPinned = layout.pinned.includes(index);
+    return [
+      {
+        label: isPinned ? t.menu.unpin : t.menu.pin,
+        separated: true,
+        onSelect: () => onLayoutChange?.((isPinned ? unpin : pin)(layout, index)),
+      },
+      // Without any column there would be no header to bring them back from.
+      ...(shown.length > 1
+        ? [{ label: t.menu.hide, onSelect: () => onLayoutChange?.(hide(layout, index)) }]
+        : []),
+    ];
+  };
+
   const copySelection = (format: CopyFormat) => {
     if (!rangeRef.current) return;
-    copyCells(tabId, generation, rangeRef.current, format).catch((err) => {
+    copyCells(tabId, generation, selectedCells(rangeRef.current, shown), format).catch((err) => {
       console.error("Failed to copy:", err);
       onError(err instanceof Error ? t.errors.copy(err.message) : errorText(err));
     });
@@ -325,13 +360,13 @@ export function DataGrid({
   useEffect(() => {
     jumpRef.current = (key) => {
       const api = gridRef.current?.api;
-      if (!api || columns.length === 0) return false;
-      const column = rangeRef.current?.startColumn ?? 0;
+      if (!api || shown.length === 0) return false;
+      const column = shown[rangeRef.current?.startColumn ?? 0];
       const target = {
         ArrowUp: { row: 0, column },
         ArrowDown: { row: totalRows - 1, column },
-        ArrowLeft: { row: null, column: 0 },
-        ArrowRight: { row: null, column: columns.length - 1 },
+        ArrowLeft: { row: null, column: shown[0] },
+        ArrowRight: { row: null, column: shown[shown.length - 1] },
       }[key];
       if (target) showCell(api, target);
       return target !== undefined;
@@ -369,10 +404,12 @@ export function DataGrid({
           alignItems: "center",
           justifyContent: "flex-end",
           paddingRight: "10px",
-          ...selectionStyle(columns.every((_, idx) => isSelected(params.rowIndex, idx))),
+          ...selectionStyle(shown.every((_, position) => isSelected(params.rowIndex, position))),
         }),
       },
-      ...columns.map((column, idx) => {
+      // In their order on screen, which is the one the selection counts in.
+      ...[...shown, ...layout.hidden].map((idx, position) => {
+        const column = columns[idx];
         // Seeds AG-Grid's sort indicator from the tracked sort state. This
         // only matters at mount time: apply/clear bumps `generation`, which
         // remounts DataGrid entirely (see App.tsx's key), so there's no
@@ -389,7 +426,11 @@ export function DataGrid({
           headerName: column,
           field: `col_${idx}`,
           valueFormatter: ({ value }: ValueFormatterParams) => markLineBreaks(value),
-          width: 150,
+          // Not `width`, which would undo resizing whenever the layout changes.
+          initialWidth: 150,
+          // Null and false rather than undefined, which would change nothing.
+          pinned: layout.pinned.includes(idx) ? ("left" as const) : null,
+          hide: layout.hidden.includes(idx),
           resizable: true,
           sortable: true,
           filter: false,
@@ -400,7 +441,7 @@ export function DataGrid({
             const base = {
               fontFamily: "var(--font-mono)",
               fontSize: "12px",
-              ...selectionStyle(isSelected(rowIdx, idx)),
+              ...selectionStyle(isSelected(rowIdx, position)),
             };
             const hits = searchHitsRef.current;
             const curIdx = currentHitIndexRef.current;
@@ -417,7 +458,7 @@ export function DataGrid({
         };
       }),
     ],
-    [columns, sort, isSelected],
+    [columns, shown, layout, sort, isSelected],
   );
 
   const handleSortChanged = (e: SortChangedEvent) => {
@@ -538,6 +579,7 @@ export function DataGrid({
                     },
                   ]
                 : []),
+              ...layoutItems(menu),
               ...(menu.isCell && !isDetailOpen
                 ? [
                     {
