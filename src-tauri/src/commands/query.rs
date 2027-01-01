@@ -1074,6 +1074,17 @@ mod tests {
     }
 
     #[test]
+    fn sorting_a_filtered_view_keeps_the_original_row_numbers() {
+        // 9, 100, 10, 50
+        let session = numbers_session();
+        apply(&session, &where_req("n <> '100'")).unwrap();
+        apply(&session, &sorted_where_req("1=1", "n", true)).unwrap();
+        let range = get_range_for_session(&session, 0, 3).unwrap();
+        assert_eq!(range.rows, [["50"], ["10"], ["9"]]);
+        assert_eq!(range.row_ids, Some(vec![3, 2, 0]));
+    }
+
+    #[test]
     fn clearing_a_sort_restores_file_order_and_keeps_the_filter() {
         let session = numbers_session();
         apply(&session, &sorted_where_req("1=1", "n", false)).unwrap();

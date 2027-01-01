@@ -70,6 +70,8 @@ describe("grid", () => {
     await app.eventually(() => sortDirection("amount"), "ascending");
     await app.sortBy("amount");
     await app.expectColumn(3, ["250", "25", "9"]);
+    // The numbers of the rows in the file, not in the filtered view.
+    await app.expectColumn("#", ["5", "3", "1"]);
     await app.expectResultBar("6 rows → filtered (3 rows)");
   });
 
