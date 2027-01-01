@@ -3,63 +3,74 @@ use duckdb::{params_from_iter, Connection};
 #[cfg(test)]
 use crate::commands::view::{BASE_TABLE, ROW_ID};
 use crate::{
-    commands::view,
-    state::DuckDBState,
-    types::{CommandError, CsvError, SearchHit, SearchResponse},
+    commands::{search_scan::scan, view},
+    state::{DuckDBState, TabSession},
+    types::{CommandError, CsvError, SearchHit, SearchOptions, SearchResponse},
 };
 
 const MAX_SEARCH_HITS: usize = 10_000;
 
+/// Searches the tab's current view (the filtered/queried `csv_result` when
+/// one exists, else `csv_data`) so a search after a `where`/`sql` query
+/// naturally operates on the narrowed set — see
+/// docs/SEARCH_ARCHITECTURE.md §2-5.
 #[tauri::command]
-pub fn search_csv(
+pub async fn search_csv(
     tab_id: String,
     query: String,
+    options: SearchOptions,
     state: tauri::State<'_, DuckDBState>,
 ) -> Result<SearchResponse, CommandError> {
     let session = state.session(&tab_id)?;
+    let search_id = session.start_search();
+    tauri::async_runtime::spawn_blocking(move || run(&session, search_id, &query, options))
+        .await
+        .map_err(CsvError::from)?
+        .map_err(CommandError::from)
+}
+
+fn run(
+    session: &TabSession,
+    search_id: u64,
+    query: &str,
+    options: SearchOptions,
+) -> Result<SearchResponse, CsvError> {
+    if options.regex || options.loose {
+        return scan(session, search_id, query, options, MAX_SEARCH_HITS);
+    }
     let conn = session.conn.lock().unwrap();
-    // Search the tab's current view (the filtered/queried `csv_result` when
-    // one exists, else `csv_data`) so a search after a `where`/`sql` query
-    // naturally operates on the narrowed set — see
-    // docs/SEARCH_ARCHITECTURE.md §2-5.
-    let (table, _generation, _src_row_id) = session.current_view();
-    let ordinal = view::ordinal_col(&table);
-    search_in(&conn, &table, ordinal, &query).map_err(CommandError::from)
+    let (table, generation, _) = session.current_view();
+    let hits = search_in(&conn, &table, view::ordinal_col(&table), query)?;
+    Ok(SearchResponse::new(hits, MAX_SEARCH_HITS, generation))
 }
 
 /// Searches `csv_data` — a thin shim over `search_in` for the tests.
 #[cfg(test)]
 pub(crate) fn search(conn: &Connection, query: &str) -> Result<SearchResponse, CsvError> {
-    search_in(conn, BASE_TABLE, ROW_ID, query)
+    let hits = search_in(conn, BASE_TABLE, ROW_ID, query)?;
+    Ok(SearchResponse::new(hits, MAX_SEARCH_HITS, 0))
 }
 
 /// Single-round-trip text search over `table`, ordered by `row_id_col` then
 /// column. One UNION ALL statement, sorted and truncated by the engine: a
 /// query per column would take N round trips, and truncating each of them
-/// separately would not give a stable "first N hits".
+/// separately would not give a stable "first N hits". Returns one hit more
+/// than the cap when there are more.
 pub(crate) fn search_in(
     conn: &Connection,
     table: &str,
     row_id_col: &str,
     query: &str,
-) -> Result<SearchResponse, CsvError> {
+) -> Result<Vec<SearchHit>, CsvError> {
     if query.is_empty() {
-        return Ok(SearchResponse {
-            hits: vec![],
-            total_count: 0,
-            truncated: false,
-        });
+        return Ok(vec![]);
     }
 
     let columns = view::display_columns(conn, table)?;
     if columns.is_empty() {
         // e.g. a csv_result materialized from `SELECT count(*) FROM csv_data`
         // has no user-visible columns to search.
-        return Ok(SearchResponse {
-            hits: vec![],
-            total_count: 0,
-            truncated: false,
-        });
+        return Ok(vec![]);
     }
 
     // Escape LIKE metacharacters in the user's query. Backslash must be
@@ -98,7 +109,7 @@ pub(crate) fn search_in(
 
     let mut stmt = conn.prepare(&sql)?;
     let bound_params = std::iter::repeat_n(pattern, columns.len());
-    let mut rows: Vec<SearchHit> = stmt
+    let hits = stmt
         .query_map(params_from_iter(bound_params), |r| {
             Ok(SearchHit {
                 row: r.get(0)?,
@@ -106,16 +117,7 @@ pub(crate) fn search_in(
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
-
-    let truncated = rows.len() > MAX_SEARCH_HITS;
-    rows.truncate(MAX_SEARCH_HITS);
-    let total_count = rows.len();
-
-    Ok(SearchResponse {
-        hits: rows,
-        total_count,
-        truncated,
-    })
+    Ok(hits)
 }
 
 #[cfg(test)]

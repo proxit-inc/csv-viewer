@@ -430,7 +430,10 @@ pub fn close_tab(tab_id: String, state: tauri::State<'_, DuckDBState>) {
 }
 
 fn close(state: &DuckDBState, tab_id: &str) {
-    state.tabs.lock().unwrap().remove(tab_id);
+    let session = state.tabs.lock().unwrap().remove(tab_id);
+    if let Some(session) = session {
+        session.start_search(); // ends one that would keep the data in memory
+    }
 }
 
 #[cfg(test)]

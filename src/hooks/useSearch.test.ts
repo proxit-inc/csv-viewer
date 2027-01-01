@@ -6,6 +6,8 @@ import type { SearchResponse } from "../types";
 const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
+const PLAIN = { regex: false, loose: false };
+
 describe("useSearch", () => {
   beforeEach(() => {
     invokeMock.mockReset();
@@ -16,7 +18,7 @@ describe("useSearch", () => {
     const { result } = renderHook(() => useSearch(dispatch));
 
     await act(async () => {
-      await result.current.search("tab-1", "   ");
+      await result.current.search("tab-1", "   ", PLAIN);
     });
 
     expect(invokeMock).not.toHaveBeenCalled();
@@ -31,19 +33,30 @@ describe("useSearch", () => {
       hits: [{ row: 0, column: 1 }],
       totalCount: 1,
       truncated: false,
+      generation: 2,
     };
     invokeMock.mockResolvedValue(response);
     const dispatch = vi.fn();
     const { result } = renderHook(() => useSearch(dispatch));
 
     await act(async () => {
-      await result.current.search("tab-1", "needle");
+      await result.current.search("tab-1", "needle", PLAIN);
     });
 
-    expect(invokeMock).toHaveBeenCalledWith("search_csv", { tabId: "tab-1", query: "needle" });
+    expect(invokeMock).toHaveBeenCalledWith("search_csv", {
+      tabId: "tab-1",
+      query: "needle",
+      options: PLAIN,
+    });
     expect(dispatch).toHaveBeenCalledWith({
       type: "SEARCH_UPDATE",
-      payload: { tabId: "tab-1", query: "needle", hits: response.hits, truncated: false },
+      payload: {
+        tabId: "tab-1",
+        query: "needle",
+        hits: response.hits,
+        truncated: false,
+        generation: 2,
+      },
     });
   });
 
@@ -52,18 +65,25 @@ describe("useSearch", () => {
       hits: [{ row: 0, column: 1 }],
       totalCount: 10_000,
       truncated: true,
+      generation: 2,
     };
     invokeMock.mockResolvedValue(response);
     const dispatch = vi.fn();
     const { result } = renderHook(() => useSearch(dispatch));
 
     await act(async () => {
-      await result.current.search("tab-1", "needle");
+      await result.current.search("tab-1", "needle", PLAIN);
     });
 
     expect(dispatch).toHaveBeenCalledWith({
       type: "SEARCH_UPDATE",
-      payload: { tabId: "tab-1", query: "needle", hits: response.hits, truncated: true },
+      payload: {
+        tabId: "tab-1",
+        query: "needle",
+        hits: response.hits,
+        truncated: true,
+        generation: 2,
+      },
     });
   });
 
@@ -73,12 +93,66 @@ describe("useSearch", () => {
     const { result } = renderHook(() => useSearch(dispatch));
 
     await act(async () => {
-      await result.current.search("tab-1", "needle");
+      await result.current.search("tab-1", "needle", PLAIN);
     });
 
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_ERROR",
       payload: "Search failed: boom",
     });
+  });
+
+  it("keeps an invalid regular expression out of the error bar", async () => {
+    invokeMock.mockRejectedValue({
+      code: "invalidRegex",
+      detail: "unclosed group",
+      message: "Invalid regular expression: unclosed group",
+    });
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useSearch(dispatch));
+
+    await act(async () => {
+      await result.current.search("tab-1", "(a", { regex: true, loose: false });
+    });
+
+    expect(dispatch.mock.calls).toEqual([
+      [
+        {
+          type: "SEARCH_UPDATE",
+          payload: {
+            tabId: "tab-1",
+            query: "(a",
+            hits: [],
+            truncated: false,
+            error: "Invalid regular expression: unclosed group",
+          },
+        },
+      ],
+    ]);
+  });
+
+  it("ignores the result of a search that a newer one or typing replaced", async () => {
+    const resolve: ((response: SearchResponse) => void)[] = [];
+    invokeMock.mockImplementation(() => new Promise((r) => resolve.push(r)));
+    const response = { hits: [], totalCount: 0, truncated: false, generation: 0 };
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useSearch(dispatch));
+
+    await act(async () => {
+      const first = result.current.search("tab-1", "a", PLAIN);
+      const second = result.current.search("tab-1", "ab", PLAIN);
+      resolve[1](response);
+      resolve[0](response);
+      await Promise.all([first, second]);
+    });
+    expect(dispatch.mock.calls.map(([action]) => action.payload.query)).toEqual(["ab"]);
+
+    await act(async () => {
+      const third = result.current.search("tab-1", "abc", PLAIN);
+      result.current.cancel();
+      resolve[2](response);
+      await third;
+    });
+    expect(dispatch).toHaveBeenCalledTimes(1);
   });
 });

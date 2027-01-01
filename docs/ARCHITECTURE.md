@@ -53,7 +53,7 @@ Sixteen commands, registered in `src-tauri/src/lib.rs`, implemented under `src-t
 | `copy_cells` | `(tab_id, request) → String` | Build the selected cells of the current view as clipboard text: TSV with or without headers, or a Markdown table. Capped at 1,000,000 cells. A stale `generation` is an error here, because row and column numbers mean something else in another view |
 | `export_csv` | `(tab_id, request, on_progress) → ExportOutcome` | Write the current view to a new CSV/TSV file in the requested encoding, quoting, line ending, column range and rows per file, reporting progress over a channel. Reads 10,000 rows at a time so that the connection stays free, writes to temporary files and renames them at the end. Refuses a file that is open in a tab. Characters Shift_JIS doesn't have are reported (`unmappable`) and nothing is written, unless `replaceUnmappable` is set |
 | `cancel_export` | `() → ()` | Stop the running export; there is only ever one, as its dialog is modal |
-| `search_csv` | `(tab_id, query) → SearchResponse` | Text search over the current view in a single `UNION ALL` statement, capped at 10,000 hits; returns `(row, column)` hits for highlighting |
+| `search_csv` | `(tab_id, query, options) → SearchResponse` | Text search over the current view in a single `UNION ALL` statement, capped at 10,000 hits; returns `(row, column)` hits for highlighting. With `regex` or `loose`, the cells are compared in Rust, 10,000 rows at a time |
 | `count_values` | `(tab_id, column) → ColumnValues` | The 200 most frequent values of a column in the current view, with row counts and the number of different values. 5 s timeout. Empty and NULL count as one value, `""`, as they look the same in the grid |
 | `apply_query` | `(tab_id, request) → QueryOutcome` | Run a `where` predicate (+ optional sort) or a `sql` SELECT against the current view, materialize it as `csv_result` via CTAS, bump `generation` |
 | `preview_query` | `(tab_id, request, request_id) → QueryPreview` | The same query run read-only (`SELECT … LIMIT 100` inside a rolled-back transaction) to feed the live preview panel |
@@ -195,7 +195,7 @@ src-tauri/src/                         # Rust backend
 ├── state.rs                           # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs                           # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, CommandError
 ├── commands/
-│   ├── {mod,file,data,copy,export,search,values}.rs
+│   ├── {mod,file,data,copy,export,search,search_scan,values}.rs
 │   ├── open.rs                        # files opened from Finder/Dock, recent files
 │   ├── query.rs                       # apply_query / preview_query / clear_query + timeout watchdog
 │   └── view.rs                        # csv_data / csv_result table + internal column-name rules

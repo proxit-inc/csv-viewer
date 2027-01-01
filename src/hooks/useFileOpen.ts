@@ -73,6 +73,8 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] 
           searchHits: [],
           searchHitIndex: 0,
           searchTruncated: false,
+          searchError: null,
+          searchOptions: { regex: false, loose: false },
           isSearchOpen: false,
           generation: 0,
           searchMode: "text",
