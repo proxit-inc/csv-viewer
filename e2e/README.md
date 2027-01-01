@@ -10,6 +10,7 @@ in English, whatever the language of the Mac.
 | Open: empty state, toolbar, `+`, `⌘O`, cancel     | F02 F03     |
 | Open by drag and drop, extension filter           | F04         |
 | Recent files, one that is gone                    | F14         |
+| Names with Japanese, spaces, signs; a long path   | F20         |
 | Open from Finder, switch to a file already open   | F15         |
 | Restart: same window, same tabs, a file gone      | A01 A02 A03 |
 | File info, status bar, cells                      | F05         |
@@ -80,6 +81,7 @@ in English, whatever the language of the Mac.
 | Query errors: explanation, copy, dismiss          | W06 W07 W09 |
 | Query errors: how to compare with a number        | W10         |
 | Drafts survive closing and mode switches          | W08 Q08     |
+| Paste into Text, Where and SQL                    | S08         |
 | SQL: `⌘⇧F`, apply, new columns, Reset             | Q01         |
 | SQL: live preview, `Esc`                          | Q02         |
 | SQL: `csv_result` chaining                        | Q03 Q11     |

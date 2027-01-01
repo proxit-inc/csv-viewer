@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { $, browser, expect } from "@wdio/globals";
@@ -53,6 +53,28 @@ describe("files", () => {
     await app.eventually(
       async () => (await app.tabNames()).sort(),
       ["items.csv", "note.txt", "tab_delimited.tsv"],
+    );
+  });
+
+  it("F20 opens files with unusual names and long paths", async () => {
+    // Close to the 1,024 bytes that macOS allows.
+    const deep = path.join(dir, ...Array<string>(6).fill("長いフォルダ名".repeat(6)));
+    mkdirSync(deep, { recursive: true });
+    const files = [
+      path.join(dir, "売上 2026年 (最終).csv"),
+      path.join(dir, "it's 100% {a,b} [x]*?.csv"),
+      // As other systems and older Macs write it: か and ゙ apart.
+      path.join(dir, "ガイド.csv".normalize("NFD")),
+      path.join(deep, "深い.csv"),
+    ];
+    for (const [i, file] of files.entries()) {
+      writeFileSync(file, `name\nfile ${i}\n`);
+      await app.openFile(file);
+      await app.expectColumn(0, [`file ${i}`]);
+    }
+    await app.eventually(
+      app.tabNames,
+      files.map((f) => path.basename(f)),
     );
   });
 

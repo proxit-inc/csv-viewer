@@ -1,4 +1,4 @@
-import { $, browser, expect } from "@wdio/globals";
+import { $, $$, browser, expect } from "@wdio/globals";
 import { Key } from "webdriverio";
 import * as app from "../helpers";
 
@@ -68,6 +68,29 @@ describe("text search", () => {
     await $('button[title="Previous (Shift+Enter)"]').click();
     await app.expectText("10000 / 10000+");
     await app.eventually(async () => Number((await app.column(0))[0]) > 9_000, true);
+  });
+
+  it("S08 takes pasted text in all modes, with Japanese and line breaks", async () => {
+    await app.openFile(app.fixture("values.csv"));
+    await app.toolbar("Search").click();
+    await app.paste("札幌 ガ\n支店");
+    await expect(app.textInput()).toHaveValue("札幌 ガ 支店");
+
+    await app.openWhere();
+    await app.whereInput().click();
+    await app.paste("'東京'\nIN\n('大阪', '東京')");
+    await expect(app.whereInput()).toHaveValue("'東京' IN ('大阪', '東京')");
+    await app.expectText("(preview)");
+
+    await app.openSql();
+    await app.sqlEditor().click();
+    await app.paste("SELECT '東京' AS 都市\nFROM csv_data\nLIMIT 2");
+    await app.expectText("2 rows (preview)");
+    expect(await $$(".cm-line").map((line) => line.getText())).toEqual([
+      "SELECT '東京' AS 都市",
+      "FROM csv_data",
+      "LIMIT 2",
+    ]);
   });
 
   it("S05 searches only the filtered rows", async () => {
