@@ -103,6 +103,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `get_default_encoding()` / `set_default_encoding(encoding)` | The encoding for files whose detection is in doubt, kept in `settings.json` |
 | `get_language()` / `set_language(language)` | `"en"` or `"ja"`: the one in `settings.json`, otherwise the first of the macOS languages that the app has. The backend emits `language-changed` |
 | `set_appearance(appearance)` / `set_zoom(zoom)` | `"light"`, `"dark"` or null for the one of macOS; `"in"`, `"out"` or `"reset"`. Both are kept in `settings.json` and applied before the window shows |
+| `get_show_invisibles()` / `set_show_invisibles(show)` | View > Show Invisible Characters, kept in `settings.json`: the grid marks spaces at the ends of values, tabs, full-width spaces and zero-width or control characters (`splitInvisibles` in `formatValue.ts`). The backend emits `show-invisibles` |
 | `get_recent_files()` | Paths of the last 10 opened files. The backend emits `recent-files` when the list changes |
 | `take_last_tabs()` / `set_open_tabs(tabs)` | The files of the last run that still exist, the one in front, and those that are gone, handed over once per run; empty when File > Reopen Tabs at Launch is off. The frontend saves the loaded tabs on every change, so a file that crashes the app while loading isn't opened again. The window's size and place are kept by `window.rs` |
 | `close_tab(tab_id)` | Drop the `TabSession` (and its connection), free memory |
@@ -153,12 +154,12 @@ src/
 │   ├── HiddenColumns.tsx          # "2 hidden columns" in the ResultBar, with a menu
 │   ├── GoToDialog.tsx             # row number and column name → scroll there
 │   ├── ExportDialog.tsx           # options → progress → result of an export
-│   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,formatValue.ts,ValuesMenu.tsx,ColumnStats.tsx,RowDetail.tsx}
+│   ├── DataGrid/{DataGrid.tsx,InvisiblesCell.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,formatValue.ts,ValuesMenu.tsx,ColumnStats.tsx,RowDetail.tsx}
 │   ├── EmptyState.tsx
 │   ├── LoadingState.tsx           # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx          # catches render errors
 │   └── StatusBar.tsx
-├── hooks/{useFileOpen,useLastTabs,useMenuEvent,useOpenRequests,useRecentFiles,useSearch,useSelectionStats,useQuery,useKeyboardShortcuts,useDebounce}.ts
+├── hooks/{useFileOpen,useLastTabs,useMenuEvent,useOpenRequests,useRecentFiles,useSearch,useSelectionStats,useShowInvisibles,useQuery,useKeyboardShortcuts,useDebounce}.ts
 ├── store/appReducer.ts
 ├── columnLayout.ts                # pinned and hidden columns of a tab
 ├── i18n/{index,en,ja,backendError}.ts  # texts of the window, useText(), errorText()
@@ -172,6 +173,7 @@ src-tauri/src/
 ├── main.rs / lib.rs
 ├── language.rs      # language of the app: settings, otherwise macOS
 ├── appearance.rs    # light, dark or as macOS; paints the title bar
+├── invisibles.rs    # View > Show Invisible Characters
 ├── zoom.rs          # size of everything in the window (WKWebView's page zoom)
 ├── menu.rs          # menu bar, with Open Recent, Reload File and Language
 ├── settings.rs      # settings.json in the app config folder (recent files, default encoding, language, open tabs, window)

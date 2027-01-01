@@ -29,6 +29,7 @@ import { copyCells } from "./copyCells";
 import { createDatasource } from "./datasource";
 import { excludePredicate, filterPredicate, valueLabel } from "./filterPredicate";
 import { markLineBreaks } from "./formatValue";
+import { InvisiblesCell } from "./InvisiblesCell";
 import { ColumnStats } from "./ColumnStats";
 import { RowDetail } from "./RowDetail";
 import type { DetailTarget } from "./RowDetail";
@@ -91,6 +92,8 @@ interface DataGridProps {
   columns: string[];
   /** Positions of the columns to align right. */
   numericColumns?: number[];
+  /** Marks spaces at the ends of values, zero-width characters and the like. */
+  showInvisibles?: boolean;
   layout?: ColumnLayout;
   onLayoutChange?: (layout: ColumnLayout) => void;
   totalRows: number;
@@ -119,6 +122,7 @@ interface DataGridProps {
 export function DataGrid({
   columns,
   numericColumns = NO_COLUMNS,
+  showInvisibles = false,
   layout = PLAIN_LAYOUT,
   onLayoutChange,
   totalRows,
@@ -431,6 +435,7 @@ export function DataGrid({
           field: `col_${idx}`,
           type: numericColumns.includes(idx) ? "rightAligned" : undefined,
           valueFormatter: ({ value }: ValueFormatterParams) => markLineBreaks(value),
+          cellRenderer: showInvisibles ? InvisiblesCell : undefined,
           // Not `width`, which would undo resizing whenever the layout changes.
           initialWidth: 150,
           // Null and false rather than undefined, which would change nothing.
@@ -467,7 +472,7 @@ export function DataGrid({
         };
       }),
     ],
-    [columns, numericColumns, shown, layout, sort, isSelected],
+    [columns, numericColumns, showInvisibles, shown, layout, sort, isSelected],
   );
 
   const handleSortChanged = (e: SortChangedEvent) => {

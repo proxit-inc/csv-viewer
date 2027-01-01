@@ -3,6 +3,30 @@ const LINE_BREAK = /\r\n|\r|\n/g;
 /** For a grid cell, which is one line high: marks where the lines break. */
 export const markLineBreaks = (value: string | undefined) => value?.replace(LINE_BREAK, "↵") ?? "";
 
+// Not the joiner inside an emoji such as 👨‍👩‍👧, which comes after another one.
+const INVISIBLE =
+  /((?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F)\u200D)|^ +| +$|(?![\r\n ])[\p{Cc}\p{Cf}\p{Z}\u115F\u1160\u3164\uFFA0]/gmu;
+const MARKS: Record<string, string> = { " ": "·", "\u3000": "□", "\t": "→" };
+
+/**
+ * Takes out what can't be seen: spaces at the start or the end of a line, and
+ * tabs, full-width spaces and zero-width or control characters anywhere.
+ */
+export function splitInvisibles(value = ""): (string | { mark: string; name: string })[] {
+  const parts: ReturnType<typeof splitInvisibles> = [];
+  let end = 0;
+  for (const match of value.matchAll(INVISIBLE)) {
+    if (match[1]) continue;
+    if (match.index > end) parts.push(value.slice(end, match.index));
+    const [char] = match[0];
+    const name = `U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`;
+    parts.push({ mark: MARKS[char]?.repeat(match[0].length) ?? name, name });
+    end = match.index + match[0].length;
+  }
+  if (end < value.length) parts.push(value.slice(end));
+  return parts;
+}
+
 /** For the detail pane, where a lone CR would not start a new line. */
 export const normalizeLineBreaks = (value: string) => value.replace(LINE_BREAK, "\n");
 

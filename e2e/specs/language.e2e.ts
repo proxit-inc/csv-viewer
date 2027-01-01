@@ -79,6 +79,7 @@ describe("language", () => {
         "Reopen Tabs at Launch",
         "Go to Row or Column…",
         "Zoom In",
+        "Show Invisible Characters",
         "Appearance",
         "Dark",
         "Language",

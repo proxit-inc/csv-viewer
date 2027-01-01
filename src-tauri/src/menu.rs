@@ -1,6 +1,6 @@
 //! The menu bar: what Tauri has by default, plus File > Open Recent, Reload File,
 //! Show in Finder and Reopen Tabs at Launch, and in View Go to Row or Column,
-//! the zoom, Appearance and Language.
+//! the zoom, Show Invisible Characters, Appearance and Language.
 
 use std::path::Path;
 
@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::appearance::{self, Appearance};
 use crate::commands::{open, tabs};
+use crate::invisibles;
 use crate::language::{self, Language};
 use crate::settings::SettingsStore;
 use crate::zoom::{self, Zoom};
@@ -22,6 +23,7 @@ const RELOAD_ID: &str = "reload-file";
 const SHOW_IN_FINDER_ID: &str = "show-in-finder";
 const REOPEN_TABS_ID: &str = "reopen-tabs";
 const GO_TO_ID: &str = "go-to";
+const INVISIBLES_ID: &str = "invisibles";
 const ZOOM_ITEMS: [(&str, Zoom); 3] = [
     ("zoom:in", Zoom::In),
     ("zoom:out", Zoom::Out),
@@ -214,6 +216,14 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     &zoom_out?,
                     &zoom_reset?,
                     &separator()?,
+                    &CheckMenuItem::with_id(
+                        app,
+                        INVISIBLES_ID,
+                        pick("Show Invisible Characters", "見えない文字を表示"),
+                        true,
+                        settings.show_invisibles,
+                        None::<&str>,
+                    )?,
                     &appearances,
                     &languages,
                     &separator()?,
@@ -258,6 +268,8 @@ pub fn on_event(app: &AppHandle, event: MenuEvent) {
         let _ = app.emit(id, ());
     } else if id == REOPEN_TABS_ID {
         tabs::toggle_reopening(app);
+    } else if id == INVISIBLES_ID {
+        invisibles::toggle(app);
     } else if let Some((_, zoom)) = ZOOM_ITEMS.iter().find(|(item, _)| *item == id) {
         zoom::change(app, *zoom);
     } else if let Some((_, appearance)) = APPEARANCE_ITEMS.iter().find(|(item, _)| *item == id) {

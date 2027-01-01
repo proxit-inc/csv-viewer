@@ -26,6 +26,7 @@ pub struct Settings {
     pub appearance: Option<Appearance>,
     /// Percent; 100 when missing.
     pub zoom: Option<u16>,
+    pub show_invisibles: bool,
     pub open_tabs: OpenTabs,
     /// Don't open the last tabs again.
     pub start_empty: bool,

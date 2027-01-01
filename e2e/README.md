@@ -59,6 +59,7 @@ in English, whatever the language of the Mac.
 | Row details: open and close, follow the row       | D01 D04     |
 | Row details: line breaks, tabs, long text, JSON   | D02 D03     |
 | Line breaks marked in the grid                    | D02         |
+| Invisible characters marked, and copied as is     | I01         |
 | Export: a filtered, sorted view, read back        | X01         |
 | Export: Excel settings, selected columns          | X02         |
 | Export: Shift_JIS, characters it doesn't have     | X03         |
