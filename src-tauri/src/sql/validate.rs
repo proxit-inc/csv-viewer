@@ -252,24 +252,19 @@ mod tests {
 
     #[test]
     fn a_trailing_line_comment_cannot_swallow_the_wrapper() {
-        // wrap_select's outer `) LIMIT n` would be commented out by a
-        // trailing `--` in the user's input if the wrapper were the only
-        // defense. Confirm the assembled string is rejected regardless of
-        // whether the parser counts it as a different statement count or
-        // `Connection::prepare()` would separately fail on it — either
-        // barrier catching it is an acceptable outcome, but *something*
-        // in front of `prepare()` must.
-        let wrapped = crate::sql::wrap::wrap_select_unchecked("csv_data --", 100);
-        let real_conn = duckdb::Connection::open_in_memory().unwrap();
-        real_conn
-            .execute_batch("CREATE TABLE csv_data (a INTEGER)")
+        let conn = duckdb::Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE csv_data AS SELECT range AS a FROM range(5)")
             .unwrap();
-        let prepare_result = real_conn.prepare(&wrapped);
-        let gate_result = assert_single_statement(&wrapped);
-        assert!(
-            gate_result.is_err() || prepare_result.is_err(),
-            "a trailing '--' must be caught by the statement gate or by prepare(), not silently accepted"
-        );
+        let rows = |user_sql| {
+            let wrapped = crate::sql::wrap::wrap_select(user_sql, 2)?;
+            let mut stmt = conn.prepare(&wrapped)?;
+            let count = stmt.query_map([], |_| Ok(()))?.count();
+            Ok::<_, CsvError>(count)
+        };
+        assert_eq!(rows("SELECT * FROM csv_data --").unwrap(), 2);
+        // Closing the wrapper's parenthesis doesn't get rid of its limit.
+        assert!(rows("SELECT a FROM csv_data) --").is_err());
+        assert!(rows("SELECT a FROM csv_data) /*").is_err());
     }
 
     #[test]
