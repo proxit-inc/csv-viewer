@@ -86,6 +86,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 |---|---|
 | `open_csv_file(path, tab_id, options?)` | Detect encoding/delimiter, unless `ReadOptions` set them (it also has `header` and `firstLine`; the lines above are cut off before anything else looks at the text). Where the detection is in doubt, the default encoding from `settings.json` is used → load into DuckDB → lock the connection down (`enable_external_access=false`, `lock_configuration=true`) → return `FileMetadata` (including `encoding_confident`) |
 | `get_csv_data_range(tab_id, start_row, end_row, generation)` | Page the tab's *current view* (`csv_data` or `csv_result`) ordered by its ordinal column → return `DataRange` (rows, `generation`, original `row_ids` when the view still carries them). A stale request `generation` is ignored, not an error — the frontend discards mismatched responses. Its error drives the tab's ⚠ icon, except for `tabNotFound` (an ordinary close/switch race) |
+| `find_row(tab_id, row_number)` | Position in the current view of the row with this number in the `#` column, or null |
 | `copy_cells(tab_id, request)` | Build the selected cells of the current view as clipboard text (TSV with or without headers, or a Markdown table; capped at 1,000,000 cells). Unlike paging, a stale `generation` is an error, because row and column numbers mean something else in another view |
 | `export_csv(tab_id, request, on_progress)` | Write the current view to a new CSV/TSV file in the requested encoding, quoting, line ending, column range and rows per file, reporting progress over a channel. Reads 10,000 rows at a time so that the connection stays free, writes to temporary files and renames them at the end. Refuses a file that is open in a tab. Characters Shift_JIS doesn't have are reported (`unmappable`) and nothing is written, unless `replaceUnmappable` is set |
 | `cancel_export()` | Stop the running export; there is only ever one, as its dialog is modal |
@@ -142,6 +143,7 @@ src/
 │   ├── ContextMenu.tsx
 │   ├── Dialog.tsx                 # modal dialog shell and its form parts
 │   ├── ReadOptionsDialog.tsx      # encoding, delimiter, header, first line → reload
+│   ├── GoToDialog.tsx             # row number and column name → scroll there
 │   ├── ExportDialog.tsx           # options → progress → result of an export
 │   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,formatValue.ts,ValuesMenu.tsx,RowDetail.tsx}
 │   ├── EmptyState.tsx

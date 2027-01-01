@@ -50,6 +50,7 @@ pub fn run() {
             language::get_language,
             language::set_language,
             commands::data::get_csv_data_range,
+            commands::data::find_row,
             commands::copy::copy_cells,
             commands::export::export_csv,
             commands::export::cancel_export,

@@ -2,7 +2,10 @@ import { useEffect, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 
 /** Calls `handler` when the menu bar's item that emits `event` is chosen. */
-export function useMenuEvent(event: "reload-file" | "show-in-finder", handler: () => void) {
+export function useMenuEvent(
+  event: "reload-file" | "show-in-finder" | "go-to",
+  handler: () => void,
+) {
   const handlerRef = useRef(handler);
   useEffect(() => {
     handlerRef.current = handler;

@@ -1,4 +1,5 @@
 import { $, browser, expect } from "@wdio/globals";
+import { Key } from "webdriverio";
 import * as app from "../helpers";
 
 const width = (name: string) => app.headerCell(name).getSize("width");
@@ -107,5 +108,57 @@ describe("grid", () => {
         .dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 })),
     );
     await app.eventually(async () => (await width("id")) < before, true);
+  });
+
+  const selected = async () => {
+    await app.captureClipboard();
+    await browser.keys([Key.Command, "c"]);
+    await app.eventually(async () => (await app.copied()).length, 1);
+    return (await app.copied())[0];
+  };
+
+  it("G10 goes to the first and last row and column with ⌘ and the arrows", async () => {
+    await app.openFile(app.testData("utf8_100k.csv"));
+    const started = Date.now();
+    await browser.keys([Key.Command, Key.ArrowDown]);
+    await app.eventually(async () => (await app.column("#")).at(-1), "100000");
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(await selected()).toBe("100000");
+    await browser.keys([Key.Command, Key.ArrowRight]);
+    const last = (await selected())!;
+    expect(last).not.toBe("100000");
+    expect((await app.column("#")).at(-1)).toBe("100000");
+    await browser.keys([Key.Command, Key.ArrowLeft]);
+    expect(await selected()).toBe("100000");
+    await browser.keys([Key.Command, Key.ArrowUp]);
+    await app.eventually(async () => (await app.column("#"))[0], "1");
+    expect(await selected()).toBe("1");
+  });
+
+  it("G11 goes to a row by its number in the file, and to a column by its name", async () => {
+    await app.openFile(app.fixture("items.csv"));
+    await app.openWhere();
+    await app.applyWhere("city <> 'Osaka'");
+    await app.sortBy("amount");
+    await app.expectColumn("#", ["1", "3", "5", "4"]);
+
+    await browser.keys([Key.Command, "l"]);
+    await expect($("h2=Go to a row or column")).toBeDisplayed();
+    await $("#go-to-row").setValue("2");
+    await browser.keys(Key.Enter);
+    await app.expectText("Row 2 isn't among the rows shown.");
+    await $("#go-to-row").setValue("5");
+    await $("#go-to-column").setValue("nam");
+    await browser.keys(Key.Enter);
+    await expect($("h2=Go to a row or column")).not.toBeExisting();
+    expect(await selected()).toBe("echo");
+
+    // From the menu bar; without a row number, the column in the same row.
+    await browser.tauri.emitEvent("go-to", null);
+    await $("#go-to-column").setValue("CITY");
+    await $("button=Go").click();
+    await expect($("h2=Go to a row or column")).not.toBeExisting();
+    expect(await selected()).toBe("Tokyo");
+    await app.expectResultBar("6 rows → filtered (4 rows)");
   });
 });

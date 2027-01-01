@@ -125,6 +125,16 @@ export const ja: Text = {
     tabs: (count) => `${n(count)}個のタブ`,
   },
 
+  goTo: {
+    title: "行・列へ移動",
+    row: "行番号",
+    column: "列",
+    columnHint: "名前の一部",
+    columns: "列の一覧",
+    go: "移動",
+    noSuchRow: (row) => `${n(row)}行目は、表示中の行にありません。`,
+  },
+
   fileInfo: {
     columns: (count) => `${count}列`,
     noHeader: "見出しなし",

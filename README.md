@@ -40,6 +40,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **Reload** — `⌘R` reads the file again after another app has changed it, and applies the same filter, sort or query to the new rows
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Data check** — after a file opens, a notice names the columns whose values Excel could change (leading zeros, numbers over 15 digits, values that look like dates or formulas), quotes that aren't closed, and unreadable characters, and takes you to them
+- **Go to a row or column** — `⌘L` takes you to a row by its number in the file, filtered or sorted rows included, and to a column by part of its name; `⌘` with an arrow key goes to the first or last row or column
 - **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid
 - **Filter with SQL `WHERE`** — type a predicate like `amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
 - **Filter without SQL** — right-click a cell to keep or exclude the rows with its value, or a column header to pick from its values, listed with how many rows have each
@@ -169,6 +170,8 @@ You only need to do this once for each version you install. On macOS 12 or earli
 |---|---|
 | `⌘O` | Open file |
 | `⌘R` | Read the file again, keeping the filter, the sort or the query |
+| `⌘L` | Go to a row by its number, or to a column by its name |
+| `⌘↑` `⌘↓` `⌘←` `⌘→` | Go to the first / last row, or the first / last column |
 | `⌘F` | Open / focus search bar |
 | `⌘⇧F` | Open search bar in SQL mode |
 | `ESC` | Close search bar |

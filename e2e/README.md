@@ -41,6 +41,8 @@ in English, whatever the language of the Mac.
 | Sort arrow under the CSP                          | G09         |
 | File order after clearing a sort                  | G04         |
 | Sorting never applies the Where draft             | G08         |
+| First and last row and column: `⌘` and arrows     | G10         |
+| Go to a row by its number, a column by its name   | G11         |
 | Resize columns by dragging                        | G06         |
 | Auto-fit columns by double-click                  | G07         |
 | Copy cells: click, drag, `⇧`-click, rows, `⌘C`    | C01 C02     |
