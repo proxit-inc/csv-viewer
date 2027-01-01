@@ -1,0 +1,58 @@
+name: バグの報告 / Bug report
+description: 動かない、表示がおかしいなど / Something doesn't work or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **CSV の中身を貼らないでください。** 個人情報が含まれることがあり、Issue は誰でも見られます。必要なときは、値を架空のものに置きかえてください。画像に写ったセルやファイルの場所にも気をつけてください。
+
+        **Please don't paste the contents of your CSV.** It may hold personal data, and everyone can read this issue. Replace the values with made-up ones, and check screenshots too.
+  - type: textarea
+    id: what
+    attributes:
+      label: 何が起きましたか / What happened
+      description: 本当はどうなるはずだったかも書いてください / Also say what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現の手順 / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: アプリの版 / App version
+      description: ウインドウの右下に出ています / Shown at the bottom right of the window
+      placeholder: v1.3.0
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS の版 / macOS version
+      placeholder: "15.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: cpu
+    attributes:
+      label: CPU
+      options:
+        - Apple シリコン / Apple silicon
+        - Intel
+        - わからない / Not sure
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: ファイルの文字コードと行数 / Encoding and number of rows
+      description: 表の上に出ています / Shown above the table
+      placeholder: Shift_JIS、120,000行 / Shift_JIS, 120,000 rows
