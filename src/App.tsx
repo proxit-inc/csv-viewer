@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { v4 as uuid } from "uuid";
-import type { CsvTab, ExportOptions, ReadOptions, SortSpec } from "./types";
+import type { ColumnLayout, CsvTab, ExportOptions, ReadOptions, SortSpec } from "./types";
 import { LARGE_FILE_ROW_THRESHOLD } from "./types";
 import { appReducer, EVERY_ROW, initialState } from "./store/appReducer";
 import { Toolbar } from "./components/Toolbar";
@@ -14,6 +14,8 @@ import { SearchBar } from "./components/SearchBar";
 import { ResultBar } from "./components/ResultBar";
 import { DataGrid } from "./components/DataGrid/DataGrid";
 import type { CellRange } from "./components/DataGrid/useCellSelection";
+import { layoutOf, PLAIN_LAYOUT, show, shownColumns } from "./columnLayout";
+import { HiddenColumns } from "./components/HiddenColumns";
 import { GoToDialog } from "./components/GoToDialog";
 import { ExportDialog } from "./components/ExportDialog";
 import type { ExportTarget } from "./components/ExportDialog";
@@ -88,6 +90,20 @@ export default function App() {
     [activeTab, dispatch, applyQuery],
   );
 
+  const columns = activeTab?.resultView?.columns ?? activeTab?.metadata?.headers ?? [];
+  const layout = activeTab ? layoutOf(activeTab, columns) : PLAIN_LAYOUT;
+  const shown = shownColumns(columns.length, layout);
+  const setLayout = (tab: CsvTab, ofColumns: string[], next: ColumnLayout) =>
+    dispatch({
+      type: "COLUMN_LAYOUT_SET",
+      payload: { tabId: tab.id, columns: ofColumns, layout: next },
+    });
+  /** A column that is about to be gone to. */
+  const unhide = (tab: CsvTab, ofColumns: string[], column: number) => {
+    const current = layoutOf(tab, ofColumns);
+    if (current.hidden.includes(column)) setLayout(tab, ofColumns, show(current, column));
+  };
+
   const handleExport = () => {
     // While a query runs, the rows on screen are about to be replaced.
     if (!activeTab?.metadata || activeTab.isLoading) return;
@@ -99,9 +115,13 @@ export default function App() {
       tabId: id,
       generation,
       filePath,
-      columns: resultView?.columns ?? metadata.headers,
+      columns,
       totalRows,
-      selectedColumns: range && { start: range.startColumn, end: range.endColumn },
+      // In the order of the file, also when some are pinned.
+      selectedColumns: range
+        ? shown.slice(range.startColumn, range.endColumn).sort((a, b) => a - b)
+        : [],
+      shownColumns: [...shown].sort((a, b) => a - b),
       missing: resultView?.truncated
         ? t.export.resultCutOff(totalRows)
         : metadata.skippedRows > 0
@@ -144,15 +164,15 @@ export default function App() {
       ? !activeTab.resultView
       : goTo.generation === activeTab.generation);
   const handleGoTo = (tab: CsvTab, row: number, column: number) => {
+    if (tab.metadata) unhide(tab, tab.metadata.headers, column);
     setGoTo({ tabId: tab.id, row, column });
     if (tab.resultView) clearQuery(tab.id);
   };
 
   const [isGoToOpen, setIsGoToOpen] = useState(false);
-  const shownColumns = activeTab?.resultView?.columns ?? activeTab?.metadata?.headers ?? [];
   const handleOpenGoTo = () => {
     if (!activeTab?.metadata || activeTab.queryStatus.state === "running") return;
-    if (shownColumns.length) setIsGoToOpen(true);
+    if (columns.length) setIsGoToOpen(true);
   };
   useMenuEvent("go-to", handleOpenGoTo);
 
@@ -256,7 +276,9 @@ export default function App() {
     return (
       <DataGrid
         key={`${activeTab.id}:${activeTab.generation}`}
-        columns={activeTab.resultView?.columns ?? activeTab.metadata.headers}
+        columns={columns}
+        layout={layout}
+        onLayoutChange={(next) => setLayout(activeTab, columns, next)}
         totalRows={activeTab.resultView?.totalRows ?? activeTab.metadata.totalRows}
         tabId={activeTab.id}
         generation={activeTab.generation}
@@ -272,8 +294,8 @@ export default function App() {
         isDetailOpen={isDetailOpen}
         onDetailOpenChange={setIsDetailOpen}
         selectionRef={selectionRef}
-        onSelectionChange={(range) =>
-          setSelection(range && { tabId: activeTab.id, generation: activeTab.generation, range })
+        onSelectionChange={(cells) =>
+          setSelection(cells && { tabId: activeTab.id, generation: activeTab.generation, cells })
         }
         goTo={isGoToReady ? goTo : null}
         onWentTo={() => setGoTo(null)}
@@ -404,7 +426,14 @@ export default function App() {
           metadata={activeTab.metadata}
           resultView={activeTab.resultView}
           onReset={() => clearQuery(activeTab.id)}
-        />
+        >
+          <HiddenColumns
+            columns={columns}
+            hidden={layout.hidden}
+            onShow={(column) => setLayout(activeTab, columns, show(layout, column))}
+            onShowAll={() => setLayout(activeTab, columns, { ...layout, hidden: [] })}
+          />
+        </ResultBar>
       )}
 
       {state.errorMessage && (
@@ -433,10 +462,11 @@ export default function App() {
       {isGoToOpen && activeTab?.metadata && (
         <GoToDialog
           tabId={activeTab.id}
-          columns={shownColumns}
-          currentColumn={selectionRef.current?.startColumn ?? 0}
+          columns={columns}
+          currentColumn={shown[selectionRef.current?.startColumn ?? 0]}
           onGo={(row, column) => {
             setIsGoToOpen(false);
+            unhide(activeTab, columns, column);
             setGoTo({ tabId: activeTab.id, generation: activeTab.generation, row, column });
           }}
           onClose={() => setIsGoToOpen(false)}

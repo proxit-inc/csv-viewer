@@ -145,6 +145,7 @@ src/
 │   ├── ContextMenu.tsx
 │   ├── Dialog.tsx                 # modal dialog shell and its form parts
 │   ├── ReadOptionsDialog.tsx      # encoding, delimiter, header, first line → reload
+│   ├── HiddenColumns.tsx          # "2 hidden columns" in the ResultBar, with a menu
 │   ├── GoToDialog.tsx             # row number and column name → scroll there
 │   ├── ExportDialog.tsx           # options → progress → result of an export
 │   ├── DataGrid/{DataGrid.tsx,datasource.ts,useCellSelection.ts,copyCells.ts,filterPredicate.ts,formatValue.ts,ValuesMenu.tsx,ColumnStats.tsx,RowDetail.tsx}
@@ -154,6 +155,7 @@ src/
 │   └── StatusBar.tsx
 ├── hooks/{useFileOpen,useLastTabs,useMenuEvent,useOpenRequests,useRecentFiles,useSearch,useSelectionStats,useQuery,useKeyboardShortcuts,useDebounce}.ts
 ├── store/appReducer.ts
+├── columnLayout.ts                # pinned and hidden columns of a tab
 ├── i18n/{index,en,ja,backendError}.ts  # texts of the window, useText(), errorText()
 └── types/index.ts
 ```
@@ -186,6 +188,7 @@ src-tauri/src/
 - **View pipeline**: `where`/`sql` queries are not appended to `get_csv_data_range`'s SQL — `apply_query` materializes `csv_result` (`CREATE OR REPLACE TABLE`, capped at `sql::MAX_RESULT_ROWS` = 1M) and every subsequent read goes through `TabSession::current_view()`. A `where` apply is rewritten against the *current* view, so filters chain automatically; a `sql` apply passes the user's statement through verbatim, so it chains only if it names `csv_result` itself. `clear_query` drops back to `csv_data`. See `docs/SEARCH_ARCHITECTURE.md` for the full design.
 - **Reload** (`⌘R`, File > Reload File): `open_csv_file` replaces the tab's session, then the tab's `appliedQueries` are applied again in order, before the file is shown. If one fails, the whole file is shown with an error. A reload from the reading options starts without them.
 - **Sort**: header clicks dispatch `SORT_SET` and re-`apply_query` the current view with `1=1` and the new sort, so sorting composes with an active filter instead of resetting it. `sort` in a `where` request is the complete sort, not a change: a sorted `csv_result` carries `__unsorted_row_id`, and an empty `sort` restores that order. All columns are `VARCHAR` (`all_varchar=true` at load), so a column whose values all parse as numbers is ordered by `TRY_CAST(... AS DOUBLE) … NULLS LAST` rather than lexicographically. The toolbar's Sort button only *clears* the sort; Filter opens the search bar in `where` mode.
+- **Pinned and hidden columns** (`columnLayout.ts`): kept per tab and per list of column names, so a `sql` result with other columns starts plain. They change only the grid: the backend's tables keep all columns in the order of the file. A selection (`CellRange`) counts columns as on screen; `selectedCells()` turns it into the column indexes that `copy_cells`, `selection_stats` and `export_csv` take.
 - **Tauri v2 import paths**: `invoke` is from `@tauri-apps/api/core`, `open` dialog is from `@tauri-apps/plugin-dialog` (different from v1).
 - **`DataGrid` key prop**: keyed on `` `${activeTab.id}:${activeTab.generation}` `` — forces AG-Grid instance recreation on tab switch *and* on every view change (apply/clear), so column defs, the block cache, and scroll position all reset together.
 - **`get_csv_data_range` is sync**: it's a fast, bounded paging query (≤500 rows) that isn't worth a thread hop — not a `Send` restriction. DuckDB's `Connection` *is* `Send` (it is `!Sync`, which the `Arc<Mutex<_>>` already handles); this is what lets `apply_query`/`preview_query` move a `TabSession` onto `spawn_blocking`.

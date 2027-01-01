@@ -128,8 +128,8 @@ pub struct CopyRequest {
     pub generation: u64,
     pub start_row: usize,
     pub end_row: usize,
-    pub start_column: usize,
-    pub end_column: usize,
+    /// Indexes of display columns, from left to right on screen.
+    pub columns: Vec<usize>,
     pub format: CopyFormat,
 }
 
@@ -147,8 +147,8 @@ pub enum CopyFormat {
 pub struct ExportRequest {
     pub generation: u64,
     pub path: String,
-    /// Half-open range of display columns; all of them when missing.
-    pub columns: Option<std::ops::Range<usize>>,
+    /// Indexes of display columns; all of them when missing.
+    pub columns: Option<Vec<usize>>,
     pub format: ExportFormat,
     pub encoding: ExportEncoding,
     pub quote_all: bool,
@@ -233,8 +233,8 @@ pub struct SelectionRequest {
     pub generation: u64,
     pub start_row: usize,
     pub end_row: usize,
-    pub start_column: usize,
-    pub end_column: usize,
+    /// Indexes of display columns, from left to right on screen.
+    pub columns: Vec<usize>,
 }
 
 #[derive(Debug, Serialize)]

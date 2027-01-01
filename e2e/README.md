@@ -45,6 +45,9 @@ in English, whatever the language of the Mac.
 | Go to a row by its number, a column by its name   | G11         |
 | Resize columns by dragging                        | G06         |
 | Auto-fit columns by double-click                  | G07         |
+| Pin a column to the left                          | H01         |
+| Hide columns and bring them back, per tab         | H02         |
+| Copy, export and go to with hidden columns        | H03         |
 | Copy cells: click, drag, `⇧`-click, rows, `⌘C`    | C01 C02     |
 | Copy menu: headers, Markdown, whole column        | C03 C04     |
 | Copy: filtered and sorted views, too many cells   | C05 C06     |

@@ -1,4 +1,5 @@
 import { $, browser, expect } from "@wdio/globals";
+import { Key } from "webdriverio";
 import * as app from "../helpers";
 
 // The backend cannot be made to fail this way from the UI, so these specs fake
@@ -38,22 +39,11 @@ describe("backend failures", () => {
   });
 
   it("E03 contains a rendering crash in the grid area", async () => {
-    const open = await browser.tauri.mock("open_csv_file");
-    await open.mockResolvedValue({
-      filename: "broken.csv",
-      filePath: "/broken.csv",
-      fileSize: 1,
-      totalRows: 1,
-      totalColumns: 1,
-      encoding: "UTF-8",
-      encodingConfident: true,
-      delimiter: ",",
-      headers: null,
-      skippedRows: 0,
-      skippedLines: [],
-    });
-    await app.pickInDialog("/broken.csv");
-    await app.toolbar("Open").click();
+    await app.openFile(app.fixture("details.csv"));
+    const search = await browser.tauri.mock("search_csv");
+    await search.mockResolvedValue({ hits: [null], truncated: false });
+    await browser.keys([Key.Command, "f"]);
+    await app.textInput().setValue("x");
     await app.expectText("An error occurred");
     await app.tab("items.csv").click();
     await $("button=Dismiss").click();

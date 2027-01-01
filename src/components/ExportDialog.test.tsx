@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: saveMock }));
 
 const onClose = vi.fn();
-function Dialog() {
+function Dialog({ shownColumns = [0, 1, 2] }: { shownColumns?: number[] }) {
   const [options, setOptions] = useState<ExportOptions>({
     format: "csv",
     encoding: "utf8",
@@ -31,7 +31,8 @@ function Dialog() {
         filePath: "/data/sales.2026.csv",
         columns: ["id", "name", "city"],
         totalRows: 3,
-        selectedColumns: { start: 1, end: 3 },
+        selectedColumns: [1, 2],
+        shownColumns,
         missing: null,
       }}
       options={options}
@@ -75,7 +76,7 @@ it("sends the choices and says what was written", async () => {
   expect(request()).toEqual({
     generation: 3,
     path: "/data/out.csv",
-    columns: { start: 1, end: 3 },
+    columns: [1, 2],
     format: "csv",
     encoding: "utf8Bom",
     quoteAll: true,
@@ -114,4 +115,19 @@ it("shows an error and lets the user try again", async () => {
   fireEvent.click(screen.getByText("Export…"));
   await screen.findByText("Can't export: out.csv is open in a tab");
   screen.getByText("Export…");
+});
+
+it("leaves hidden columns out, unless all are chosen", async () => {
+  render(<Dialog shownColumns={[0, 2]} />);
+  expect(screen.getByText("Shown (2), without 1 hidden")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Export…"));
+  await screen.findByText("Exported 3 rows to out.csv.");
+  expect(request().columns).toEqual([0, 2]);
+  cleanup();
+  invokeMock.mockClear();
+  render(<Dialog shownColumns={[0, 2]} />);
+  choose("Columns", "all");
+  fireEvent.click(screen.getByText("Export…"));
+  await screen.findByText("Exported 3 rows to out.csv.");
+  expect(request().columns).toBeNull();
 });

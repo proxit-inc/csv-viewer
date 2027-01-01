@@ -236,6 +236,12 @@ export const ja: Text = {
     copy: "TSV でコピー",
   },
 
+  hiddenColumns: {
+    count: (count) => `隠した列：${n(count)}`,
+    title: "隠した列を表示",
+    showAll: "すべて表示",
+  },
+
   result: {
     // Sorting alone also makes a "filtered" view.
     kinds: { csv_data: "csv_data", filtered: "絞り込み・並べ替え", sql: "SQL の結果" },
@@ -249,6 +255,9 @@ export const ja: Text = {
     rowDetails: "行の詳細を表示",
     filterByValue: "値で絞り込む…",
     statistics: "列の統計…",
+    pin: "左に固定",
+    unpin: "固定を解除",
+    hide: "列を隠す",
     filterBy: (value) => (value === "" ? "空の値で絞り込む" : `「${value}」で絞り込む`),
     exclude: (value) => (value === "" ? "空の値を除く" : `「${value}」を除く`),
     counting: "集計中…",
@@ -296,6 +305,7 @@ export const ja: Text = {
     quoteChoices: { needed: "必要な値だけに付ける", all: "すべての値に付ける" },
     lineEndings: "改行コード",
     columns: "列",
+    shownColumns: (shown, hidden) => `表示中の${shown}列（隠した${hidden}列を除く）`,
     allColumns: (count) => `すべて（${count}列）`,
     selectedColumns: (names) => `選んだ${names.length}列：${names.join("、")}`,
     split: "ファイルを分ける",

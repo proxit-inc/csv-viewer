@@ -13,8 +13,10 @@ export interface ExportTarget {
   filePath: string;
   columns: string[];
   totalRows: number;
-  /** Half-open range of the columns with selected cells. */
-  selectedColumns: { start: number; end: number } | null;
+  /** Indexes of the columns with selected cells. */
+  selectedColumns: number[];
+  /** Indexes of the columns that aren't hidden. */
+  shownColumns: number[];
   /** Rows of the file, or of the query's result, that the grid doesn't have. */
   missing: string | null;
 }
@@ -43,8 +45,10 @@ export function ExportDialog({ target, options, onOptionsChange, onClose }: Expo
   const text = useText();
   const t = text.export;
   const [phase, setPhase] = useState<Phase>({ name: "options" });
-  const [onlySelected, setOnlySelected] = useState(false);
-  const { columns, selectedColumns, totalRows } = target;
+  const { columns, selectedColumns, shownColumns, totalRows } = target;
+  const hasHidden = shownColumns.length < columns.length;
+  const [which, setWhich] = useState<"all" | "shown" | "selected">(hasHidden ? "shown" : "all");
+  const exported = { all: null, shown: shownColumns, selected: selectedColumns }[which];
   const isRunning = phase.name === "running";
 
   const set = (change: Partial<ExportOptions>) => onOptionsChange({ ...options, ...change });
@@ -62,7 +66,7 @@ export function ExportDialog({ target, options, onOptionsChange, onClose }: Expo
         request: {
           generation: target.generation,
           path,
-          columns: onlySelected ? selectedColumns : null,
+          columns: exported,
           format: options.format,
           encoding: options.encoding,
           quoteAll: options.quoteAll,
@@ -95,8 +99,8 @@ export function ExportDialog({ target, options, onOptionsChange, onClose }: Expo
     else onClose();
   };
 
-  const names = selectedColumns ? columns.slice(selectedColumns.start, selectedColumns.end) : [];
-  const exportedColumns = onlySelected ? names : columns;
+  const names = selectedColumns.map((i) => columns[i]);
+  const exportedColumns = exported?.map((i) => columns[i]) ?? columns;
 
   return (
     <Dialog label={t.label} onDismiss={dismiss} onClosed={onClose}>
@@ -140,9 +144,12 @@ export function ExportDialog({ target, options, onOptionsChange, onClose }: Expo
             />
             <Choice
               label={t.columns}
-              value={onlySelected ? "selected" : "all"}
-              onChange={(which) => setOnlySelected(which === "selected")}
+              value={which}
+              onChange={setWhich}
               choices={{
+                ...(hasHidden && {
+                  shown: t.shownColumns(shownColumns.length, columns.length - shownColumns.length),
+                }),
                 all: t.allColumns(columns.length),
                 ...(names.length > 0 &&
                   names.length < columns.length && {

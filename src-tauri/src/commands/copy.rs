@@ -37,9 +37,8 @@ fn copy(session: &TabSession, request: &CopyRequest) -> Result<String, CsvError>
 
     let Range { start, end } = request.start_row..request.end_row;
     let columns = view::display_columns(&conn, &table)?;
-    let columns = columns
-        .get(request.start_column..request.end_column)
-        .filter(|c| !c.is_empty() && start < end)
+    let columns = view::pick_columns(&columns, &request.columns)
+        .filter(|_| start < end)
         .ok_or_else(|| CsvError::invalid_request("the selection is outside the table"))?;
 
     let cells = (end - start).saturating_mul(columns.len());
@@ -64,9 +63,9 @@ fn copy(session: &TabSession, request: &CopyRequest) -> Result<String, CsvError>
     let mut text = String::new();
     match request.format {
         CopyFormat::Tsv => {}
-        CopyFormat::TsvWithHeaders => push_tsv_row(&mut text, columns),
+        CopyFormat::TsvWithHeaders => push_tsv_row(&mut text, &columns),
         CopyFormat::Markdown => {
-            push_markdown_row(&mut text, columns);
+            push_markdown_row(&mut text, &columns);
             text.push('|');
             text.push_str(&" --- |".repeat(columns.len()));
             text.push('\n');
@@ -144,8 +143,7 @@ mod tests {
             generation: 0,
             start_row: rows.start,
             end_row: rows.end,
-            start_column: columns.start,
-            end_column: columns.end,
+            columns: columns.collect(),
             format,
         }
     }
@@ -161,6 +159,16 @@ mod tests {
             copy(&s, &request(1..2, 0..1, CopyFormat::Tsv)).unwrap(),
             "002"
         );
+    }
+
+    #[test]
+    fn copies_columns_in_the_order_they_have_on_screen() {
+        let s = session("(0, '001', 'a')");
+        let pinned = CopyRequest {
+            columns: vec![1, 0],
+            ..request(0..1, 0..0, CopyFormat::TsvWithHeaders)
+        };
+        assert_eq!(copy(&s, &pinned).unwrap(), "no\"te\tcode\na\t001");
     }
 
     #[test]
