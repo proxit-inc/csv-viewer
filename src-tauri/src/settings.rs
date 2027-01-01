@@ -3,6 +3,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
+use crate::appearance::Appearance;
 use crate::commands::tabs::OpenTabs;
 use crate::language::Language;
 use crate::window::WindowPlace;
@@ -21,6 +22,10 @@ pub struct Settings {
     pub default_encoding: Option<String>,
     /// Follows the system when missing.
     pub language: Option<Language>,
+    /// Follows the system when missing.
+    pub appearance: Option<Appearance>,
+    /// Percent; 100 when missing.
+    pub zoom: Option<u16>,
     pub open_tabs: OpenTabs,
     /// Don't open the last tabs again.
     pub start_empty: bool,

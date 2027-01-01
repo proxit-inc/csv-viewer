@@ -113,7 +113,7 @@ export function ExportDialog({ target, options, onOptionsChange, onClose }: Expo
             </button>
           </div>
           {target.missing && (
-            <p className="mb-3" style={{ color: "#92400E" }}>
+            <p className="mb-3" style={{ color: "var(--col-warning)" }}>
               {target.missing}
             </p>
           )}
@@ -178,7 +178,7 @@ export function ExportDialog({ target, options, onOptionsChange, onClose }: Expo
             </div>
           </div>
           {phase.error && (
-            <p className="mt-3 select-text wrap-anywhere text-red-700">{phase.error}</p>
+            <p className="mt-3 select-text wrap-anywhere text-(--col-error)">{phase.error}</p>
           )}
           <Buttons>
             <Button onClick={onClose}>{text.cancel}</Button>

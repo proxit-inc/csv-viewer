@@ -33,7 +33,7 @@ export function QueryPreviewPanel({ preview }: QueryPreviewPanelProps) {
       {preview.error && (
         <div
           className="flex items-start justify-between gap-2 px-3 py-1"
-          style={{ color: "#DC2626", background: "#FEF2F2" }}
+          style={{ color: "var(--col-error)", background: "var(--col-error-bg)" }}
         >
           <span className="flex-1">{preview.error}</span>
           <CopyButton text={preview.error} label={t.copyError} />

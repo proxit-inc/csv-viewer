@@ -1,6 +1,6 @@
 //! The menu bar: what Tauri has by default, plus File > Open Recent, Reload File,
-//! Show in Finder and Reopen Tabs at Launch, View > Go to Row
-//! or Column, and View > Language.
+//! Show in Finder and Reopen Tabs at Launch, and in View Go to Row or Column,
+//! the zoom, Appearance and Language.
 
 use std::path::Path;
 
@@ -10,9 +10,11 @@ use tauri::menu::{
 };
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
+use crate::appearance::{self, Appearance};
 use crate::commands::{open, tabs};
 use crate::language::{self, Language};
 use crate::settings::SettingsStore;
+use crate::zoom::{self, Zoom};
 
 const RECENT_ITEM_PREFIX: &str = "open-recent:";
 const CLEAR_RECENT_ID: &str = "clear-recent";
@@ -20,6 +22,16 @@ const RELOAD_ID: &str = "reload-file";
 const SHOW_IN_FINDER_ID: &str = "show-in-finder";
 const REOPEN_TABS_ID: &str = "reopen-tabs";
 const GO_TO_ID: &str = "go-to";
+const ZOOM_ITEMS: [(&str, Zoom); 3] = [
+    ("zoom:in", Zoom::In),
+    ("zoom:out", Zoom::Out),
+    ("zoom:reset", Zoom::Reset),
+];
+const APPEARANCE_ITEMS: [(&str, Option<Appearance>); 3] = [
+    ("appearance:system", None),
+    ("appearance:light", Some(Appearance::Light)),
+    ("appearance:dark", Some(Appearance::Dark)),
+];
 const LANGUAGE_ITEMS: [(&str, Option<Language>); 3] = [
     ("language:system", None),
     ("language:en", Some(Language::En)),
@@ -92,6 +104,33 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             None::<&str>,
         )?)?;
     }
+
+    let appearances = Submenu::new(app, pick("Appearance", "外観"), true)?;
+    for (id, appearance) in APPEARANCE_ITEMS {
+        appearances.append(&CheckMenuItem::with_id(
+            app,
+            id,
+            match appearance {
+                None => pick("Same as macOS", "macOS に合わせる"),
+                Some(Appearance::Light) => pick("Light", "ライト"),
+                Some(Appearance::Dark) => pick("Dark", "ダーク"),
+            },
+            true,
+            settings.appearance == appearance,
+            None::<&str>,
+        )?)?;
+    }
+
+    let zoom_item = |(id, zoom): (&str, Zoom)| {
+        let (text, key) = match zoom {
+            // The key that macOS shows as ⌘+.
+            Zoom::In => (pick("Zoom In", "拡大"), "CmdOrCtrl+NumpadAdd"),
+            Zoom::Out => (pick("Zoom Out", "縮小"), "CmdOrCtrl+-"),
+            Zoom::Reset => (pick("Actual Size", "実際のサイズ"), "CmdOrCtrl+0"),
+        };
+        MenuItem::with_id(app, id, text, true, Some(key))
+    };
+    let [zoom_in, zoom_out, zoom_reset] = ZOOM_ITEMS.map(zoom_item);
 
     Menu::with_items(
         app,
@@ -171,6 +210,11 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                         Some("CmdOrCtrl+L"),
                     )?,
                     &separator()?,
+                    &zoom_in?,
+                    &zoom_out?,
+                    &zoom_reset?,
+                    &separator()?,
+                    &appearances,
                     &languages,
                     &separator()?,
                     &PredefinedMenuItem::fullscreen(app, ja("フルスクリーンにする"))?,
@@ -214,6 +258,10 @@ pub fn on_event(app: &AppHandle, event: MenuEvent) {
         let _ = app.emit(id, ());
     } else if id == REOPEN_TABS_ID {
         tabs::toggle_reopening(app);
+    } else if let Some((_, zoom)) = ZOOM_ITEMS.iter().find(|(item, _)| *item == id) {
+        zoom::change(app, *zoom);
+    } else if let Some((_, appearance)) = APPEARANCE_ITEMS.iter().find(|(item, _)| *item == id) {
+        appearance::choose(app, *appearance);
     } else if let Some((_, language)) = LANGUAGE_ITEMS.iter().find(|(item, _)| *item == id) {
         language::choose(app, *language);
     }

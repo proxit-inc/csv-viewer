@@ -29,6 +29,9 @@
 }
 
 :root {
+  /* Form controls and scroll bars */
+  color-scheme: light dark;
+
   /* Font */
   --font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "SF Mono", "Cascadia Code", Consolas, monospace;
@@ -55,6 +58,27 @@
   --col-row-num: #f5f5f5;
   --col-selection: rgb(37 99 235 / 0.16);
   --col-cell-border: #e8e8e8;
+  --col-hit: #fef9c3;
+  --col-hit-current: #fde68a;
+  --col-hit-current-text: #92400e;
+
+  /* Under the pointer */
+  --col-hover: rgb(0 0 0 / 0.1);
+  --col-button-hover: #ffffff;
+
+  /* Messages */
+  --col-warning: #92400e;
+  --col-warning-bg: #fffbeb;
+  --col-warning-border: #fde68a;
+  --col-error: #991b1b;
+  --col-error-bg: #fef2f2;
+  --col-error-border: #fecaca;
+
+  /* SQL */
+  --col-sql-keyword: #770088;
+  --col-sql-string: #aa1111;
+  --col-sql-number: #116644;
+  --col-sql-comment: #994400;
 
   /* Heights */
   --h-toolbar: 44px;
@@ -64,6 +88,49 @@
   --h-header-row: 34px;
   --h-data-row: 28px;
   --h-statusbar: 24px;
+}
+
+/* `--col-surface` is also in appearance.rs, for the title bar. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Default border color, see above */
+    --color-gray-200: #4d4d4d;
+
+    --col-bg: #1e1e1e;
+    --col-surface: #2b2b2b;
+    --col-surface2: #333333;
+    --col-border: #454545;
+    --col-border2: #555555;
+    --col-text: #e6e6e6;
+    --col-text2: #b8b8b8;
+    --col-text3: #a0a0a0;
+
+    --col-header-bg: #2b2b2b;
+    --col-row-odd: #232323;
+    --col-row-even: #1e1e1e;
+    --col-row-hover: #2a3342;
+    --col-row-num: #2b2b2b;
+    --col-selection: rgb(96 165 250 / 0.28);
+    --col-cell-border: #363636;
+    --col-hit: #5c4a0c;
+    --col-hit-current: #f2c230;
+    --col-hit-current-text: #1a1a1a;
+
+    --col-hover: rgb(255 255 255 / 0.13);
+    --col-button-hover: #454545;
+
+    --col-warning: #fcd34d;
+    --col-warning-bg: #3a2e12;
+    --col-warning-border: #6b5316;
+    --col-error: #fca5a5;
+    --col-error-bg: #3f1f1f;
+    --col-error-border: #7f3535;
+
+    --col-sql-keyword: #d8a0f0;
+    --col-sql-string: #f0a08c;
+    --col-sql-number: #9cd6a8;
+    --col-sql-comment: #c9a26b;
+  }
 }
 
 * {

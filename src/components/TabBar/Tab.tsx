@@ -52,7 +52,7 @@ export function Tab({
             size={10}
             role="img"
             aria-label={t.connectionError}
-            style={{ color: "#B45309" }}
+            style={{ color: "var(--col-warning)" }}
           />
         </span>
       )}
@@ -61,7 +61,7 @@ export function Tab({
           e.stopPropagation();
           onClose();
         }}
-        className="flex items-center justify-center w-4 h-4 rounded-sm hover:bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+        className="flex items-center justify-center w-4 h-4 rounded-sm hover:bg-(--col-hover) opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
         style={{ color: "var(--col-text2)" }}
         title={t.close}
       >

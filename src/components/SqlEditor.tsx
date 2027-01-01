@@ -9,7 +9,8 @@ import {
   closeBracketsKeymap,
   completionKeymap,
 } from "@codemirror/autocomplete";
-import { syntaxHighlighting, defaultHighlightStyle } from "@codemirror/language";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { tags } from "@lezer/highlight";
 
 interface SqlEditorProps {
   value: string;
@@ -21,6 +22,14 @@ interface SqlEditorProps {
 
 // Without a default table, column names are only completed after `csv_data.`.
 const sqlLanguage = (schema: SQLNamespace) => sql({ schema, defaultTable: "csv_data" });
+
+// Its default style has fixed colors, for a light background.
+const highlightStyle = HighlightStyle.define([
+  { tag: tags.keyword, color: "var(--col-sql-keyword)" },
+  { tag: [tags.string, tags.special(tags.string)], color: "var(--col-sql-string)" },
+  { tag: [tags.number, tags.bool, tags.null], color: "var(--col-sql-number)" },
+  { tag: tags.comment, color: "var(--col-sql-comment)" },
+]);
 
 // CodeMirror adds its styles in a <style> element, which the app's CSP blocks
 // without this nonce. `tauri dev` has no CSP, so only a built app shows it.
@@ -62,7 +71,7 @@ export function SqlEditor({ value, onChange, onApply, onClose, schema }: SqlEdit
         // in. Porting to document.body avoids that regardless of the
         // wrapper's own overflow/height.
         tooltips({ parent: document.body }),
-        syntaxHighlighting(defaultHighlightStyle),
+        syntaxHighlighting(highlightStyle),
         schemaCompartment.current.of(sqlLanguage(schema)),
         keymap.of([
           {
@@ -94,6 +103,17 @@ export function SqlEditor({ value, onChange, onApply, onClose, schema }: SqlEdit
             fontFamily: "var(--font-mono)",
             padding: "6px 8px",
             color: "var(--col-text)",
+            caretColor: "var(--col-text)",
+          },
+          ".cm-placeholder": { color: "var(--col-text3)" },
+          ".cm-tooltip": {
+            background: "var(--col-bg)",
+            color: "var(--col-text)",
+            borderColor: "var(--col-border2)",
+          },
+          ".cm-tooltip-autocomplete ul li[aria-selected]": {
+            background: "var(--col-accent)",
+            color: "#fff",
           },
           ".cm-gutters": { display: "none" },
           ".cm-scroller": { overflow: "auto" },

@@ -1,4 +1,8 @@
 import { useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
+
+/** By what the key types: "+" is somewhere else on a Japanese keyboard. */
+const ZOOM_KEYS: Record<string, string> = { "+": "in", "=": "in", "-": "out", "0": "reset" };
 
 interface Options {
   onOpen: () => void;
@@ -45,6 +49,9 @@ export function useKeyboardShortcuts(opts: Options) {
       } else if (meta && key === "e") {
         e.preventDefault();
         opts.onExport();
+      } else if (meta && ZOOM_KEYS[key]) {
+        e.preventDefault();
+        invoke("set_zoom", { zoom: ZOOM_KEYS[key] }).catch(console.error);
       } else if (e.key === "Escape") {
         opts.onSearchClose();
       } else if (meta && key === "w") {

@@ -119,7 +119,7 @@ export function ReadOptionsDialog({
         </label>
       </div>
       {losesView && (
-        <p className="mt-3" style={{ color: "#92400E" }}>
+        <p className="mt-3" style={{ color: "var(--col-warning)" }}>
           {t.losesView}
         </p>
       )}

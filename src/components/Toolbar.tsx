@@ -36,7 +36,7 @@ export function Toolbar({
     >
       <button
         onClick={onOpen}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm font-medium hover:bg-white transition-colors"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm font-medium hover:bg-(--col-button-hover) transition-colors"
         style={{ color: "var(--col-text)" }}
         title={t.openHint}
       >
@@ -49,7 +49,7 @@ export function Toolbar({
       <button
         onClick={onSearch}
         disabled={!hasFile}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-(--col-button-hover) transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ color: "var(--col-text)" }}
         title={t.searchHint}
       >
@@ -60,7 +60,7 @@ export function Toolbar({
       <button
         onClick={onClearSort}
         disabled={!hasSort}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-(--col-button-hover) transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ color: "var(--col-text)" }}
         title={hasSort ? t.clearSortHint : t.sortHint}
       >
@@ -71,7 +71,7 @@ export function Toolbar({
       <button
         onClick={onFilter}
         disabled={!hasFile}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-(--col-button-hover) transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ color: "var(--col-text)" }}
         title={t.filter}
       >
@@ -83,7 +83,7 @@ export function Toolbar({
         onClick={onToggleDetail}
         disabled={!hasFile}
         aria-pressed={isDetailOpen}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white aria-pressed:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-(--col-button-hover) aria-pressed:bg-(--col-button-hover) transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ color: "var(--col-text)" }}
         title={t.detailsHint}
       >
@@ -94,7 +94,7 @@ export function Toolbar({
       <button
         onClick={onExport}
         disabled={!hasFile}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm hover:bg-(--col-button-hover) transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ color: "var(--col-text)" }}
         title={t.exportHint}
       >

@@ -85,7 +85,7 @@ export function Button({
       className={`rounded-sm border px-3 py-1 disabled:opacity-40 ${
         primary
           ? "border-transparent bg-blue-600 text-white enabled:hover:bg-blue-700"
-          : "enabled:hover:bg-black/5"
+          : "enabled:hover:bg-(--col-hover)"
       }`}
     />
   );

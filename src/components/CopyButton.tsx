@@ -26,7 +26,7 @@ export function CopyButton({ text, label, className = "" }: CopyButtonProps) {
   return (
     <button
       onClick={handleCopy}
-      className={`flex items-center gap-1 px-1.5 py-0.5 rounded-sm hover:bg-black/10 shrink-0 ${className}`}
+      className={`flex items-center gap-1 px-1.5 py-0.5 rounded-sm hover:bg-(--col-hover) shrink-0 ${className}`}
       title={shown}
     >
       {copied ? <Check size={11} /> : <Copy size={11} />}

@@ -18,8 +18,7 @@
         "minWidth": 800,
         "minHeight": 600,
         "titleBarStyle": "Transparent",
-        "backgroundColor": "#f5f5f5",
-        "theme": "Light"
+        "backgroundColor": "#f5f5f5"
       }
     ],
     "security": {

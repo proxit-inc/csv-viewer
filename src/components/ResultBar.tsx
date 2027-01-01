@@ -30,7 +30,10 @@ export function ResultBar({ metadata, resultView, onReset, children }: ResultBar
           {t.rows(metadata.totalRows)} → {t.result.kinds[resultView.description]} (
           {t.rows(resultView.totalRows)}) · {resultView.elapsedMs}ms
           {resultView.truncated && (
-            <span style={{ color: "#B45309" }}> · {t.result.truncated(resultView.totalRows)}</span>
+            <span style={{ color: "var(--col-warning)" }}>
+              {" "}
+              · {t.result.truncated(resultView.totalRows)}
+            </span>
           )}
         </span>
       ) : (
