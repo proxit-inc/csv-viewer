@@ -68,6 +68,7 @@ in English, whatever the language of the Mac.
 | Hits: count, highlight, `Enter`/`⇧Enter`, buttons | S02 S03     |
 | 10,000-hit cap, scroll to a hit                   | S04         |
 | Search within a filtered view                     | S05         |
+| Regular expression, loose kana and width          | S06 S07     |
 | Where: apply, Reset, original row numbers         | W01         |
 | Where: live preview, preview errors, copy as TSV  | W02 W07     |
 | Where: stacked filters                            | W03         |

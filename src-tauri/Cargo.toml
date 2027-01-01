@@ -22,6 +22,9 @@ duckdb              = { version = "1", features = ["bundled"] }
 encoding_rs         = { version = "0.8", features = ["fast-kanji-encode"] }
 chardetng           = "0.1"
 thiserror           = "2"
+# Both are in the tree anyway, by Tauri.
+regex               = "1"
+icu_normalizer      = { version = "2", default-features = false, features = ["compiled_data"] }
 uuid                = { version = "1.6", features = ["v4"] }
 
 # Local E2E suite only (`pnpm e2e:build`); never enabled for a release.

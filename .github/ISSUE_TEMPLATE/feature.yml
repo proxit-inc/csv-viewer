@@ -1,0 +1,25 @@
+name: 機能の要望 / Feature request
+description: こうなってほしい、ができないと困る / Something you need
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **CSV の中身を貼らないでください。** 個人情報が含まれることがあり、Issue は誰でも見られます。
+
+        **Please don't paste the contents of your CSV.** It may hold personal data, and everyone can read this issue.
+  - type: textarea
+    id: problem
+    attributes:
+      label: 困っていること / The problem
+      description: どんなファイルで、何をしたいときですか / With what kind of file, and what are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: 今はどうしていますか / What you do instead
+  - type: textarea
+    id: idea
+    attributes:
+      label: こうなるとよい、という案 / Your idea

@@ -80,4 +80,48 @@ describe("text search", () => {
     await app.textInput().setValue("Tokyo");
     await app.expectText("0 results");
   });
+
+  it("S06 searches by a regular expression, and says when it is invalid", async () => {
+    await app.openFile(app.fixture("kana.csv"));
+    await app.toolbar("Search").click();
+    await app.textInput().setValue("^\\d{3}-\\d{4}$");
+    await app.expectText("0 results");
+    await $("button=Regex").click();
+    await expect(app.textInput()).toBeFocused();
+    await app.expectText("1 / 1");
+    await app.eventually(() => background(0, 2), CURRENT);
+
+    await app.textInput().setValue("(a");
+    await app.expectText("Invalid regular expression: unclosed group");
+    await app.textInput().setValue("商店$");
+    await app.expectText("1 / 3");
+    expect(await app.pageHas("Invalid regular expression")).toBe(false);
+    // Each tab has its own.
+    await app.tab("items.csv").click();
+    await app.toolbar("Search").click();
+    await expect($("button=Regex")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("S07 ignores the width and the kind of kana, also in a regular expression", async () => {
+    await app.openFile(app.fixture("kana.csv"));
+    await app.toolbar("Search").click();
+    await app.textInput().setValue("ｱｲｳ");
+    await app.expectText("1 / 1");
+    await $("button=Kana & width").click();
+    await app.expectText("1 / 3");
+    await app.textInput().setValue("(株)");
+    await app.expectText("1 / 1");
+    await app.eventually(() => background(3, 1), CURRENT);
+    await $("button=Regex").click();
+    await app.textInput().setValue("^060-\\d{4}$");
+    await app.expectText("1 / 2");
+
+    await app.openWhere();
+    await app.applyWhere("id = '2'");
+    await app.expectResultBar("4 rows → filtered (1 rows)");
+    await app.mode("Text").click();
+    await app.textInput().setValue("^060-\\d{4}$");
+    await app.expectText("1 / 1");
+    await app.eventually(() => background(0, 2), CURRENT);
+  });
 });

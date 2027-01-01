@@ -42,7 +42,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Data check** — after a file opens, a notice names the columns whose values Excel could change (leading zeros, numbers over 15 digits, values that look like dates or formulas), quotes that aren't closed, and unreadable characters, and takes you to them
 - **Go to a row or column** — `⌘L` takes you to a row by its number in the file, filtered or sorted rows included, and to a column by part of its name; `⌘` with an arrow key goes to the first or last row or column
-- **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid
+- **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid; optionally by a regular expression, or whatever the width and the kind of kana
 - **Filter with SQL `WHERE`** — type a predicate like `amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
 - **Filter without SQL** — right-click a cell to keep or exclude the rows with its value, or a column header to pick from its values, listed with how many rows have each
 - **Query with SQL** — run any `SELECT` against the loaded file (`SELECT city, count(*) AS n FROM csv_data GROUP BY city`) in a built-in editor with column autocomplete
@@ -89,6 +89,11 @@ At the bottom you can choose the encoding for files whose own can't be told for 
 ### Text — find
 
 Type a term; every matching cell is highlighted in the grid and the counter shows `3 / 128`. `Enter` / `Shift+Enter` step through hits. Searches stop after 10,000 hits, marked with a trailing `+` (`3 / 10000+`).
+
+Two buttons on the right change how it searches, and work together:
+
+- **Regex** — by a regular expression, such as `^\d{3}-\d{4}$` for a whole cell, or `(?i)abc` for any case
+- **Kana & width** — full-width and half-width characters are the same, and so are hiragana and katakana: `ｱｲｳ` finds `アイウ` and `あいう`, `ABC` finds `ＡＢＣ`
 
 ![Searching for a word and stepping through the highlighted cells with Enter](docs/assets/search.gif)
 

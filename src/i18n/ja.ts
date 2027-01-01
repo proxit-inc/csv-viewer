@@ -38,6 +38,7 @@ const backendErrors: BackendErrorTexts = {
   tempFile: ({ detail }) => `一時ファイルを書き込めません（${detail}）`,
   noSuchLine: ({ line, lines }) =>
     `${n(line)}行目からは読み込めません。ファイルは${n(lines)}行です。`,
+  invalidRegex: ({ detail }) => `正規表現が正しくありません：${detail}`,
   invalidQuery: ({ detail }) => `実行できない条件または SQL です：${detail}`,
   severalStatements: ({ count }) =>
     `実行できる SQL 文は1つだけです（${count}個あります）。余分なセミコロンがないか確かめてください。`,
@@ -221,6 +222,11 @@ export const ja: Text = {
     modes: { text: "テキスト", where: "条件", sql: "SQL" },
     placeholder: "検索…",
     noResults: "0件",
+    running: "検索中…",
+    regex: "正規表現",
+    regexTitle: "正規表現で検索（例：^\\d{3}-\\d{4}$）",
+    loose: "表記ゆれ",
+    looseTitle: "全角と半角、ひらがなとカタカナを区別しない",
     applying: "実行中…",
     applyHint: "⌘Enter で実行",
     previous: "前へ（Shift+Enter）",

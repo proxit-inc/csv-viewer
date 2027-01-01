@@ -7,6 +7,7 @@ mod kind;
 pub mod open;
 pub mod query;
 pub mod search;
+mod search_scan;
 pub mod stats;
 pub mod tabs;
 pub mod values;
