@@ -6,15 +6,16 @@ mod settings;
 mod sql;
 mod state;
 mod types;
+mod window;
 
 use tauri::Manager;
-use tauri_plugin_window_state::StateFlags;
 
 use commands::export::ExportCancel;
 use commands::open::PendingFiles;
 use commands::tabs::TabsToReopen;
 use settings::SettingsStore;
 use state::DuckDBState;
+use window::CurrentPlace;
 
 // The e2e feature embeds a WebDriver server that can run arbitrary script in
 // the app, so it must never reach a release build.
@@ -34,12 +35,8 @@ pub fn run() {
         .manage(DuckDBState::new())
         .manage(PendingFiles::default())
         .manage(ExportCancel::default())
+        .manage(CurrentPlace::default())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(
-            tauri_plugin_window_state::Builder::new()
-                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
-                .build(),
-        )
         .invoke_handler(tauri::generate_handler![
             commands::file::open_csv_file,
             commands::file::close_tab,
@@ -68,6 +65,12 @@ pub fn run() {
             app.manage(TabsToReopen::new(&settings));
             app.manage(settings);
             menu::refresh(app.handle());
+            if let Some(window) = app.get_webview_window("main") {
+                // No reason to keep the app from starting.
+                if let Err(e) = window::restore(&window) {
+                    eprintln!("Cannot put the window back: {e}");
+                }
+            }
 
             // WebKit stops rendering (and so scrolling) in a covered window, which
             // would make the suite depend on what else is on screen.
@@ -82,6 +85,9 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                window::save(app);
+            }
             // Finder's "Open With", a double-click, or a drop on the Dock icon.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = event {
@@ -92,7 +98,5 @@ pub fn run() {
                     .collect();
                 commands::open::request_open(app, paths);
             }
-            #[cfg(not(target_os = "macos"))]
-            let _ = (app, event);
         });
 }

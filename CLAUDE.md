@@ -99,7 +99,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `get_default_encoding()` / `set_default_encoding(encoding)` | The encoding for files whose detection is in doubt, kept in `settings.json` |
 | `get_language()` / `set_language(language)` | `"en"` or `"ja"`: the one in `settings.json`, otherwise the first of the macOS languages that the app has. The backend emits `language-changed` |
 | `get_recent_files()` | Paths of the last 10 opened files. The backend emits `recent-files` when the list changes |
-| `take_last_tabs()` / `set_open_tabs(tabs)` | The files of the last run that still exist, the one in front, and those that are gone, handed over once per run; empty when File > Reopen Tabs at Launch is off. The frontend saves the loaded tabs on every change, so a file that crashes the app while loading isn't opened again. The window's size and place are kept by `tauri-plugin-window-state` |
+| `take_last_tabs()` / `set_open_tabs(tabs)` | The files of the last run that still exist, the one in front, and those that are gone, handed over once per run; empty when File > Reopen Tabs at Launch is off. The frontend saves the loaded tabs on every change, so a file that crashes the app while loading isn't opened again. The window's size and place are kept by `window.rs` |
 | `close_tab(tab_id)` | Drop the `TabSession` (and its connection), free memory |
 
 `apply_query`/`preview_query` are `async` and run the blocking DB work on `spawn_blocking` with a watchdog that calls `InterruptHandle::interrupt()` on timeout (10 s apply / 2 s preview). Every user-authored SQL string must pass through `sql::validate::assert_single_statement` + `sql::wrap_ctas`/`wrap_select` — `Connection::prepare()` alone is *not* a security boundary (it executes all but the last statement of a multi-statement input).
@@ -160,7 +160,8 @@ src-tauri/src/
 ├── main.rs / lib.rs
 ├── language.rs      # language of the app: settings, otherwise macOS
 ├── menu.rs          # menu bar, with Open Recent, Reload File and Language
-├── settings.rs      # settings.json in the app config folder (recent files, default encoding, language, open tabs)
+├── settings.rs      # settings.json in the app config folder (recent files, default encoding, language, open tabs, window)
+├── window.rs        # size and place of the window between runs
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
 ├── commands/

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::commands::tabs::OpenTabs;
 use crate::language::Language;
+use crate::window::WindowPlace;
 
 const MAX_RECENT_FILES: usize = 10;
 
@@ -23,6 +24,8 @@ pub struct Settings {
     pub open_tabs: OpenTabs,
     /// Don't open the last tabs again.
     pub start_empty: bool,
+    /// The app's usual size, placed by macOS, when missing.
+    pub window: Option<WindowPlace>,
 }
 
 impl Settings {
