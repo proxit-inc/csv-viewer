@@ -132,6 +132,36 @@ fn get_data_range_in(
     })
 }
 
+/// Where the row that the `#` column numbers `row_number` is in the current
+/// view; `None` when it isn't there. Off the main thread, as it waits for a
+/// running query.
+#[tauri::command(async)]
+pub fn find_row(
+    tab_id: String,
+    row_number: usize,
+    state: tauri::State<'_, DuckDBState>,
+) -> Result<Option<usize>, CommandError> {
+    let session = state.session(&tab_id)?;
+    find_row_for_session(&session, row_number).map_err(CommandError::from)
+}
+
+pub(crate) fn find_row_for_session(
+    session: &TabSession,
+    row_number: usize,
+) -> Result<Option<usize>, CsvError> {
+    let Some(row_id) = row_number.checked_sub(1) else {
+        return Ok(None);
+    };
+    let conn = session.conn.lock().unwrap();
+    let (table, _generation, src_row_id_col) = session.current_view();
+    let ordinal = view::ordinal_col(&table);
+    // Without the original numbers, `#` counts the rows of the view.
+    let numbered_by = src_row_id_col.as_deref().unwrap_or(ordinal);
+    // A query can repeat a row: the first one.
+    let sql = format!("SELECT MIN({ordinal}) FROM {table} WHERE {numbered_by} = ?");
+    Ok(conn.query_row(&sql, [row_id as i64], |r| r.get(0))?)
+}
+
 /// Fetches from `csv_data` directly — a thin shim over `get_data_range_in`
 /// for the tests (generation 0, `csv_data`'s own
 /// `__row_id` doubling as the source-row-id column since there's no view

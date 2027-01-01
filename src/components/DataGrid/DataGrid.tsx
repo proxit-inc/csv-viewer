@@ -65,6 +65,7 @@ ModuleRegistry.registerModules([
 const DEFAULT_COL_DEF: ColDef = { resizable: true, sortable: true };
 
 const HEADER_HEIGHT = 34;
+const ROW_HEIGHT = 28;
 
 // A layer over the cell's own background, so search hits stay visible.
 const selectionStyle = (selected: boolean) => ({
@@ -101,8 +102,8 @@ interface DataGridProps {
   onDetailOpenChange: (isOpen: boolean) => void;
   /** Holds the selected cells; empty again whenever the view changes. */
   selectionRef: React.RefObject<CellRange | null>;
-  /** A cell to scroll to and select. */
-  goTo?: { row: number; column: number } | null;
+  /** A cell to scroll to and select; without a row, in one that is visible. */
+  goTo?: { row: number | null; column: number } | null;
   onWentTo?: () => void;
 }
 
@@ -201,14 +202,28 @@ export function DataGrid({
       ),
   });
   const isReadyRef = useRef(false);
-  const goToCell = (api: GridApi) => {
-    if (!goTo) return;
-    const { row, column } = goTo;
-    api.ensureIndexVisible(row, "middle");
+  const visibleRow = (api: GridApi) => {
+    const { top, bottom } = api.getVerticalPixelRange();
+    const selected = rangeRef.current?.startRow;
+    return selected !== undefined &&
+      selected * ROW_HEIGHT >= top &&
+      (selected + 1) * ROW_HEIGHT <= bottom
+      ? selected
+      : Math.ceil(top / ROW_HEIGHT);
+  };
+  const showCell = (api: GridApi, target: { row: number | null; column: number }) => {
+    if (totalRows === 0) return api.ensureColumnVisible(`col_${target.column}`);
+    const { column } = target;
+    const row = target.row ?? visibleRow(api);
+    if (target.row !== null) api.ensureIndexVisible(row, "middle");
     api.ensureColumnVisible(`col_${column}`);
     const cell = { startRow: row, endRow: row + 1, startColumn: column, endColumn: column + 1 };
     select(cell, cell);
     setDetailTarget({ row, column });
+  };
+  const goToCell = (api: GridApi) => {
+    if (!goTo) return;
+    showCell(api, goTo);
     onWentTo?.();
   };
   useEffect(() => {
@@ -281,6 +296,36 @@ export function DataGrid({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [rangeRef]);
+
+  const jumpRef = useRef<(key: string) => boolean>(() => false);
+  useEffect(() => {
+    jumpRef.current = (key) => {
+      const api = gridRef.current?.api;
+      if (!api || columns.length === 0) return false;
+      const column = rangeRef.current?.startColumn ?? 0;
+      const target = {
+        ArrowUp: { row: 0, column },
+        ArrowDown: { row: totalRows - 1, column },
+        ArrowLeft: { row: null, column: 0 },
+        ArrowRight: { row: null, column: columns.length - 1 },
+      }[key];
+      if (target) showCell(api, target);
+      return target !== undefined;
+    };
+  });
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (!e.metaKey || e.shiftKey || e.altKey || e.ctrlKey) return;
+      // There the keys move the cursor or the choice.
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, select, [contenteditable='true'], [role='menu']"))
+        return;
+      if (document.querySelector("dialog[open]")) return;
+      if (jumpRef.current(e.key)) e.preventDefault();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   const columnDefs = useMemo<ColDef[]>(
     () => [
@@ -433,7 +478,7 @@ export function DataGrid({
           maxConcurrentDatasourceRequests={1}
           infiniteInitialRowCount={totalRows}
           maxBlocksInCache={20}
-          rowHeight={28}
+          rowHeight={ROW_HEIGHT}
           headerHeight={HEADER_HEIGHT}
           suppressCellFocus={true}
           onGridReady={onGridReady}

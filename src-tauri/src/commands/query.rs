@@ -1085,6 +1085,27 @@ mod tests {
     }
 
     #[test]
+    fn a_row_is_found_by_its_number_in_every_kind_of_view() {
+        use crate::commands::data::find_row_for_session;
+        // 9, 100, 10, 50
+        let session = numbers_session();
+        let find = |number| find_row_for_session(&session, number).unwrap();
+        assert_eq!(
+            [find(0), find(1), find(4), find(5)],
+            [None, Some(0), Some(3), None]
+        );
+
+        apply(&session, &where_req("n <> '100'")).unwrap();
+        assert_eq!([find(1), find(2), find(4)], [Some(0), None, Some(2)]);
+        // 50, 10, 9
+        apply(&session, &sorted_where_req("1=1", "n", true)).unwrap();
+        assert_eq!([find(1), find(2), find(4)], [Some(2), None, Some(0)]);
+        // A new table, whose rows are counted from 1.
+        apply(&session, &sql_req("SELECT max(n) AS m FROM csv_data")).unwrap();
+        assert_eq!([find(1), find(2)], [Some(0), None]);
+    }
+
+    #[test]
     fn clearing_a_sort_restores_file_order_and_keeps_the_filter() {
         let session = numbers_session();
         apply(&session, &sorted_where_req("1=1", "n", false)).unwrap();

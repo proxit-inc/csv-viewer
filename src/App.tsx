@@ -14,6 +14,7 @@ import { SearchBar } from "./components/SearchBar";
 import { ResultBar } from "./components/ResultBar";
 import { DataGrid } from "./components/DataGrid/DataGrid";
 import type { CellRange } from "./components/DataGrid/useCellSelection";
+import { GoToDialog } from "./components/GoToDialog";
 import { ExportDialog } from "./components/ExportDialog";
 import type { ExportTarget } from "./components/ExportDialog";
 import { EmptyState } from "./components/EmptyState";
@@ -124,12 +125,32 @@ export default function App() {
   };
   useMenuEvent("show-in-finder", () => activeTab && handleShowInFinder(activeTab.filePath));
 
-  // A cell of the unfiltered file to show, until the grid has done so.
-  const [goTo, setGoTo] = useState<{ tabId: string; row: number; column: number } | null>(null);
+  // A cell to show, until the grid has done so. Without a generation it is one
+  // of the unfiltered file, which may have to come back first.
+  const [goTo, setGoTo] = useState<{
+    tabId: string;
+    generation?: number;
+    row: number | null;
+    column: number;
+  } | null>(null);
+  const isGoToReady =
+    goTo !== null &&
+    goTo.tabId === activeTab?.id &&
+    (goTo.generation === undefined
+      ? !activeTab.resultView
+      : goTo.generation === activeTab.generation);
   const handleGoTo = (tab: CsvTab, row: number, column: number) => {
     setGoTo({ tabId: tab.id, row, column });
     if (tab.resultView) clearQuery(tab.id);
   };
+
+  const [isGoToOpen, setIsGoToOpen] = useState(false);
+  const shownColumns = activeTab?.resultView?.columns ?? activeTab?.metadata?.headers ?? [];
+  const handleOpenGoTo = () => {
+    if (!activeTab?.metadata || activeTab.queryStatus.state === "running") return;
+    if (shownColumns.length) setIsGoToOpen(true);
+  };
+  useMenuEvent("go-to", handleOpenGoTo);
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -202,6 +223,7 @@ export default function App() {
   useKeyboardShortcuts({
     onOpen: () => openFile(uuid()),
     onReload: handleReloadFile,
+    onGoTo: handleOpenGoTo,
     onSearch: () =>
       activeTab && dispatch({ type: "SEARCH_OPEN", payload: { tabId: activeTab.id } }),
     onSearchSql: () => {
@@ -246,7 +268,7 @@ export default function App() {
         isDetailOpen={isDetailOpen}
         onDetailOpenChange={setIsDetailOpen}
         selectionRef={selectionRef}
-        goTo={goTo?.tabId === activeTab.id && !activeTab.resultView ? goTo : null}
+        goTo={isGoToReady ? goTo : null}
         onWentTo={() => setGoTo(null)}
       />
     );
@@ -398,6 +420,19 @@ export default function App() {
             reload(optionsTab, options);
           }}
           onClose={() => setOptionsTabId(null)}
+        />
+      )}
+
+      {isGoToOpen && activeTab?.metadata && (
+        <GoToDialog
+          tabId={activeTab.id}
+          columns={shownColumns}
+          currentColumn={selectionRef.current?.startColumn ?? 0}
+          onGo={(row, column) => {
+            setIsGoToOpen(false);
+            setGoTo({ tabId: activeTab.id, generation: activeTab.generation, row, column });
+          }}
+          onClose={() => setIsGoToOpen(false)}
         />
       )}
 

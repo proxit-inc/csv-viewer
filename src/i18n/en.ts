@@ -91,6 +91,16 @@ export const en = {
     tabs: (count: number) => plural(count, "tab"),
   },
 
+  goTo: {
+    title: "Go to a row or column",
+    row: "Row number",
+    column: "Column",
+    columnHint: "Part of the name",
+    columns: "Columns",
+    go: "Go",
+    noSuchRow: (row: number) => `Row ${n(row)} isn't among the rows shown.`,
+  },
+
   fileInfo: {
     columns: (count: number) => `${count} columns`,
     noHeader: "No header",

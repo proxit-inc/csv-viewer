@@ -1,5 +1,6 @@
 //! The menu bar: what Tauri has by default, plus File > Open Recent, Reload File,
-//! Show in Finder and Reopen Tabs at Launch, and View > Language.
+//! Show in Finder and Reopen Tabs at Launch, View > Go to Row
+//! or Column, and View > Language.
 
 use std::path::Path;
 
@@ -18,6 +19,7 @@ const CLEAR_RECENT_ID: &str = "clear-recent";
 const RELOAD_ID: &str = "reload-file";
 const SHOW_IN_FINDER_ID: &str = "show-in-finder";
 const REOPEN_TABS_ID: &str = "reopen-tabs";
+const GO_TO_ID: &str = "go-to";
 const LANGUAGE_ITEMS: [(&str, Option<Language>); 3] = [
     ("language:system", None),
     ("language:en", Some(Language::En)),
@@ -161,6 +163,14 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 pick("View", "表示"),
                 true,
                 &[
+                    &MenuItem::with_id(
+                        app,
+                        GO_TO_ID,
+                        pick("Go to Row or Column…", "行・列へ移動…"),
+                        true,
+                        Some("CmdOrCtrl+L"),
+                    )?,
+                    &separator()?,
                     &languages,
                     &separator()?,
                     &PredefinedMenuItem::fullscreen(app, ja("フルスクリーンにする"))?,
@@ -199,7 +209,7 @@ pub fn on_event(app: &AppHandle, event: MenuEvent) {
         open::request_open(app, vec![path.to_string()]);
     } else if id == CLEAR_RECENT_ID {
         open::clear_recent_files(app);
-    } else if id == RELOAD_ID || id == SHOW_IN_FINDER_ID {
+    } else if [RELOAD_ID, SHOW_IN_FINDER_ID, GO_TO_ID].contains(&id) {
         // The page knows which tab is in front.
         let _ = app.emit(id, ());
     } else if id == REOPEN_TABS_ID {
