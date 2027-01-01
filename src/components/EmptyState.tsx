@@ -40,7 +40,7 @@ export function EmptyState({ onOpen }: EmptyStateProps) {
                 <button
                   onClick={() => onOpen(path)}
                   title={path}
-                  className="flex w-full items-baseline gap-2 px-2 py-1 rounded-sm text-xs text-left hover:bg-black/5"
+                  className="flex w-full items-baseline gap-2 px-2 py-1 rounded-sm text-xs text-left hover:bg-(--col-hover)"
                 >
                   <span
                     className="shrink-0 max-w-[60%] truncate"

@@ -60,7 +60,7 @@ export function ColumnStats({ tabId, column, onClose }: ColumnStatsProps) {
       <h2 className="mb-3 truncate text-sm font-semibold" title={column}>
         {t.titleFor(column)}
       </h2>
-      {error && <p style={{ color: "#991B1B" }}>{error}</p>}
+      {error && <p style={{ color: "var(--col-error)" }}>{error}</p>}
       {!stats && !error && <p style={{ color: "var(--col-text3)" }}>{text.menu.counting}</p>}
       {stats && (
         <>

@@ -182,7 +182,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
             <button
               key={m}
               onClick={() => dispatch({ type: "SEARCH_MODE_SET", payload: { tabId, mode: m } })}
-              className={`px-2 py-0.5 text-xs rounded-sm ${mode === m ? "" : "hover:bg-black/10"}`}
+              className={`px-2 py-0.5 text-xs rounded-sm ${mode === m ? "" : "hover:bg-(--col-hover)"}`}
               style={{
                 background: mode === m ? "var(--col-accent)" : "transparent",
                 color: mode === m ? "#fff" : "var(--col-text2)",
@@ -267,7 +267,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
             <button
               onClick={() => navigate(-1)}
               disabled={hits.length === 0}
-              className="p-0.5 rounded-sm hover:bg-black/10 disabled:opacity-40"
+              className="p-0.5 rounded-sm hover:bg-(--col-hover) disabled:opacity-40"
               title={t.search.previous}
             >
               <ChevronUp size={14} />
@@ -275,7 +275,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
             <button
               onClick={() => navigate(1)}
               disabled={hits.length === 0}
-              className="p-0.5 rounded-sm hover:bg-black/10 disabled:opacity-40"
+              className="p-0.5 rounded-sm hover:bg-(--col-hover) disabled:opacity-40"
               title={t.search.next}
             >
               <ChevronDown size={14} />
@@ -285,7 +285,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
 
         <button
           onClick={onClose}
-          className="p-0.5 rounded-sm hover:bg-black/10"
+          className="p-0.5 rounded-sm hover:bg-(--col-hover)"
           style={{ color: "var(--col-text2)" }}
           title={t.search.close}
         >
@@ -319,13 +319,13 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
       {(mode === "where" || mode === "sql") && queryStatus.state === "error" && (
         <div
           className="flex items-start justify-between gap-2 px-3 pb-1 text-xs"
-          style={{ color: "#DC2626" }}
+          style={{ color: "var(--col-error)" }}
         >
           <span className="flex-1">{queryStatus.message}</span>
           <CopyButton text={queryStatus.message ?? ""} label={t.copyError} />
           <button
             onClick={() => dispatch({ type: "QUERY_STATUS_CLEAR", payload: { tabId } })}
-            className="p-0.5 rounded-sm hover:bg-black/10 shrink-0"
+            className="p-0.5 rounded-sm hover:bg-(--col-hover) shrink-0"
             title={t.dismiss}
           >
             <X size={12} />

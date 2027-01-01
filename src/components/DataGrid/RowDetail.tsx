@@ -73,14 +73,14 @@ export function RowDetail({ tabId, generation, columns, target, onClose }: RowDe
         {loaded && !error ? t.detail.row(loaded.number) : t.detail.title}
         <button
           onClick={onClose}
-          className="rounded-sm p-1 hover:bg-black/10"
+          className="rounded-sm p-1 hover:bg-(--col-hover)"
           title={t.detail.close}
         >
           <X size={12} />
         </button>
       </div>
       {error ? (
-        <p className="px-3 py-2 text-red-700">{t.errors.row(error)}</p>
+        <p className="px-3 py-2 text-(--col-error)">{t.errors.row(error)}</p>
       ) : loaded ? (
         <div className="flex-1 overflow-y-auto">
           {columns.map((name, index) => (

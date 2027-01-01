@@ -448,10 +448,14 @@ export function DataGrid({
             const currentHit = hits[curIdx];
 
             if (currentHit?.row === rowIdx && currentHit?.column === idx) {
-              return { ...base, backgroundColor: "#FDE68A", color: "#92400E" };
+              return {
+                ...base,
+                backgroundColor: "var(--col-hit-current)",
+                color: "var(--col-hit-current-text)",
+              };
             }
             if (hitKeySetRef.current.has(`${rowIdx}:${idx}`)) {
-              return { ...base, backgroundColor: "#FEF9C3" };
+              return { ...base, backgroundColor: "var(--col-hit)" };
             }
             return base;
           },
@@ -517,7 +521,11 @@ export function DataGrid({
             "--ag-background-color": "var(--col-row-even)",
             "--ag-odd-row-background-color": "var(--col-row-odd)",
             "--ag-row-hover-color": "var(--col-row-hover)",
+            "--ag-foreground-color": "var(--col-text)",
+            "--ag-header-foreground-color": "var(--col-text)",
             "--ag-border-color": "var(--col-cell-border)",
+            "--ag-secondary-border-color": "var(--col-cell-border)",
+            "--ag-header-column-resize-handle-color": "var(--col-border2)",
             "--ag-header-column-separator-color": "var(--col-border)",
             "--ag-font-size": "12px",
             "--ag-row-height": "var(--h-data-row)",

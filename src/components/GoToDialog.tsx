@@ -96,7 +96,7 @@ export function GoToDialog({ tabId, columns, currentColumn, onGo, onClose }: GoT
           </select>
         </div>
         {error && (
-          <p role="alert" className="mt-3" style={{ color: "#991B1B" }}>
+          <p role="alert" className="mt-3" style={{ color: "var(--col-error)" }}>
             {error}
           </p>
         )}

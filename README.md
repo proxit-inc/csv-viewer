@@ -55,6 +55,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **Column resizing** — drag headers to resize, double-click to auto-fit
 - **English and Japanese** — follows the language of macOS; change it in **View → Language**
 - **Offline & private** — no network calls, no telemetry, no cloud; queries are read-only and cannot modify your CSV or reach any other file; an export always goes to a new file
+- **Dark mode and text size** — follows macOS, or choose in **View → Appearance**; `⌘+` and `⌘−` change the size of the text
 
 ---
 
@@ -201,6 +202,7 @@ You only need to do this once for each version you install. On macOS 12 or earli
 | `⌘C` | Copy the selected cells |
 | `⌘I` | Show / hide the row details |
 | `⌘E` | Export the rows shown to a new file |
+| `⌘+` `⌘−` `⌘0` | Larger / smaller text, normal size |
 | `⌘W` | Close active tab |
 | `⌘1`–`⌘9` | Switch to tab N |
 | `⌘Q` | Quit |

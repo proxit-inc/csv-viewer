@@ -12,8 +12,16 @@ const TONE_STYLES: Record<
   NoticeBarProps["tone"],
   { background: string; borderColor: string; color: string }
 > = {
-  warning: { background: "#FFFBEB", borderColor: "#FDE68A", color: "#92400E" },
-  error: { background: "#FEF2F2", borderColor: "#FECACA", color: "#991B1B" },
+  warning: {
+    background: "var(--col-warning-bg)",
+    borderColor: "var(--col-warning-border)",
+    color: "var(--col-warning)",
+  },
+  error: {
+    background: "var(--col-error-bg)",
+    borderColor: "var(--col-error-border)",
+    color: "var(--col-error)",
+  },
 };
 
 export function NoticeBar({ tone, message, children, onDismiss }: NoticeBarProps) {

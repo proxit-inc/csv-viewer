@@ -32,6 +32,8 @@ in English, whatever the language of the Mac.
 | Rows that do not fit the columns                  | F13         |
 | Language: Japanese and back, same view            | L01         |
 | Language: errors, menu bar                        | L02 L03     |
+| Dark mode: every text readable, search hits       | Y01         |
+| Text size: `⌘+`, `⌘−`, `⌘0`                       | Y02         |
 | Window title                                      | F12         |
 | Switch tabs by click and `⌘1`–`⌘9`                | T01         |
 | Close tabs by button and `⌘W`, free the session   | T02         |

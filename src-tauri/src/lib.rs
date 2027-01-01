@@ -1,3 +1,4 @@
+mod appearance;
 mod commands;
 mod csv;
 mod language;
@@ -7,6 +8,7 @@ mod sql;
 mod state;
 mod types;
 mod window;
+mod zoom;
 
 use tauri::Manager;
 
@@ -49,6 +51,8 @@ pub fn run() {
             commands::tabs::set_open_tabs,
             language::get_language,
             language::set_language,
+            appearance::set_appearance,
+            zoom::set_zoom,
             commands::data::get_csv_data_range,
             commands::data::find_row,
             commands::copy::copy_cells,
@@ -74,6 +78,9 @@ pub fn run() {
                 if let Err(e) = window::restore(&window) {
                     eprintln!("Cannot put the window back: {e}");
                 }
+                if let Err(e) = appearance::apply(&window).and_then(|()| zoom::apply(&window)) {
+                    eprintln!("Cannot set the appearance and the zoom: {e}");
+                }
             }
 
             // WebKit stops rendering (and so scrolling) in a covered window, which
@@ -86,6 +93,13 @@ pub fn run() {
             Ok(())
         })
         .on_menu_event(menu::on_event)
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::ThemeChanged(theme) = event {
+                if let Some(window) = window.get_webview_window(window.label()) {
+                    appearance::paint(&window, *theme);
+                }
+            }
+        })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

@@ -102,6 +102,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `show_in_finder(path)` | Open the file's folder in Finder with the file selected (`open -R`) |
 | `get_default_encoding()` / `set_default_encoding(encoding)` | The encoding for files whose detection is in doubt, kept in `settings.json` |
 | `get_language()` / `set_language(language)` | `"en"` or `"ja"`: the one in `settings.json`, otherwise the first of the macOS languages that the app has. The backend emits `language-changed` |
+| `set_appearance(appearance)` / `set_zoom(zoom)` | `"light"`, `"dark"` or null for the one of macOS; `"in"`, `"out"` or `"reset"`. Both are kept in `settings.json` and applied before the window shows |
 | `get_recent_files()` | Paths of the last 10 opened files. The backend emits `recent-files` when the list changes |
 | `take_last_tabs()` / `set_open_tabs(tabs)` | The files of the last run that still exist, the one in front, and those that are gone, handed over once per run; empty when File > Reopen Tabs at Launch is off. The frontend saves the loaded tabs on every change, so a file that crashes the app while loading isn't opened again. The window's size and place are kept by `window.rs` |
 | `close_tab(tab_id)` | Drop the `TabSession` (and its connection), free memory |
@@ -123,6 +124,10 @@ AG-Grid Infinite Row Model drives all data fetching. `src/components/DataGrid/da
 The site (`site/`, plain HTML without a build, published by `pages.yml` on a push to main) has the same page in `site/ja/` and `site/en/`: change both together. It loads nothing from other hosts and has no analytics.
 
 Every text of the window is in `src/i18n/en.ts`, and `ja.ts` has the same keys (`tsc` fails on a missing one). Components read them with `useText()`, other code with `text()`; never write a text into a component. A failed command is rejected with `CsvError` (`types.rs`) as `{ code, …fields, message }`: `message` is the English text, and `ja.ts` has a text per `code` (add the variant to `i18n/backendError.ts` too). Show it with `errorText(err)`. What DuckDB and the system say stays in English. The menu bar (`menu.rs`) has its texts in Rust and is built again when the language changes. Unit tests and E2E specs run in English (`e2e/language.ts`).
+
+### Colors
+
+Every color is a variable in `src/index.css`, with a second value for the dark mode (`prefers-color-scheme`); never write a color into a component. `appearance.rs` has a copy of `--col-surface` for the title bar. E2E specs run in the light mode (`e2e/app.ts`), and `Y01` measures the contrast of every text in the dark one.
 
 ### Frontend Directory Layout
 
@@ -166,6 +171,8 @@ src/
 src-tauri/src/
 ├── main.rs / lib.rs
 ├── language.rs      # language of the app: settings, otherwise macOS
+├── appearance.rs    # light, dark or as macOS; paints the title bar
+├── zoom.rs          # size of everything in the window (WKWebView's page zoom)
 ├── menu.rs          # menu bar, with Open Recent, Reload File and Language
 ├── settings.rs      # settings.json in the app config folder (recent files, default encoding, language, open tabs, window)
 ├── window.rs        # size and place of the window between runs

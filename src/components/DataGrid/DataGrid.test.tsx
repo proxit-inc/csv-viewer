@@ -259,10 +259,10 @@ describe("DataGrid render smoke test", () => {
       />,
     );
 
-    // "#FDE68A" is the current-hit background from DataGrid.tsx's cellStyle.
+    // "--col-hit-current" is the current-hit background from DataGrid.tsx's cellStyle.
     await waitFor(() => {
       const highlighted = Array.from(container.querySelectorAll<HTMLElement>(".ag-cell")).filter(
-        (el) => el.style.backgroundColor === "rgb(253, 230, 138)",
+        (el) => el.style.backgroundColor === "var(--col-hit-current)",
       );
       expect(highlighted.map((el) => el.textContent)).toEqual(["a2"]);
     });
