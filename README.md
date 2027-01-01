@@ -51,7 +51,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **Row details** — `⌘I` opens a pane with the selected row's values one under the other, in full: long text wraps, line breaks are kept, and JSON is indented
 - **Copy cells** — select cells by dragging, whole rows from the row numbers, or a column by right-clicking its header, then `⌘C`; right-click to copy with headers or as a Markdown table
 - **Export** — save what the grid shows to a new CSV or TSV file, as UTF-8, UTF-8 with BOM (for Excel) or Shift_JIS, in one file or several
-- **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
+- **Sortable columns** — click a header to sort; numbers sort by size and dates (`2026/1/2`, `2026-01-02`, `2026年1月2日`) by day, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
 - **Column resizing** — drag headers to resize, double-click to auto-fit
 - **English and Japanese** — follows the language of macOS; change it in **View → Language**
 - **Offline & private** — no network calls, no telemetry, no cloud; queries are read-only and cannot modify your CSV or reach any other file; an export always goes to a new file

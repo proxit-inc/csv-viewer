@@ -3,6 +3,7 @@ pub mod data;
 pub mod diagnose;
 pub mod export;
 pub mod file;
+mod kind;
 pub mod open;
 pub mod query;
 pub mod search;

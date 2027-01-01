@@ -277,6 +277,7 @@ export default function App() {
       <DataGrid
         key={`${activeTab.id}:${activeTab.generation}`}
         columns={columns}
+        numericColumns={(activeTab.resultView ?? activeTab.metadata).numericColumns}
         layout={layout}
         onLayoutChange={(next) => setLayout(activeTab, columns, next)}
         totalRows={activeTab.resultView?.totalRows ?? activeTab.metadata.totalRows}

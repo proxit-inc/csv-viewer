@@ -40,6 +40,7 @@ in English, whatever the language of the Mac.
 | Per-tab state, scroll position                    | T03 T04 T05 |
 | Virtual scrolling                                 | G01         |
 | Sort: numeric, text, clear, with a filter         | G02 G03 G05 |
+| Sort: dates by day; numbers aligned to the right  | G12         |
 | Sort arrow under the CSP                          | G09         |
 | File order after clearing a sort                  | G04         |
 | Sorting never applies the Where draft             | G08         |

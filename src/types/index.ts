@@ -170,6 +170,8 @@ export type ExportOutcome =
 export interface QueryOutcome {
   generation: number;
   columns: string[];
+  /// Positions of the columns that hold only numbers.
+  numericColumns: number[];
   totalRows: number;
   truncated: boolean;
   hasSourceRowId: boolean;
@@ -203,6 +205,8 @@ export interface FileMetadata {
   encodingConfident: boolean;
   delimiter: string;
   headers: string[];
+  /// Positions of the headers whose columns hold only numbers.
+  numericColumns: number[];
   /// Rows that could not be read and are missing from the grid.
   skippedRows: number;
   /// Line numbers in the file of the first few skipped rows.

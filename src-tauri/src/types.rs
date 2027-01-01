@@ -17,6 +17,8 @@ pub struct FileMetadata {
     pub encoding_confident: bool,
     pub delimiter: String,
     pub headers: Vec<String>,
+    /// Positions of the headers whose columns hold only numbers.
+    pub numeric_columns: Vec<usize>,
     /// Rows DuckDB could not fit into the table (e.g. too many or too few
     /// columns). They are missing from the grid, so the user must be told.
     pub skipped_rows: usize,
@@ -279,6 +281,7 @@ pub struct SortSpec {
 pub struct QueryOutcome {
     pub generation: u64,
     pub columns: Vec<String>,
+    pub numeric_columns: Vec<usize>,
     pub total_rows: usize,
     pub truncated: bool,
     pub has_source_row_id: bool,
