@@ -29,6 +29,8 @@ import { DiagnosisNotice } from "./components/DiagnosisNotice";
 import { useFileOpen } from "./hooks/useFileOpen";
 import { useMenuEvent } from "./hooks/useMenuEvent";
 import { useLastTabs } from "./hooks/useLastTabs";
+import { useSelectionStats } from "./hooks/useSelectionStats";
+import type { Selection } from "./hooks/useSelectionStats";
 import { useOpenRequests } from "./hooks/useOpenRequests";
 import { useQuery } from "./hooks/useQuery";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
@@ -42,6 +44,8 @@ export default function App() {
   const [appVersion, setAppVersion] = useState("");
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const selectionRef = useRef<CellRange | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const selectionStats = useSelectionStats(selection);
   const [exportTarget, setExportTarget] = useState<ExportTarget | null>(null);
   const [exportOptions, setExportOptions] = useState<ExportOptions>({
     format: "csv",
@@ -268,6 +272,9 @@ export default function App() {
         isDetailOpen={isDetailOpen}
         onDetailOpenChange={setIsDetailOpen}
         selectionRef={selectionRef}
+        onSelectionChange={(range) =>
+          setSelection(range && { tabId: activeTab.id, generation: activeTab.generation, range })
+        }
         goTo={isGoToReady ? goTo : null}
         onWentTo={() => setGoTo(null)}
       />
@@ -445,7 +452,12 @@ export default function App() {
         />
       )}
 
-      <StatusBar activeTab={activeTab} tabCount={state.tabs.length} appVersion={appVersion} />
+      <StatusBar
+        activeTab={activeTab}
+        selectionStats={selectionStats}
+        tabCount={state.tabs.length}
+        appVersion={appVersion}
+      />
     </div>
   );
 }

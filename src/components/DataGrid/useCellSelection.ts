@@ -56,6 +56,7 @@ interface Options {
   headerHeight: number;
   /** A cell was clicked or right-clicked; its column is null for the row number. */
   onCellClick: (row: number, column: number | null) => void;
+  onSelect: (range: CellRange) => void;
   /** The selected cells, for the parent to read. */
   rangeRef: React.RefObject<CellRange | null>;
 }
@@ -89,6 +90,7 @@ export function useCellSelection(options: Options) {
       if (JSON.stringify(range) === JSON.stringify(rangeRef.current)) return;
       rangeRef.current = range;
       optionsRef.current.getApi()?.refreshCells({ force: true });
+      optionsRef.current.onSelect(range);
     },
     [rangeRef],
   );

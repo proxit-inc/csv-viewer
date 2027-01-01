@@ -212,6 +212,44 @@ pub struct ColumnValues {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ColumnStats {
+    pub rows: usize,
+    pub empty: usize,
+    /// Different values, without the empty one.
+    pub distinct: usize,
+    /// As in the file. None when every cell is empty.
+    pub min: Option<String>,
+    pub max: Option<String>,
+    /// Only when every cell with a value is a number.
+    pub sum: Option<f64>,
+    pub average: Option<f64>,
+    /// Most frequent first, the empty one included.
+    pub top: Vec<ValueCount>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelectionRequest {
+    pub generation: u64,
+    pub start_row: usize,
+    pub end_row: usize,
+    pub start_column: usize,
+    pub end_column: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelectionStats {
+    pub cells: usize,
+    /// Cells with a value.
+    pub filled: usize,
+    /// Cells with a number, and their sum.
+    pub numbers: usize,
+    pub sum: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ValueCount {
     pub value: String,
     pub count: usize,

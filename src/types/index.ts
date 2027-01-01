@@ -117,6 +117,27 @@ export interface ColumnValues {
   distinctCount: number;
 }
 
+export interface ColumnStats {
+  rows: number;
+  empty: number;
+  /// Different values, without the empty one.
+  distinct: number;
+  min: string | null;
+  max: string | null;
+  /// Only for a column of numbers.
+  sum: number | null;
+  average: number | null;
+  top: ColumnValues["values"];
+}
+
+export interface SelectionStats {
+  cells: number;
+  filled: number;
+  numbers: number;
+  /// Null when it is too large for a number.
+  sum: number | null;
+}
+
 export type CopyFormat = "tsv" | "tsvWithHeaders" | "markdown";
 
 export interface ExportOptions {
