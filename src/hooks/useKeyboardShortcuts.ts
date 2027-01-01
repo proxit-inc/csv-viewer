@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 interface Options {
   onOpen: () => void;
+  onReload: () => void;
   onSearch: () => void;
   onSearchSql: () => void;
   onSearchClose: () => void;
@@ -22,6 +23,9 @@ export function useKeyboardShortcuts(opts: Options) {
       if (meta && key === "o") {
         e.preventDefault();
         opts.onOpen();
+      } else if (meta && key === "r") {
+        e.preventDefault();
+        opts.onReload();
       } else if (meta && e.shiftKey && key === "f") {
         // Checked before the plain ⌘F branch, and shiftKey is checked
         // explicitly rather than relying on `e.key`'s case (which varies by

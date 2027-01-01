@@ -70,7 +70,14 @@ describe("language", () => {
         return texts(await bar.items());
       });
     expect(await menuTexts()).toEqual(
-      expect.arrayContaining(["File", "Open Recent", "Clear Menu", "Language", "日本語"]),
+      expect.arrayContaining([
+        "File",
+        "Open Recent",
+        "Clear Menu",
+        "Reload File",
+        "Language",
+        "日本語",
+      ]),
     );
     await setLanguage("ja");
     const japanese = await menuTexts();
@@ -80,6 +87,7 @@ describe("language", () => {
         "ファイル",
         "最近使ったファイルを開く",
         "メニューを消去",
+        "ファイルを読み込み直す",
         "コピー",
         "言語（Language）",
         "macOS に合わせる",

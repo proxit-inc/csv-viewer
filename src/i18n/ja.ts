@@ -101,6 +101,8 @@ export const ja: Text = {
     title: "エラーが発生しました",
     open: (reason) => `ファイルを開けませんでした：${reason}`,
     reload: (reason) => `ファイルを読み込み直せませんでした：${reason}`,
+    applyAgain: (reason) =>
+      `ファイルを読み込み直しましたが、絞り込み・並べ替え・SQL をもう一度適用できませんでした：${reason}`,
     search: (reason) => `検索できませんでした：${reason}`,
     clear: (reason) => `元の表に戻せませんでした：${reason}`,
     copy: (reason) => `コピーできませんでした：${reason}`,

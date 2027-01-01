@@ -1,4 +1,4 @@
-import type { AppState, AppAction, CsvTab } from "../types";
+import type { AppState, AppAction, CsvTab, QueryRequest } from "../types";
 import { MAX_QUERY_HISTORY } from "../types";
 
 export const NO_NOTICES_DISMISSED: CsvTab["dismissedNotices"] = {
@@ -7,6 +7,17 @@ export const NO_NOTICES_DISMISSED: CsvTab["dismissedNotices"] = {
   diagnosis: false,
   firstLine: false,
 };
+
+/** The condition of a request that only sorts. */
+export const EVERY_ROW = "1=1";
+
+function addQuery(applied: QueryRequest[], request: QueryRequest): QueryRequest[] {
+  const onlySorts = (r?: QueryRequest) => r?.mode === "where" && r.predicate === EVERY_ROW;
+  const last = applied[applied.length - 1];
+  // A request has the complete sort, so only the last of several in a row counts.
+  const earlier = onlySorts(request) && onlySorts(last) ? applied.slice(0, -1) : applied;
+  return [...earlier, request];
+}
 
 export const initialState: AppState = {
   tabs: [],
@@ -50,11 +61,18 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, activeTabId: action.payload.tabId };
 
     case "TAB_METADATA_LOADED": {
-      const { tabId, metadata } = action.payload;
+      const { tabId, metadata, view } = action.payload;
       return {
         ...state,
         tabs: state.tabs.map((t): CsvTab =>
-          t.id === tabId ? { ...t, metadata, isLoading: false } : t,
+          t.id === tabId
+            ? {
+                ...t,
+                metadata,
+                isLoading: false,
+                ...(view && { generation: view.generation, resultView: view }),
+              }
+            : t,
         ),
       };
     }
@@ -220,7 +238,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     }
 
     case "QUERY_RUN_SUCCESS": {
-      const { tabId, outcome } = action.payload;
+      const { tabId, request, outcome } = action.payload;
       return {
         ...state,
         tabs: state.tabs.map((t): CsvTab =>
@@ -229,6 +247,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 ...t,
                 generation: outcome.generation,
                 resultView: outcome,
+                appliedQueries: addQuery(t.appliedQueries, request),
                 queryStatus: { state: "idle" },
                 // A sql result has the order its query gave it. Keeping the
                 // old sort would re-sort it on the next filter.
@@ -269,6 +288,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 ...t,
                 generation: outcome.generation,
                 resultView: null,
+                appliedQueries: [],
                 queryStatus: { state: "idle" },
                 preview: null,
                 searchHits: [],
@@ -337,7 +357,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     }
 
     case "TAB_RELOAD_START": {
-      const { tabId, options } = action.payload;
+      const { tabId, options, keepView = false } = action.payload;
       // The backend creates a brand-new session at generation 0 with no
       // ResultView, so every field derived from the old session must reset
       // too — otherwise datasource.ts's generation check discards every
@@ -359,11 +379,15 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 searchQuery: "",
                 searchHitIndex: 0,
                 searchTruncated: false,
-                sort: [],
-                scrollOffset: 0,
+                sort: keepView ? t.sort : [],
+                appliedQueries: keepView ? t.appliedQueries : [],
+                scrollOffset: keepView ? t.scrollOffset : 0,
                 connectionError: null,
                 readOptions: options,
-                dismissedNotices: NO_NOTICES_DISMISSED,
+                // The new data can have other problems than the old.
+                dismissedNotices: keepView
+                  ? { ...t.dismissedNotices, diagnosis: false }
+                  : NO_NOTICES_DISMISSED,
               }
             : t,
         ),

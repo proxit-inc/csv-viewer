@@ -109,7 +109,7 @@ AG-Grid Infinite Row Model drives all data fetching. `src/components/DataGrid/da
 
 ### Frontend State
 
-`src/store/appReducer.ts` uses `useReducer` (Redux-like). Global `AppState` is only `tabs`, `activeTabId`, `errorMessage` — everything search/query related is **per tab** on `CsvTab` (`isSearchOpen`, `searchMode`, `queryDrafts.{where,sql}`, `queryStatus`, `resultView`, `preview`, `sort`, `queryHistory`, `generation`), so switching tabs never leaks one tab's search state onto another. Tab lifecycle logic lives in the reducer itself (`TAB_ADD`/`TAB_CLOSE`/`TAB_SWITCH`) wired up in `App.tsx`. The hooks (`useFileOpen`, `useSearch`, `useQuery`, `useKeyboardShortcuts`, `useDebounce`) dispatch actions — no prop drilling. Backend command failures surface via the `SET_ERROR`/`CLEAR_ERROR` actions that set `state.errorMessage`; query failures instead land in the active tab's `queryStatus` (cleared automatically on the next `QUERY_DRAFT_SET`).
+`src/store/appReducer.ts` uses `useReducer` (Redux-like). Global `AppState` is only `tabs`, `activeTabId`, `errorMessage` — everything search/query related is **per tab** on `CsvTab` (`isSearchOpen`, `searchMode`, `queryDrafts.{where,sql}`, `queryStatus`, `resultView`, `preview`, `sort`, `appliedQueries`, `queryHistory`, `generation`), so switching tabs never leaks one tab's search state onto another. Tab lifecycle logic lives in the reducer itself (`TAB_ADD`/`TAB_CLOSE`/`TAB_SWITCH`) wired up in `App.tsx`. The hooks (`useFileOpen`, `useSearch`, `useQuery`, `useKeyboardShortcuts`, `useDebounce`) dispatch actions — no prop drilling. Backend command failures surface via the `SET_ERROR`/`CLEAR_ERROR` actions that set `state.errorMessage`; query failures instead land in the active tab's `queryStatus` (cleared automatically on the next `QUERY_DRAFT_SET`).
 
 ### Languages
 
@@ -146,7 +146,7 @@ src/
 │   ├── LoadingState.tsx           # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx          # catches render errors
 │   └── StatusBar.tsx
-├── hooks/{useFileOpen,useOpenRequests,useRecentFiles,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
+├── hooks/{useFileOpen,useMenuReload,useOpenRequests,useRecentFiles,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
 ├── store/appReducer.ts
 ├── i18n/{index,en,ja,backendError}.ts  # texts of the window, useText(), errorText()
 └── types/index.ts
@@ -158,7 +158,7 @@ src/
 src-tauri/src/
 ├── main.rs / lib.rs
 ├── language.rs      # language of the app: settings, otherwise macOS
-├── menu.rs          # menu bar, with Open Recent and Language
+├── menu.rs          # menu bar, with Open Recent, Reload File and Language
 ├── settings.rs      # settings.json in the app config folder (recent files, default encoding, language)
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
@@ -176,6 +176,7 @@ src-tauri/src/
 - **DuckDB `read_csv_auto`** (from the `duckdb` crate, pinned to 1.x with the `bundled` feature) is used for initial load. Encoding is detected *before* passing to DuckDB — `chardetng`/`encoding_rs` in `csv/encoding.rs` — and the delimiter is chosen by a hand-rolled `detect_delimiter` in `csv/delimiter.rs` (there is no `csv` crate dependency). At load time a `__row_id` ordinal column is materialized so `get_csv_data_range` and `search_csv` share a stable row identity to `ORDER BY`.
 - **Reference implementation**: [Duckling](https://github.com/l1xnan/duckling) is the primary reference for Tauri + DuckDB IPC patterns. Strip out Parquet, DB connections, and the schema browser (the search bar's `sql` mode already covers that need) — keep DuckDB connection management, `read_csv_auto` usage, encoding detection, and the AG-Grid datasource pattern.
 - **View pipeline**: `where`/`sql` queries are not appended to `get_csv_data_range`'s SQL — `apply_query` materializes `csv_result` (`CREATE OR REPLACE TABLE`, capped at `sql::MAX_RESULT_ROWS` = 1M) and every subsequent read goes through `TabSession::current_view()`. A `where` apply is rewritten against the *current* view, so filters chain automatically; a `sql` apply passes the user's statement through verbatim, so it chains only if it names `csv_result` itself. `clear_query` drops back to `csv_data`. See `docs/SEARCH_ARCHITECTURE.md` for the full design.
+- **Reload** (`⌘R`, File > Reload File): `open_csv_file` replaces the tab's session, then the tab's `appliedQueries` are applied again in order, before the file is shown. If one fails, the whole file is shown with an error. A reload from the reading options starts without them.
 - **Sort**: header clicks dispatch `SORT_SET` and re-`apply_query` the current view with `1=1` and the new sort, so sorting composes with an active filter instead of resetting it. `sort` in a `where` request is the complete sort, not a change: a sorted `csv_result` carries `__unsorted_row_id`, and an empty `sort` restores that order. All columns are `VARCHAR` (`all_varchar=true` at load), so a column whose values all parse as numbers is ordered by `TRY_CAST(... AS DOUBLE) … NULLS LAST` rather than lexicographically. The toolbar's Sort button only *clears* the sort; Filter opens the search bar in `where` mode.
 - **Tauri v2 import paths**: `invoke` is from `@tauri-apps/api/core`, `open` dialog is from `@tauri-apps/plugin-dialog` (different from v1).
 - **`DataGrid` key prop**: keyed on `` `${activeTab.id}:${activeTab.generation}` `` — forces AG-Grid instance recreation on tab switch *and* on every view change (apply/clear), so column defs, the block cache, and scroll position all reset together.

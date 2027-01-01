@@ -15,6 +15,8 @@ in English, whatever the language of the Mac.
 | Delimiter detection: comma, tab, semicolon        | F05 F06     |
 | Encoding detection: UTF-8, Shift_JIS, EUC-JP      | F05 F07 F16 |
 | Uncertain encoding notice, reopen as, dismiss     | F08         |
+| Reload with `⌘R` and the menu, keeping the view   | F17         |
+| Reload: a column or the file that is gone         | F18         |
 | Loading state, 100k rows in under 3 s             | F09         |
 | Reading options: header, first line, delimiter    | R01 R02     |
 | Reading options: per tab, clears the view         | R03         |

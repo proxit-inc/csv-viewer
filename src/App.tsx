@@ -6,7 +6,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { v4 as uuid } from "uuid";
 import type { CsvTab, ExportOptions, ReadOptions, SortSpec } from "./types";
 import { LARGE_FILE_ROW_THRESHOLD } from "./types";
-import { appReducer, initialState } from "./store/appReducer";
+import { appReducer, EVERY_ROW, initialState } from "./store/appReducer";
 import { Toolbar } from "./components/Toolbar";
 import { TabBar } from "./components/TabBar/TabBar";
 import { FileInfoBar } from "./components/FileInfoBar";
@@ -26,6 +26,7 @@ import { EncodingNotice } from "./components/EncodingNotice";
 import { ReadOptionsDialog } from "./components/ReadOptionsDialog";
 import { DiagnosisNotice } from "./components/DiagnosisNotice";
 import { useFileOpen } from "./hooks/useFileOpen";
+import { useMenuReload } from "./hooks/useMenuReload";
 import { useOpenRequests } from "./hooks/useOpenRequests";
 import { useQuery } from "./hooks/useQuery";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
@@ -63,7 +64,7 @@ export default function App() {
         activeTab.id,
         {
           mode: "where",
-          predicate: "1=1",
+          predicate: EVERY_ROW,
           sort,
         },
         { recordHistory: false },
@@ -107,6 +108,13 @@ export default function App() {
   const optionsTab = state.tabs.find((t) => t.id === optionsTabId && t.metadata);
   const reload = (tab: CsvTab, change: Partial<ReadOptions>) =>
     openFile(tab.id, tab.filePath, { ...tab.readOptions, ...change });
+
+  const handleReloadFile = () => {
+    // While a query runs, it isn't settled which view to show again.
+    if (!activeTab?.metadata || activeTab.queryStatus.state === "running") return;
+    openFile(activeTab.id, activeTab.filePath, activeTab.readOptions, { keepView: true });
+  };
+  useMenuReload(handleReloadFile);
 
   // A cell of the unfiltered file to show, until the grid has done so.
   const [goTo, setGoTo] = useState<{ tabId: string; row: number; column: number } | null>(null);
@@ -184,6 +192,7 @@ export default function App() {
 
   useKeyboardShortcuts({
     onOpen: () => openFile(uuid()),
+    onReload: handleReloadFile,
     onSearch: () =>
       activeTab && dispatch({ type: "SEARCH_OPEN", payload: { tabId: activeTab.id } }),
     onSearchSql: () => {

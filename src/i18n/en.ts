@@ -66,6 +66,8 @@ export const en = {
     title: "An error occurred",
     open: (reason: string) => `Failed to open file: ${reason}`,
     reload: (reason: string) => `Failed to reload file: ${reason}`,
+    applyAgain: (reason: string) =>
+      `The file was reloaded, but the filter, the sort or the query could not be applied again: ${reason}`,
     search: (reason: string) => `Search failed: ${reason}`,
     clear: (reason: string) => `Clear failed: ${reason}`,
     copy: (reason: string) => `Can't copy: ${reason}`,
