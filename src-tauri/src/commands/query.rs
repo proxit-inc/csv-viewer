@@ -4,7 +4,10 @@ use std::time::{Duration, Instant};
 use duckdb::{Connection, InterruptHandle};
 
 use crate::{
-    commands::view::{self, BASE_TABLE, RESULT_TABLE, SRC_ROW_ID, UNSORTED_ROW_ID},
+    commands::{
+        kind,
+        view::{self, BASE_TABLE, RESULT_TABLE, SRC_ROW_ID, UNSORTED_ROW_ID},
+    },
     sql,
     state::{DuckDBState, ResultView, TabSession},
     types::{CommandError, CsvError, QueryOutcome, QueryPreview, QueryRequest},
@@ -230,22 +233,12 @@ pub(crate) fn build_inner_sql(
                             spec.column
                         )));
                     }
-                    let quoted = view::quote_ident(&spec.column);
                     let dir = if spec.descending { "DESC" } else { "ASC" };
-                    // The column is app-generated SQL (the user clicked a
-                    // header, they didn't type this), so it's safe to numify
-                    // it here in a way user-authored WHERE predicates
-                    // deliberately are not: every column is
-                    // VARCHAR (`all_varchar=true` at load), so an unadorned
-                    // `ORDER BY "value"` would sort "100.5" before "9" —
-                    // lexicographically, not numerically. `TRY_CAST` yields
-                    // NULL instead of erroring on a non-numeric cell, and
-                    // `NULLS LAST` keeps those parked at the end either way.
-                    let expr = if column_is_numeric(conn, table, &spec.column)? {
-                        format!("TRY_CAST(\"{quoted}\" AS DOUBLE)")
-                    } else {
-                        format!("\"{quoted}\"")
-                    };
+                    // The user clicked a header rather than typed this, so it
+                    // can order by value, in a way user-authored WHERE
+                    // predicates deliberately don't compare. A value that
+                    // isn't there is NULL, which stays at the end either way.
+                    let expr = kind::sort_expr(conn, table, &spec.column)?;
                     clauses.push(format!("{expr} {dir} NULLS LAST"));
                 }
                 sql.push_str(" ORDER BY ");
@@ -255,20 +248,6 @@ pub(crate) fn build_inner_sql(
             Ok(sql)
         }
     }
-}
-
-/// Whether every non-null value in `table.col` parses as a number.
-/// Recomputed on each sort request rather than cached: it's one lightweight
-/// aggregate scan, and sorting is a per-click action (not a per-keystroke
-/// one), so the added query cost is negligible against the complexity of
-/// invalidating a cache when the underlying view changes.
-fn column_is_numeric(conn: &Connection, table: &str, col: &str) -> Result<bool, CsvError> {
-    let quoted = view::quote_ident(col);
-    let sql = format!(
-        "SELECT count(\"{quoted}\") > 0 AND count(\"{quoted}\") = count(TRY_CAST(\"{quoted}\" AS DOUBLE)) \
-         FROM {table}"
-    );
-    Ok(conn.query_row(&sql, [], |r| r.get(0))?)
 }
 
 fn description_for(req: &QueryRequest) -> &'static str {
@@ -382,62 +361,70 @@ pub(crate) fn apply(session: &TabSession, req: &QueryRequest) -> Result<QueryOut
     let inner = build_inner_sql(&conn, &table, req)?;
     let ctas = sql::wrap_ctas(&inner)?;
 
-    let (total_rows, truncated) = in_transaction(&conn, |conn| {
-        // `wrap_ctas` uses `CREATE OR REPLACE TABLE`, which atomically
-        // replaces `csv_result` after its SELECT has been evaluated — no
-        // separate `DROP` beforehand. That matters for chaining: when the
-        // current view already *is* `csv_result` (narrowing an existing
-        // filter further), `inner`'s `FROM csv_result` must still see the
-        // old table while the new one is being computed. A `DROP` here
-        // would destroy that source out from under the CTAS.
-        run_with_hints(&inner, || conn.execute_batch(&ctas))?;
+    let (total_rows, truncated, src_row_id_col, columns, numeric_columns) =
+        in_transaction(&conn, |conn| {
+            // `wrap_ctas` uses `CREATE OR REPLACE TABLE`, which atomically
+            // replaces `csv_result` after its SELECT has been evaluated — no
+            // separate `DROP` beforehand. That matters for chaining: when the
+            // current view already *is* `csv_result` (narrowing an existing
+            // filter further), `inner`'s `FROM csv_result` must still see the
+            // old table while the new one is being computed. A `DROP` here
+            // would destroy that source out from under the CTAS.
+            run_with_hints(&inner, || conn.execute_batch(&ctas))?;
 
-        // `SELECT * FROM csv_result` carries the previous view's unsorted
-        // order along, but a sql result defines a new order of its own.
-        if matches!(req, QueryRequest::Sql { .. }) {
-            conn.execute_batch(&format!(
-                "ALTER TABLE {RESULT_TABLE} DROP COLUMN IF EXISTS \"{UNSORTED_ROW_ID}\""
-            ))?;
-        }
+            // `SELECT * FROM csv_result` carries the previous view's unsorted
+            // order along, but a sql result defines a new order of its own.
+            if matches!(req, QueryRequest::Sql { .. }) {
+                conn.execute_batch(&format!(
+                    "ALTER TABLE {RESULT_TABLE} DROP COLUMN IF EXISTS \"{UNSORTED_ROW_ID}\""
+                ))?;
+            }
 
-        let raw_count: usize =
-            conn.query_row(&format!("SELECT COUNT(*) FROM {RESULT_TABLE}"), [], |r| {
-                r.get(0)
-            })?;
-        let truncated = raw_count > sql::MAX_RESULT_ROWS;
-        if truncated {
-            conn.execute_batch(&format!(
-                "DELETE FROM {RESULT_TABLE} WHERE \"{}\" >= {}",
-                view::quote_ident(view::VIEW_ROW_ID),
-                sql::MAX_RESULT_ROWS
-            ))?;
-        }
+            let raw_count: usize =
+                conn.query_row(&format!("SELECT COUNT(*) FROM {RESULT_TABLE}"), [], |r| {
+                    r.get(0)
+                })?;
+            let truncated = raw_count > sql::MAX_RESULT_ROWS;
+            if truncated {
+                conn.execute_batch(&format!(
+                    "DELETE FROM {RESULT_TABLE} WHERE \"{}\" >= {}",
+                    view::quote_ident(view::VIEW_ROW_ID),
+                    sql::MAX_RESULT_ROWS
+                ))?;
+            }
 
-        // Catalog assertion: confirm the query didn't mutate csv_data itself
-        // (e.g. via a bypass of `assert_single_statement`). DuckDB's transactional
-        // DDL means an early return here rolls back the CTAS/DELETE above
-        // too, not just this check.
-        let base_rows: usize =
-            conn.query_row(&format!("SELECT COUNT(*) FROM {BASE_TABLE}"), [], |r| {
-                r.get(0)
-            })?;
-        if base_rows != session.base_total_rows {
-            return Err(CsvError::InvalidQuery {
-                detail: "query modified the source table".into(),
-            });
-        }
+            // Catalog assertion: confirm the query didn't mutate csv_data itself
+            // (e.g. via a bypass of `assert_single_statement`). DuckDB's transactional
+            // DDL means an early return here rolls back the CTAS/DELETE above
+            // too, not just this check.
+            let base_rows: usize =
+                conn.query_row(&format!("SELECT COUNT(*) FROM {BASE_TABLE}"), [], |r| {
+                    r.get(0)
+                })?;
+            if base_rows != session.base_total_rows {
+                return Err(CsvError::InvalidQuery {
+                    detail: "query modified the source table".into(),
+                });
+            }
 
-        Ok((raw_count.min(sql::MAX_RESULT_ROWS), truncated))
-    })?;
+            let raw_columns = view::raw_columns(conn, RESULT_TABLE)?;
+            let src_row_id_col = view::source_row_id_col(&raw_columns);
+            let columns: Vec<String> = raw_columns
+                .into_iter()
+                .filter(|c| !view::is_internal(c))
+                .collect();
+            let numeric_columns = kind::numeric_columns(conn, RESULT_TABLE, &columns)?;
+            let total_rows = raw_count.min(sql::MAX_RESULT_ROWS);
+            Ok((
+                total_rows,
+                truncated,
+                src_row_id_col,
+                columns,
+                numeric_columns,
+            ))
+        })?;
 
-    let raw_result_cols = view::raw_columns(&conn, RESULT_TABLE)?;
-    let src_row_id_col = view::source_row_id_col(&raw_result_cols);
     let has_source_row_id = src_row_id_col.is_some();
-    let columns: Vec<String> = raw_result_cols
-        .into_iter()
-        .filter(|c| !view::is_internal(c))
-        .collect();
-
     // `conn` stays locked until the new view is recorded: another command
     // that got the connection in between would still read the previous one.
     let generation = session.bump_generation();
@@ -452,6 +439,7 @@ pub(crate) fn apply(session: &TabSession, req: &QueryRequest) -> Result<QueryOut
     Ok(QueryOutcome {
         generation,
         columns,
+        numeric_columns,
         total_rows,
         truncated,
         has_source_row_id,
@@ -549,6 +537,8 @@ pub(crate) fn clear(session: &TabSession) -> Result<QueryOutcome, CsvError> {
     Ok(QueryOutcome {
         generation,
         columns: session.base_columns.clone(),
+        // The window has those of the file from loading it.
+        numeric_columns: vec![],
         total_rows: session.base_total_rows,
         truncated: false,
         has_source_row_id: true,
@@ -871,14 +861,13 @@ mod tests {
         let ordinal = view::ordinal_col(&table);
 
         let conn = session.conn.lock().unwrap();
-        let response =
-            crate::commands::search::search_in(&conn, &table, ordinal, "Sapporo").unwrap();
-        assert!(!response.hits.is_empty());
+        let hits = crate::commands::search::search_in(&conn, &table, ordinal, "Sapporo").unwrap();
+        assert!(!hits.is_empty());
         // Every hit row index must be valid within the *filtered* view.
         let view_row_count: usize = conn
             .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
             .unwrap();
-        for hit in &response.hits {
+        for hit in &hits {
             assert!(hit.row < view_row_count);
         }
     }

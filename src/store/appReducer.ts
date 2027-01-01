@@ -114,19 +114,30 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     }
 
     case "SEARCH_UPDATE": {
-      const { tabId, query, hits, truncated } = action.payload;
+      const { tabId, query, hits, truncated, generation, error = null } = action.payload;
       return {
         ...state,
         tabs: state.tabs.map((t): CsvTab =>
-          t.id === tabId
+          t.id === tabId && (generation ?? t.generation) === t.generation
             ? {
                 ...t,
                 searchQuery: query,
                 searchHits: hits,
                 searchHitIndex: 0,
                 searchTruncated: truncated,
+                searchError: error,
               }
             : t,
+        ),
+      };
+    }
+
+    case "SEARCH_OPTIONS_SET": {
+      const { tabId, options } = action.payload;
+      return {
+        ...state,
+        tabs: state.tabs.map((t): CsvTab =>
+          t.id === tabId ? { ...t, searchOptions: options } : t,
         ),
       };
     }
@@ -267,6 +278,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 searchQuery: "",
                 searchHitIndex: 0,
                 searchTruncated: false,
+                searchError: null,
               }
             : t,
         ),
@@ -303,6 +315,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 searchQuery: "",
                 searchHitIndex: 0,
                 searchTruncated: false,
+                searchError: null,
                 sort: [],
               }
             : t,
@@ -399,6 +412,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 searchQuery: "",
                 searchHitIndex: 0,
                 searchTruncated: false,
+                searchError: null,
                 sort: keepView ? t.sort : [],
                 appliedQueries: keepView ? t.appliedQueries : [],
                 scrollOffset: keepView ? t.scrollOffset : 0,

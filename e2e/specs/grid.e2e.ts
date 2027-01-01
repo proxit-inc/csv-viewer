@@ -34,6 +34,33 @@ describe("grid", () => {
     await app.eventually(() => sortDirection("amount"), "none");
   });
 
+  it("G12 sorts dates by day, and aligns number columns to the right", async () => {
+    await app.openFile(app.fixture("dates.csv"));
+    const isRight = async (name: string) => {
+      const column = await app.headerCell(name).getAttribute("col-id");
+      const align = (
+        await $(`[row-index="0"] .ag-cell[col-id="${column}"]`).getCSSProperty("text-align")
+      ).value;
+      return align === "right" || align === "end";
+    };
+    expect(await isRight("amount")).toBe(true);
+    expect(await isRight("id")).toBe(true);
+    expect(await isRight("date")).toBe(false);
+    expect(await isRight("note")).toBe(false);
+
+    await app.sortBy("date");
+    await app.expectColumn(1, ["2026/1/2", "2026/1/10", "2026/10/1"]);
+    await app.expectColumn("#", ["2", "4", "1", "3"]); // the one without a date last
+    await app.sortBy("date");
+    await app.expectColumn("#", ["1", "4", "2", "3"]);
+
+    // Without the "abc" the notes are numbers, too.
+    await app.openWhere();
+    await app.applyWhere("note <> 'abc'");
+    await app.expectResultBar("4 rows → filtered (3 rows)");
+    await app.eventually(() => isRight("note"), true);
+  });
+
   it("G09 loads the font of the sort arrow under the app's CSP", async () => {
     await app.openFile(app.fixture("items.csv"));
     await app.sortBy("amount");

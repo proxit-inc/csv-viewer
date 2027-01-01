@@ -15,6 +15,7 @@ describe("useQuery", () => {
     const outcome: QueryOutcome = {
       generation: 1,
       columns: ["a"],
+      numericColumns: [],
       totalRows: 5,
       truncated: false,
       hasSourceRowId: true,
@@ -111,6 +112,7 @@ describe("useQuery", () => {
     const outcome: QueryOutcome = {
       generation: 1,
       columns: ["a"],
+      numericColumns: [],
       totalRows: 5,
       truncated: false,
       hasSourceRowId: true,
@@ -136,6 +138,7 @@ describe("useQuery", () => {
     const outcome: QueryOutcome = {
       generation: 1,
       columns: ["city", "n"],
+      numericColumns: [],
       totalRows: 3,
       truncated: false,
       hasSourceRowId: false,
@@ -251,6 +254,7 @@ describe("useQuery", () => {
     const outcome: QueryOutcome = {
       generation: 2,
       columns: ["a", "b"],
+      numericColumns: [],
       totalRows: 100,
       truncated: false,
       hasSourceRowId: true,

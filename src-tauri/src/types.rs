@@ -17,6 +17,8 @@ pub struct FileMetadata {
     pub encoding_confident: bool,
     pub delimiter: String,
     pub headers: Vec<String>,
+    /// Positions of the headers whose columns hold only numbers.
+    pub numeric_columns: Vec<usize>,
     /// Rows DuckDB could not fit into the table (e.g. too many or too few
     /// columns). They are missing from the grid, so the user must be told.
     pub skipped_rows: usize,
@@ -119,6 +121,28 @@ pub struct SearchResponse {
     pub hits: Vec<SearchHit>,
     pub total_count: usize,
     pub truncated: bool,
+    /// The view that was searched; the hits mean nothing in another one.
+    pub generation: u64,
+}
+
+impl SearchResponse {
+    pub fn new(mut hits: Vec<SearchHit>, max_hits: usize, generation: u64) -> Self {
+        let truncated = hits.len() > max_hits;
+        hits.truncate(max_hits);
+        SearchResponse {
+            total_count: hits.len(),
+            hits,
+            truncated,
+            generation,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+pub struct SearchOptions {
+    pub regex: bool,
+    /// Full-width and half-width, hiragana and katakana are the same.
+    pub loose: bool,
 }
 
 /// The selected cells, as half-open ranges in the view of `generation`.
@@ -279,6 +303,7 @@ pub struct SortSpec {
 pub struct QueryOutcome {
     pub generation: u64,
     pub columns: Vec<String>,
+    pub numeric_columns: Vec<usize>,
     pub total_rows: usize,
     pub truncated: bool,
     pub has_source_row_id: bool,
@@ -342,6 +367,9 @@ pub enum CsvError {
     TextAsNumber,
     #[error("Query timed out after {ms} ms")]
     QueryTimeout { ms: u64 },
+
+    #[error("Invalid regular expression: {detail}")]
+    InvalidRegex { detail: String },
 
     #[error("Can't copy: the rows changed while copying — select the cells again")]
     CopyViewChanged,

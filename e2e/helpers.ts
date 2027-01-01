@@ -161,6 +161,20 @@ export async function applySql(sql: string) {
   await apply();
 }
 
+/**
+ * What ⌘V does to the focused input, without the user's clipboard: the page
+ * gets the event, and the text goes in unless the page took care of it.
+ */
+export const paste = (text: string) =>
+  browser.execute((t) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", t);
+    const event = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+    if (document.activeElement!.dispatchEvent(event)) {
+      document.execCommand("insertText", false, t);
+    }
+  }, text);
+
 /** Captures clipboard writes so a run never clobbers the user's clipboard. */
 export const captureClipboard = () =>
   browser.execute(() => {

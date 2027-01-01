@@ -279,6 +279,7 @@ export default function App() {
       <DataGrid
         key={`${activeTab.id}:${activeTab.generation}`}
         columns={columns}
+        numericColumns={(activeTab.resultView ?? activeTab.metadata).numericColumns}
         showInvisibles={showInvisibles}
         layout={layout}
         onLayoutChange={(next) => setLayout(activeTab, columns, next)}

@@ -13,6 +13,7 @@ interface Fields {
   textInDoubleQuotes: { name: string };
   textAsNumber: object;
   queryTimeout: { ms: number };
+  invalidRegex: { detail: string };
   copyViewChanged: object;
   copyTooManyCells: { cells: number; max: number };
   exportViewChanged: object;

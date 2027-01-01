@@ -42,7 +42,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Data check** — after a file opens, a notice names the columns whose values Excel could change (leading zeros, numbers over 15 digits, values that look like dates or formulas), quotes that aren't closed, and unreadable characters, and takes you to them
 - **Go to a row or column** — `⌘L` takes you to a row by its number in the file, filtered or sorted rows included, and to a column by part of its name; `⌘` with an arrow key goes to the first or last row or column
-- **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid
+- **Full-text search** — `⌘F` opens an inline search bar with result count, keyboard navigation, and matching cells highlighted directly in the grid; optionally by a regular expression, or whatever the width and the kind of kana
 - **Filter with SQL `WHERE`** — type a predicate like `amount::DOUBLE > 1000 AND city LIKE '%Tokyo%'` to narrow the grid to matching rows, with a live preview as you type
 - **Filter without SQL** — right-click a cell to keep or exclude the rows with its value, or a column header to pick from its values, listed with how many rows have each
 - **Query with SQL** — run any `SELECT` against the loaded file (`SELECT city, count(*) AS n FROM csv_data GROUP BY city`) in a built-in editor with column autocomplete
@@ -51,7 +51,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **Row details** — `⌘I` opens a pane with the selected row's values one under the other, in full: long text wraps, line breaks are kept, and JSON is indented
 - **Copy cells** — select cells by dragging, whole rows from the row numbers, or a column by right-clicking its header, then `⌘C`; right-click to copy with headers or as a Markdown table
 - **Export** — save what the grid shows to a new CSV or TSV file, as UTF-8, UTF-8 with BOM (for Excel) or Shift_JIS, in one file or several
-- **Sortable columns** — click a header to sort; numeric columns sort numerically, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
+- **Sortable columns** — click a header to sort; numbers sort by size and dates (`2026/1/2`, `2026-01-02`, `2026年1月2日`) by day, not alphabetically; the toolbar's **Sort** button clears the sort and restores the previous order
 - **Column resizing** — drag headers to resize, double-click to auto-fit
 - **English and Japanese** — follows the language of macOS; change it in **View → Language**
 - **Offline & private** — no network calls, no telemetry, no cloud; queries are read-only and cannot modify your CSV or reach any other file; an export always goes to a new file
@@ -90,6 +90,11 @@ At the bottom you can choose the encoding for files whose own can't be told for 
 ### Text — find
 
 Type a term; every matching cell is highlighted in the grid and the counter shows `3 / 128`. `Enter` / `Shift+Enter` step through hits. Searches stop after 10,000 hits, marked with a trailing `+` (`3 / 10000+`).
+
+Two buttons on the right change how it searches, and work together:
+
+- **Regex** — by a regular expression, such as `^\d{3}-\d{4}$` for a whole cell, or `(?i)abc` for any case
+- **Kana & width** — full-width and half-width characters are the same, and so are hiragana and katakana: `ｱｲｳ` finds `アイウ` and `あいう`, `ABC` finds `ＡＢＣ`
 
 ![Searching for a word and stepping through the highlighted cells with Enter](docs/assets/search.gif)
 
