@@ -3,6 +3,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
+use crate::commands::tabs::OpenTabs;
 use crate::language::Language;
 
 const MAX_RECENT_FILES: usize = 10;
@@ -19,6 +20,9 @@ pub struct Settings {
     pub default_encoding: Option<String>,
     /// Follows the system when missing.
     pub language: Option<Language>,
+    pub open_tabs: OpenTabs,
+    /// Don't open the last tabs again.
+    pub start_empty: bool,
 }
 
 impl Settings {

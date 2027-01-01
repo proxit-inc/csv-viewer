@@ -11,6 +11,7 @@ in English, whatever the language of the Mac.
 | Open by drag and drop, extension filter           | F04         |
 | Recent files, one that is gone                    | F14         |
 | Open from Finder, switch to a file already open   | F15         |
+| Restart: same window, same tabs, a file gone      | A01 A02     |
 | File info, status bar, cells                      | F05         |
 | Delimiter detection: comma, tab, semicolon        | F05 F06     |
 | Encoding detection: UTF-8, Shift_JIS, EUC-JP      | F05 F07 F16 |
@@ -108,4 +109,6 @@ is the app.
   sources (`⌘W`, `Ctrl+Space`) would not show up.
 - Closing the export dialog with `Esc` is WebKit's own handling of a key press.
 - `E01`–`E03` fake the failing backend response.
-- `⌘Q` is macOS's own menu item and is not covered.
+- `⌘Q` is macOS's own menu item and is not covered. `A01` quits by
+  closing the window.
+- The File > Reopen Tabs at Launch menu item; unit tests cover the setting.

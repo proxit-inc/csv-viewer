@@ -65,6 +65,8 @@ export const en = {
   errors: {
     title: "An error occurred",
     open: (reason: string) => `Failed to open file: ${reason}`,
+    filesGone: (names: string[]) =>
+      `Not opened again, because the file is gone: ${names.join(", ")}`,
     reload: (reason: string) => `Failed to reload file: ${reason}`,
     applyAgain: (reason: string) =>
       `The file was reloaded, but the filter, the sort or the query could not be applied again: ${reason}`,
