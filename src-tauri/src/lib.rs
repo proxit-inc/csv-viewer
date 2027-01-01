@@ -8,9 +8,11 @@ mod state;
 mod types;
 
 use tauri::Manager;
+use tauri_plugin_window_state::StateFlags;
 
 use commands::export::ExportCancel;
 use commands::open::PendingFiles;
+use commands::tabs::TabsToReopen;
 use settings::SettingsStore;
 use state::DuckDBState;
 
@@ -33,6 +35,11 @@ pub fn run() {
         .manage(PendingFiles::default())
         .manage(ExportCancel::default())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             commands::file::open_csv_file,
             commands::file::close_tab,
@@ -40,6 +47,8 @@ pub fn run() {
             commands::open::get_recent_files,
             commands::open::get_default_encoding,
             commands::open::set_default_encoding,
+            commands::tabs::take_last_tabs,
+            commands::tabs::set_open_tabs,
             language::get_language,
             language::set_language,
             commands::data::get_csv_data_range,
@@ -55,7 +64,9 @@ pub fn run() {
         ])
         .setup(|app| {
             let settings = app.path().app_config_dir()?.join("settings.json");
-            app.manage(SettingsStore::load(settings));
+            let settings = SettingsStore::load(settings);
+            app.manage(TabsToReopen::new(&settings));
+            app.manage(settings);
             menu::refresh(app.handle());
 
             // WebKit stops rendering (and so scrolling) in a covered window, which

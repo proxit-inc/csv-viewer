@@ -1,7 +1,6 @@
 import path from "node:path";
+import { appBinary, forgetLastRun } from "./app";
 import { setLanguage } from "./language";
-
-const root = path.resolve(import.meta.dirname, "..");
 
 // Drives the real compiled app (native window + Rust/DuckDB backend) through
 // the WebDriver server that the `e2e` cargo feature embeds in it.
@@ -16,7 +15,7 @@ export const config: WebdriverIO.Config = {
     {
       browserName: "tauri",
       "tauri:options": {
-        application: path.join(root, "src-tauri/target/debug/csv-viewer"),
+        application: appBinary,
       },
     } as WebdriverIO.Capabilities,
   ],
@@ -27,6 +26,7 @@ export const config: WebdriverIO.Config = {
   framework: "mocha",
   reporters: ["spec"],
   mochaOpts: { ui: "bdd", timeout: 60_000 },
+  onPrepare: forgetLastRun,
   // The app starts in the system's language, and the specs look for English.
   before: () => setLanguage("en"),
 };

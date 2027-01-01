@@ -27,6 +27,7 @@ import { ReadOptionsDialog } from "./components/ReadOptionsDialog";
 import { DiagnosisNotice } from "./components/DiagnosisNotice";
 import { useFileOpen } from "./hooks/useFileOpen";
 import { useMenuReload } from "./hooks/useMenuReload";
+import { useLastTabs } from "./hooks/useLastTabs";
 import { useOpenRequests } from "./hooks/useOpenRequests";
 import { useQuery } from "./hooks/useQuery";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
@@ -156,7 +157,8 @@ export default function App() {
     openFileRef.current = openFile;
   }, [openFile]);
 
-  useOpenRequests((path) => openFile(uuid(), path));
+  const { reopenTabs } = useLastTabs(state, dispatch, openFile);
+  useOpenRequests((path) => openFile(uuid(), path), reopenTabs);
 
   useEffect(() => {
     const CSV_EXTS = ["csv", "tsv", "txt"];

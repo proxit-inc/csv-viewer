@@ -100,6 +100,8 @@ export const ja: Text = {
   errors: {
     title: "エラーが発生しました",
     open: (reason) => `ファイルを開けませんでした：${reason}`,
+    filesGone: (names) =>
+      `前回開いていた次のファイルは、見つからないため開いていません：${names.join("、")}`,
     reload: (reason) => `ファイルを読み込み直せませんでした：${reason}`,
     applyAgain: (reason) =>
       `ファイルを読み込み直しましたが、絞り込み・並べ替え・SQL をもう一度適用できませんでした：${reason}`,
