@@ -212,9 +212,10 @@ pub(crate) fn build_inner_sql(
                 _ => (format!("\"{ordinal_q}\""), String::new()),
             };
 
+            // On lines of its own, so that a `--` comment at its end stops there.
             let mut sql = format!(
                 "SELECT * EXCLUDE ({exclude}){src_select}{unsorted_select} \
-                 FROM {table} WHERE ({predicate})"
+                 FROM {table} WHERE (\n{predicate}\n)"
             );
 
             if sort.is_empty() {
@@ -729,6 +730,20 @@ mod tests {
         assert!(!message.contains("__row_id"));
         assert!(!message.contains("csv_result"));
         assert!(!message.contains("LINE 1"));
+    }
+
+    #[test]
+    fn a_query_can_end_with_a_comment() {
+        // 9, 100, 10, 50
+        let session = numbers_session();
+        for request in [
+            sorted_where_req("n::INT < 60 -- small ones", "n", false),
+            sql_req("SELECT n FROM csv_data WHERE n::INT < 60 ORDER BY n::INT -- small ones"),
+        ] {
+            assert_eq!(preview(&session, &request, 1).unwrap().rows.len(), 3);
+            apply(&session, &request).unwrap();
+            assert_eq!(first_column(&session, 3), ["9", "10", "50"]);
+        }
     }
 
     #[test]

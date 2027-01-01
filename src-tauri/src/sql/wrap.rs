@@ -18,7 +18,9 @@ fn wrap_select_impl(user_sql: &str, limit: usize) -> String {
     // and a non-VARCHAR result (e.g. `count(*)` is BIGINT) would otherwise
     // read back as an empty string — verified against duckdb-rs's `impl
     // FromSql for String`, which does not stringify other DuckDB types.
-    format!("SELECT COLUMNS(*)::VARCHAR FROM ({user_sql}) LIMIT {limit}")
+    //
+    // On lines of its own, so that a `--` comment at its end stops there.
+    format!("SELECT COLUMNS(*)::VARCHAR FROM (\n{user_sql}\n) LIMIT {limit}")
 }
 
 /// Builds the `SELECT * FROM (<user_sql>) LIMIT <limit>` wrapper without
@@ -34,10 +36,8 @@ pub(super) fn wrap_select_unchecked(user_sql: &str, limit: usize) -> String {
 
 /// `SELECT * FROM (<user_sql>) LIMIT <limit>`, validated as a single
 /// statement before being returned. `limit` here is not itself a security
-/// boundary (a trailing `--` in `user_sql` can comment out the `)  LIMIT`
-/// that follows it) — it exists to cap preview result sizes. The real
-/// row-count ceiling for a committed view lives in `wrap_ctas`'s `LIMIT`,
-/// which sits outside the user's string and can't be commented out.
+/// boundary — it exists to cap preview result sizes. The real row-count
+/// ceiling for a committed view lives in `wrap_ctas`'s `LIMIT`.
 pub(crate) fn wrap_select(user_sql: &str, limit: usize) -> Result<String, CsvError> {
     let sql = wrap_select_impl(user_sql, limit);
     assert_single_statement(&sql)?;
@@ -57,7 +57,7 @@ pub(crate) fn wrap_ctas(inner_sql: &str) -> Result<String, CsvError> {
         "CREATE OR REPLACE TABLE {RESULT_TABLE} AS \
          SELECT (row_number() OVER () - 1) AS \"{view_row_id}\", \
          COLUMNS(lambda c: c != '{VIEW_ROW_ID}') \
-         FROM ({inner_sql}) LIMIT {limit}",
+         FROM (\n{inner_sql}\n) LIMIT {limit}",
         view_row_id = quote_ident(VIEW_ROW_ID),
         limit = MAX_RESULT_ROWS + 1
     );
@@ -73,7 +73,7 @@ mod tests {
     fn wrap_select_accepts_a_single_statement() {
         let wrapped = wrap_select("SELECT * FROM csv_data", 100).unwrap();
         assert!(wrapped
-            .starts_with("SELECT COLUMNS(*)::VARCHAR FROM (SELECT * FROM csv_data) LIMIT 100"));
+            .starts_with("SELECT COLUMNS(*)::VARCHAR FROM (\nSELECT * FROM csv_data\n) LIMIT 100"));
     }
 
     #[test]
