@@ -13,6 +13,7 @@ in English, whatever the language of the Mac.
 | Open from Finder, switch to a file already open   | F15         |
 | Restart: same window, same tabs, a file gone      | A01 A02 A03 |
 | File info, status bar, cells                      | F05         |
+| Path, Show in Finder, Copy path, a file gone      | F19         |
 | Delimiter detection: comma, tab, semicolon        | F05 F06     |
 | Encoding detection: UTF-8, Shift_JIS, EUC-JP      | F05 F07 F16 |
 | Uncertain encoding notice, reopen as, dismiss     | F08         |
@@ -100,6 +101,7 @@ is the app.
   check the rest, build the app (`pnpm tauri build --bundles app`) and run
   `open -a <path to the .app> file.csv` twice: with the app closed, and with it
   running and minimized. The file should open in front both times.
+- Finder itself: `F19` checks which file it is asked to show.
 - The File > Open Recent menu, which shares its list with the start screen.
 - The clipboard: writes are captured in the page, so a run leaves the user's
   clipboard alone. `C07` has LibreOffice read the copied text and compares the

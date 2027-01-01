@@ -36,6 +36,7 @@ Newer versions of Excel can turn off some of these conversions. See what Microso
 - **Picks up where you left off** — the window comes back in its last size and place with the files you had open; turn the files off in **File → Reopen Tabs at Launch**
 - **Auto-detection** — delimiter (`,` / `\t` / `;`) and encoding (UTF-8, Shift_JIS of Windows and of the Mac, EUC-JP) detected automatically; if the encoding is uncertain, a notice lets you reopen the file with the right one
 - **Reading options** — set the encoding, the delimiter (any character), whether there is a header, and the line to start at, for files with title lines above the table
+- **Where the file is** — its folder is shown above the table: click it for Finder, or right-click a tab to copy the path
 - **Reload** — `⌘R` reads the file again after another app has changed it, and applies the same filter, sort or query to the new rows
 - **No silent data loss** — rows that don't fit the columns can't be shown, so a notice tells you how many there are and the line numbers of the first few
 - **Data check** — after a file opens, a notice names the columns whose values Excel could change (leading zeros, numbers over 15 digits, values that look like dates or formulas), quotes that aren't closed, and unreadable characters, and takes you to them

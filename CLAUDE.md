@@ -96,6 +96,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `preview_query(tab_id, request, request_id)` | Same query, run read-only (`SELECT … LIMIT 100` inside a rolled-back transaction) for the live preview panel → return `QueryPreview` |
 | `clear_query(tab_id)` | Drop `csv_result`, revert the view to `csv_data`, bump `generation` |
 | `take_pending_files()` | Hand over the files the OS or the Open Recent menu asked to open. The backend emits `open-files` when there are any; the frontend also asks once on start, because a double-click in Finder that starts the app arrives before the page can listen |
+| `show_in_finder(path)` | Open the file's folder in Finder with the file selected (`open -R`) |
 | `get_default_encoding()` / `set_default_encoding(encoding)` | The encoding for files whose detection is in doubt, kept in `settings.json` |
 | `get_language()` / `set_language(language)` | `"en"` or `"ja"`: the one in `settings.json`, otherwise the first of the macOS languages that the app has. The backend emits `language-changed` |
 | `get_recent_files()` | Paths of the last 10 opened files. The backend emits `recent-files` when the list changes |
@@ -147,7 +148,7 @@ src/
 │   ├── LoadingState.tsx           # shown while a tab's file loads
 │   ├── ErrorBoundary.tsx          # catches render errors
 │   └── StatusBar.tsx
-├── hooks/{useFileOpen,useLastTabs,useMenuReload,useOpenRequests,useRecentFiles,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
+├── hooks/{useFileOpen,useLastTabs,useMenuEvent,useOpenRequests,useRecentFiles,useSearch,useQuery,useKeyboardShortcuts,useDebounce}.ts
 ├── store/appReducer.ts
 ├── i18n/{index,en,ja,backendError}.ts  # texts of the window, useText(), errorText()
 └── types/index.ts

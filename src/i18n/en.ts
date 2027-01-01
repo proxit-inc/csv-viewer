@@ -54,6 +54,8 @@ export const en = {
     close: "Close tab",
     open: "Open new file",
     connectionError: "Connection error",
+    showInFinder: "Show in Finder",
+    copyPath: "Copy path",
   },
 
   emptyState: {
@@ -67,6 +69,7 @@ export const en = {
     open: (reason: string) => `Failed to open file: ${reason}`,
     filesGone: (names: string[]) =>
       `Not opened again, because the file is gone: ${names.join(", ")}`,
+    showInFinder: (reason: string) => `Can't show the file in Finder: ${reason}`,
     reload: (reason: string) => `Failed to reload file: ${reason}`,
     applyAgain: (reason: string) =>
       `The file was reloaded, but the filter, the sort or the query could not be applied again: ${reason}`,

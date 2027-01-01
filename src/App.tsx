@@ -26,12 +26,12 @@ import { EncodingNotice } from "./components/EncodingNotice";
 import { ReadOptionsDialog } from "./components/ReadOptionsDialog";
 import { DiagnosisNotice } from "./components/DiagnosisNotice";
 import { useFileOpen } from "./hooks/useFileOpen";
-import { useMenuReload } from "./hooks/useMenuReload";
+import { useMenuEvent } from "./hooks/useMenuEvent";
 import { useLastTabs } from "./hooks/useLastTabs";
 import { useOpenRequests } from "./hooks/useOpenRequests";
 import { useQuery } from "./hooks/useQuery";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
-import { useText } from "./i18n";
+import { errorText, useText } from "./i18n";
 
 export default function App() {
   const t = useText();
@@ -115,7 +115,14 @@ export default function App() {
     if (!activeTab?.metadata || activeTab.queryStatus.state === "running") return;
     openFile(activeTab.id, activeTab.filePath, activeTab.readOptions, { keepView: true });
   };
-  useMenuReload(handleReloadFile);
+  useMenuEvent("reload-file", handleReloadFile);
+
+  const handleShowInFinder = (path: string) => {
+    invoke("show_in_finder", { path }).catch((err) =>
+      dispatch({ type: "SET_ERROR", payload: t.errors.showInFinder(errorText(err)) }),
+    );
+  };
+  useMenuEvent("show-in-finder", () => activeTab && handleShowInFinder(activeTab.filePath));
 
   // A cell of the unfiltered file to show, until the grid has done so.
   const [goTo, setGoTo] = useState<{ tabId: string; row: number; column: number } | null>(null);
@@ -269,19 +276,23 @@ export default function App() {
         tabs={state.tabs.map((t) => ({
           id: t.id,
           filename: t.filename,
+          filePath: t.filePath,
           errorMessage: t.connectionError,
         }))}
         activeTabId={state.activeTabId}
         onSwitch={(id) => dispatch({ type: "TAB_SWITCH", payload: { tabId: id } })}
         onClose={handleCloseTab}
         onAdd={() => openFile(uuid())}
+        onShowInFinder={handleShowInFinder}
       />
 
       {activeTab?.metadata && (
         <FileInfoBar
           metadata={activeTab.metadata}
+          filePath={activeTab.filePath}
           readOptions={activeTab.readOptions}
           onReadOptions={() => setOptionsTabId(activeTab.id)}
+          onShowInFinder={() => handleShowInFinder(activeTab.filePath)}
         />
       )}
 

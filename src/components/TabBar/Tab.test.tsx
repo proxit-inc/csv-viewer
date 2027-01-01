@@ -6,7 +6,17 @@ afterEach(cleanup);
 
 describe("Tab", () => {
   it("does not show the error icon when errorMessage is not set", () => {
-    render(<Tab id="a" filename="a.csv" isActive={false} onSwitch={vi.fn()} onClose={vi.fn()} />);
+    render(
+      <Tab
+        id="a"
+        filename="a.csv"
+        filePath="/a.csv"
+        isActive={false}
+        onSwitch={vi.fn()}
+        onClose={vi.fn()}
+        onContextMenu={vi.fn()}
+      />,
+    );
     expect(screen.queryByRole("img", { name: "Connection error" })).not.toBeInTheDocument();
   });
 
@@ -15,10 +25,12 @@ describe("Tab", () => {
       <Tab
         id="a"
         filename="a.csv"
+        filePath="/a.csv"
         isActive={false}
         errorMessage="DuckDB error: connection lost"
         onSwitch={vi.fn()}
         onClose={vi.fn()}
+        onContextMenu={vi.fn()}
       />,
     );
     const icon = screen.getByRole("img", { name: "Connection error" });

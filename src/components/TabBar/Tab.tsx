@@ -4,17 +4,29 @@ import { useText } from "../../i18n";
 interface TabProps {
   id: string;
   filename: string;
+  filePath: string;
   isActive: boolean;
   errorMessage?: string | null;
   onSwitch: () => void;
   onClose: () => void;
+  onContextMenu: (e: React.MouseEvent) => void;
 }
 
-export function Tab({ filename, isActive, errorMessage, onSwitch, onClose }: TabProps) {
+export function Tab({
+  filename,
+  filePath,
+  isActive,
+  errorMessage,
+  onSwitch,
+  onClose,
+  onContextMenu,
+}: TabProps) {
   const t = useText().tabs;
   return (
     <div
       onClick={onSwitch}
+      onContextMenu={onContextMenu}
+      title={filePath}
       className="group relative flex items-center gap-1 px-3 cursor-pointer select-none shrink-0"
       style={{
         height: isActive ? "var(--h-tab)" : "calc(var(--h-tab) - 2px)",
