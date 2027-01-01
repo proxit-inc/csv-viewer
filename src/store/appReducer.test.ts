@@ -23,6 +23,8 @@ function makeTab(id: string, overrides: Partial<CsvTab> = {}): CsvTab {
     searchHits: [],
     searchHitIndex: 0,
     searchTruncated: false,
+    searchError: null,
+    searchOptions: { regex: false, loose: false },
     isSearchOpen: false,
     generation: 0,
     searchMode: "text",
@@ -180,6 +182,20 @@ describe("appReducer", () => {
 
     const closed = appReducer(opened, { type: "SEARCH_CLOSE", payload: { tabId: "a" } });
     expect(closed.tabs.find((t) => t.id === "a")!.isSearchOpen).toBe(false);
+  });
+
+  it("SEARCH_UPDATE ignores hits of a view that is gone", () => {
+    const tabs = [makeTab("a", { generation: 2 })];
+    const update = (generation: number) =>
+      appReducer(
+        { tabs, activeTabId: "a", errorMessage: null },
+        {
+          type: "SEARCH_UPDATE",
+          payload: { tabId: "a", query: "foo", hits: [], truncated: false, generation },
+        },
+      ).tabs[0].searchQuery;
+    expect(update(1)).toBe("");
+    expect(update(2)).toBe("foo");
   });
 
   it("SEARCH_UPDATE sets query/hits/truncated and resets searchHitIndex to 0", () => {

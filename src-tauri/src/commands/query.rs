@@ -871,14 +871,13 @@ mod tests {
         let ordinal = view::ordinal_col(&table);
 
         let conn = session.conn.lock().unwrap();
-        let response =
-            crate::commands::search::search_in(&conn, &table, ordinal, "Sapporo").unwrap();
-        assert!(!response.hits.is_empty());
+        let hits = crate::commands::search::search_in(&conn, &table, ordinal, "Sapporo").unwrap();
+        assert!(!hits.is_empty());
         // Every hit row index must be valid within the *filtered* view.
         let view_row_count: usize = conn
             .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
             .unwrap();
-        for hit in &response.hits {
+        for hit in &hits {
             assert!(hit.row < view_row_count);
         }
     }

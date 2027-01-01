@@ -90,7 +90,7 @@ Each tab owns an independent DuckDB in-memory connection plus its current view s
 | `copy_cells(tab_id, request)` | Build the selected cells of the current view as clipboard text (TSV with or without headers, or a Markdown table; capped at 1,000,000 cells). Unlike paging, a stale `generation` is an error, because row and column numbers mean something else in another view |
 | `export_csv(tab_id, request, on_progress)` | Write the current view to a new CSV/TSV file in the requested encoding, quoting, line ending, column range and rows per file, reporting progress over a channel. Reads 10,000 rows at a time so that the connection stays free, writes to temporary files and renames them at the end. Refuses a file that is open in a tab. Characters Shift_JIS doesn't have are reported (`unmappable`) and nothing is written, unless `replaceUnmappable` is set |
 | `cancel_export()` | Stop the running export; there is only ever one, as its dialog is modal |
-| `search_csv(tab_id, query)` | Text search over the current view (capped at 10,000 hits) → return `SearchResponse` |
+| `search_csv(tab_id, query, options)` | Text search over the current view (capped at 10,000 hits) → return `SearchResponse`, with the `generation` it searched. A plain search is one `LIKE` statement, 6 times faster than `regex` and `loose` (full/half width and kana are the same), which compare the cells in Rust (`search_scan.rs`), 10,000 rows at a time so that the connection stays free, and end when the tab gets a newer search |
 | `count_values(tab_id, column)` | The 200 most frequent values of a column in the current view, with row counts and the number of different values (5 s timeout). Empty and NULL count as one value, `""` |
 | `column_stats(tab_id, column)` | Rows, empty cells, different values, smallest, largest and the 10 most frequent values of a column in the current view; sum and average when all its values are numbers (5 s timeout) |
 | `selection_stats(tab_id, request)` | Cells, cells with a value, numbers and their sum in the selected range, for the status bar. A stale `generation` is an error, as for `copy_cells` |
@@ -179,7 +179,7 @@ src-tauri/src/
 ├── state.rs         # DuckDBState → per-tab TabSession (conn, ResultView, generation)
 ├── types.rs         # FileMetadata, DataRange, QueryRequest/Outcome, CsvError, etc.
 ├── commands/
-│   ├── {mod,file,data,copy,diagnose,export,search,stats,values}.rs
+│   ├── {mod,file,data,copy,diagnose,export,search,search_scan,stats,values}.rs
 │   ├── open.rs      # files opened from Finder/Dock, recent files
 │   ├── tabs.rs      # tabs of the last run
 │   ├── query.rs     # apply_query / preview_query / clear_query + timeout watchdog

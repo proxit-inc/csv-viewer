@@ -13,6 +13,9 @@ export interface CsvTab {
   searchHits: SearchHit[];
   searchHitIndex: number;
   searchTruncated: boolean;
+  /// What is wrong with the regular expression.
+  searchError: string | null;
+  searchOptions: SearchOptions;
   /// Per tab, so switching tabs never opens or closes another tab's bar.
   isSearchOpen: boolean;
   /// Bumped by the backend on every apply_query/clear_query; 0 means the
@@ -255,10 +258,17 @@ export interface SearchHit {
   column: number;
 }
 
+export interface SearchOptions {
+  regex: boolean;
+  /// Full-width and half-width, hiragana and katakana are the same.
+  loose: boolean;
+}
+
 export interface SearchResponse {
   hits: SearchHit[];
   totalCount: number;
   truncated: boolean;
+  generation: number;
 }
 
 export interface AppState {
@@ -286,8 +296,17 @@ export type AppAction =
   | { type: "SEARCH_CLOSE"; payload: { tabId: string } }
   | {
       type: "SEARCH_UPDATE";
-      payload: { tabId: string; query: string; hits: SearchHit[]; truncated: boolean };
+      payload: {
+        tabId: string;
+        query: string;
+        hits: SearchHit[];
+        truncated: boolean;
+        /// Of the view that was searched: ignored when the tab has another.
+        generation?: number;
+        error?: string;
+      };
     }
+  | { type: "SEARCH_OPTIONS_SET"; payload: { tabId: string; options: SearchOptions } }
   | { type: "SEARCH_NAVIGATE"; payload: { tabId: string; index: number } }
   | { type: "SEARCH_MODE_SET"; payload: { tabId: string; mode: QueryMode } }
   | {

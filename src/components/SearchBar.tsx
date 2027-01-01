@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Search, X, ChevronUp, ChevronDown } from "lucide-react";
-import type { AppAction, CsvTab, QueryMode } from "../types";
+import type { AppAction, CsvTab, QueryMode, SearchOptions } from "../types";
 import { useSearch } from "../hooks/useSearch";
 import { useQuery } from "../hooks/useQuery";
 import { useDebounce } from "../hooks/useDebounce";
@@ -19,6 +19,10 @@ interface SearchBarProps {
 }
 
 const MODES: QueryMode[] = ["text", "where", "sql"];
+const OPTIONS = [
+  { key: "regex", title: "regexTitle" },
+  { key: "loose", title: "looseTitle" },
+] as const;
 
 // macOS/WebKit auto-substitutes straight quotes for their typographic
 // ("smart") counterparts as the user types in a plain <input> (and pasted
@@ -43,6 +47,8 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
     searchHits: hits,
     searchHitIndex: currentIndex,
     searchTruncated: truncated,
+    searchError,
+    searchOptions,
     queryDrafts,
     queryStatus,
     preview,
@@ -53,7 +59,7 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
   } = tab;
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const { search } = useSearch(dispatch);
+  const { search, cancel, isRunning } = useSearch(dispatch);
   const { applyQuery, previewQuery } = useQuery(dispatch);
 
   // Local value updates instantly for responsive typing; the backend call is
@@ -100,7 +106,16 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
 
   const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setLocalQuery(e.target.value);
-    debouncedSearch(tabId, e.target.value);
+    // Its result would put the text it searched for back into the input.
+    cancel();
+    debouncedSearch(tabId, e.target.value, searchOptions);
+  };
+
+  const toggleOption = (option: keyof SearchOptions) => {
+    const options = { ...searchOptions, [option]: !searchOptions[option] };
+    dispatch({ type: "SEARCH_OPTIONS_SET", payload: { tabId, options } });
+    debouncedSearch(tabId, localQuery, options);
+    inputRef.current?.focus();
   };
 
   const handleWhereChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -247,13 +262,37 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
         {mode === "sql" && <span className="flex-1" />}
 
         {mode === "text" && (
-          <span className="text-xs shrink-0" style={{ color: "var(--col-text3)" }}>
-            {hits.length > 0
-              ? `${currentIndex + 1} / ${hits.length}${truncated ? "+" : ""}`
-              : localQuery
-                ? t.search.noResults
-                : ""}
-          </span>
+          <>
+            <span
+              className="text-xs truncate"
+              style={{ color: searchError ? "var(--col-error)" : "var(--col-text3)" }}
+              title={searchError ?? undefined}
+            >
+              {isRunning
+                ? t.search.running
+                : (searchError ??
+                  (hits.length > 0
+                    ? `${currentIndex + 1} / ${hits.length}${truncated ? "+" : ""}`
+                    : localQuery && localQuery === searchQuery
+                      ? t.search.noResults
+                      : ""))}
+            </span>
+            {OPTIONS.map(({ key, title }) => (
+              <button
+                key={key}
+                onClick={() => toggleOption(key)}
+                aria-pressed={searchOptions[key]}
+                title={t.search[title]}
+                className={`px-2 py-0.5 text-xs rounded-sm shrink-0 ${searchOptions[key] ? "" : "hover:bg-(--col-hover)"}`}
+                style={{
+                  background: searchOptions[key] ? "var(--col-accent)" : "transparent",
+                  color: searchOptions[key] ? "#fff" : "var(--col-text2)",
+                }}
+              >
+                {t.search[key]}
+              </button>
+            ))}
+          </>
         )}
 
         {(mode === "where" || mode === "sql") && (

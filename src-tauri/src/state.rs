@@ -54,6 +54,7 @@ pub struct TabSession {
     pub interrupt_handle: Arc<InterruptHandle>,
     pub result: Mutex<Option<ResultView>>,
     generation: AtomicU64,
+    searches: AtomicU64,
     /// Row count of `csv_data` captured at load time, used by `apply_query`'s
     /// post-execution catalog check to detect a query that mutated the
     /// source table (see docs/SEARCH_ARCHITECTURE.md §4-2).
@@ -88,6 +89,7 @@ impl TabSession {
             conn: Arc::new(Mutex::new(conn)),
             result: Mutex::new(None),
             generation: AtomicU64::new(0),
+            searches: AtomicU64::new(0),
             base_total_rows,
             base_columns,
             source: None,
@@ -101,6 +103,15 @@ impl TabSession {
 
     pub fn bump_generation(&self) -> u64 {
         self.generation.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Ends the search that is running, if any, and returns the new one's ID.
+    pub fn start_search(&self) -> u64 {
+        self.searches.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    pub fn is_latest_search(&self, id: u64) -> bool {
+        self.searches.load(Ordering::SeqCst) == id
     }
 
     /// `(table, generation, source_row_id_column)` for whatever the grid
