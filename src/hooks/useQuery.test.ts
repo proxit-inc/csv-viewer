@@ -108,7 +108,7 @@ describe("useQuery", () => {
     });
   });
 
-  it("applyQuery skips HISTORY_PUSH when recordHistory is false", async () => {
+  it("applyQuery skips HISTORY_PUSH for a request that only sorts", async () => {
     const outcome: QueryOutcome = {
       generation: 1,
       columns: ["a"],
@@ -127,7 +127,7 @@ describe("useQuery", () => {
       await result.current.applyQuery(
         "tab-1",
         { mode: "where", predicate: "1=1", sort: [] },
-        { recordHistory: false },
+        { onlySorts: true },
       );
     });
 
@@ -174,6 +174,27 @@ describe("useQuery", () => {
       payload: { tabId: "tab-1", message: "syntax error" },
     });
     expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "SET_ERROR" }));
+  });
+
+  it("says that sorting failed where it is seen with the search bar closed", async () => {
+    invokeMock.mockRejectedValue(new Error("out of memory"));
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useQuery(dispatch));
+    const sort = [{ column: "a", descending: false }];
+
+    await act(async () => {
+      await result.current.applyQuery(
+        "tab-1",
+        { mode: "where", predicate: "1=1", sort },
+        { onlySorts: true },
+      );
+    });
+
+    expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+      { type: "QUERY_RUN_START", payload: { tabId: "tab-1" } },
+      { type: "SORT_FAILED", payload: { tabId: "tab-1" } },
+      { type: "SET_ERROR", payload: "Failed to sort: out of memory" },
+    ]);
   });
 
   it("previewQuery drops a stale response that resolves after a newer request", async () => {

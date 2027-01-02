@@ -333,6 +333,7 @@ export type AppAction =
       payload: { tabId: string; columns: string[]; layout: ColumnLayout };
     }
   | { type: "SORT_SET"; payload: { tabId: string; sort: SortSpec[] } }
+  | { type: "SORT_FAILED"; payload: { tabId: string } }
   | { type: "QUERY_STATUS_CLEAR"; payload: { tabId: string } }
   | { type: "HISTORY_PUSH"; payload: { tabId: string; mode: "where" | "sql"; entry: string } }
   | { type: "SET_ERROR"; payload: string }

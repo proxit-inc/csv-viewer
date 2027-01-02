@@ -44,6 +44,7 @@ in English, whatever the language of the Mac.
 | Virtual scrolling                                     | G01         |
 | Sort: numeric, text, clear, with a filter             | G02 G03 G05 |
 | Sort: dates by day; numbers aligned to the right      | G12         |
+| Sort that fails: says so, keeps the old order         | E04         |
 | Sort arrow under the CSP                              | G09         |
 | File order after clearing a sort                      | G04         |
 | Sorting never applies the Where draft                 | G08         |
@@ -126,7 +127,7 @@ is the app.
 - Key presses are DOM events, so conflicts with the macOS menu bar or input
   sources (`⌘W`, `Ctrl+Space`) would not show up.
 - Closing the export dialog with `Esc` is WebKit's own handling of a key press.
-- `E01`–`E03` fake the failing backend response.
+- `E01`–`E04` fake the failing backend response.
 - `⌘Q` is macOS's own menu item and is not covered. `A01` quits by
   closing the window.
 - The File > Reopen Tabs at Launch menu item; unit tests cover the setting.

@@ -110,6 +110,7 @@ export const ja: Text = {
     applyAgain: (reason) =>
       `ファイルを読み込み直しましたが、絞り込み・並べ替え・SQL をもう一度適用できませんでした：${reason}`,
     search: (reason) => `検索できませんでした：${reason}`,
+    sort: (reason) => `並べ替えできませんでした：${reason}`,
     clear: (reason) => `元の表に戻せませんでした：${reason}`,
     copy: (reason) => `コピーできませんでした：${reason}`,
     row: (reason) => `この行を表示できません：${reason}`,
@@ -121,6 +122,7 @@ export const ja: Text = {
     loadingFile: (filename) => `${filename} を読み込み中…`,
     loading: "読み込み中…",
     ready: "準備完了",
+    running: "実行中…",
     noFile: "ファイルなし",
     totalRows: (count) => `全${n(count)}行`,
     tabs: (count) => `${n(count)}個のタブ`,

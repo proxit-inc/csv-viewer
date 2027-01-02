@@ -1,6 +1,10 @@
+import { useEffect, useState } from "react";
 import type { CsvTab, SelectionStats } from "../types";
 import { formatNumber } from "./DataGrid/formatValue";
 import { useText } from "../i18n";
+
+/** A query that is done sooner doesn't say that it is running. */
+const RUNNING_DELAY_MS = 300;
 
 interface StatusBarProps {
   activeTab: CsvTab | null;
@@ -11,7 +15,18 @@ interface StatusBarProps {
 
 export function StatusBar({ activeTab, selectionStats, tabCount, appVersion }: StatusBarProps) {
   const t = useText().status;
-  const status = activeTab?.isLoading ? t.loading : activeTab?.metadata ? t.ready : t.noFile;
+  const isRunning = activeTab?.queryStatus.state === "running";
+  const [saysRunning, setSaysRunning] = useState(false);
+  useEffect(() => {
+    if (!isRunning) return;
+    const timer = setTimeout(() => setSaysRunning(true), RUNNING_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setSaysRunning(false);
+    };
+  }, [isRunning]);
+  const ready = isRunning && saysRunning ? t.running : t.ready;
+  const status = activeTab?.isLoading ? t.loading : activeTab?.metadata ? ready : t.noFile;
 
   const rowInfo = activeTab?.metadata ? t.totalRows(activeTab.metadata.totalRows) : "";
 

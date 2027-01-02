@@ -76,7 +76,7 @@ export default function App() {
           predicate: EVERY_ROW,
           sort,
         },
-        { recordHistory: false },
+        { onlySorts: true },
       );
     },
     [activeTab, dispatch, applyQuery],

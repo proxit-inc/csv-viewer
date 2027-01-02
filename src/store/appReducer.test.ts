@@ -249,16 +249,37 @@ describe("appReducer", () => {
     expect(tabA.searchHitIndex).toBe(0);
   });
 
-  it.each<[QueryOutcome["description"], SortSpec[]]>([
-    ["filtered", [{ column: "a", descending: true }]],
-    ["sql", []],
-  ])("QUERY_RUN_SUCCESS from a %s query leaves sort as %j", (description, expected) => {
+  it.each<[QueryRequest, SortSpec[]]>([
+    [where("x", "b"), [{ column: "b", descending: false }]],
+    [where("x"), []],
+    [{ mode: "sql", sql: "SELECT 1" }, []],
+  ])("QUERY_RUN_SUCCESS sets the sort that the rows have now: %j", (request, expected) => {
     const tabs = [makeTab("a", { sort: [{ column: "a", descending: true }] })];
     const state = appReducer(stateWithTabs(tabs, "a"), {
       type: "QUERY_RUN_SUCCESS",
-      payload: { tabId: "a", request: where("x"), outcome: makeOutcome({ description }) },
+      payload: { tabId: "a", request, outcome: makeOutcome() },
     });
     expect(state.tabs[0].sort).toEqual(expected);
+  });
+
+  it.each<[QueryRequest[], SortSpec[]]>([
+    [[], []],
+    [[where("x", "b")], [{ column: "b", descending: false }]],
+    [[where("x", "b"), { mode: "sql", sql: "SELECT 1" }], []],
+  ])("SORT_FAILED goes back to the sort that the rows have after %j", (applied, expected) => {
+    const tabs = [
+      makeTab("a", {
+        sort: [{ column: "a", descending: true }],
+        appliedQueries: applied,
+        queryStatus: { state: "running" },
+      }),
+    ];
+    const [tab] = appReducer(stateWithTabs(tabs, "a"), {
+      type: "SORT_FAILED",
+      payload: { tabId: "a" },
+    }).tabs;
+    expect(tab.sort).toEqual(expected);
+    expect(tab.queryStatus).toEqual({ state: "idle" });
   });
 
   it("QUERY_RUN_ERROR sets queryStatus without touching the global errorMessage", () => {

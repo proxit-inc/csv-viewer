@@ -20,6 +20,9 @@ function addQuery(applied: QueryRequest[], request: QueryRequest): QueryRequest[
   return [...earlier, request];
 }
 
+/** A sql result has the order its query gave it. */
+const sortOf = (request?: QueryRequest) => (request?.mode === "where" ? request.sort : []);
+
 export const initialState: AppState = {
   tabs: [],
   activeTabId: null,
@@ -268,9 +271,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 resultView: outcome,
                 appliedQueries: addQuery(t.appliedQueries, request),
                 queryStatus: { state: "idle" },
-                // A sql result has the order its query gave it. Keeping the
-                // old sort would re-sort it on the next filter.
-                sort: outcome.description === "sql" ? [] : t.sort,
+                sort: sortOf(request),
                 // Hits are cell coordinates into whatever view was active
                 // when the search ran — they no longer line up once the
                 // view changes underneath them.
@@ -340,6 +341,26 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         tabs: state.tabs.map((t): CsvTab => (t.id === tabId ? { ...t, sort } : t)),
+      };
+    }
+
+    // The grid has shown the arrow since the click, but the rows are still in
+    // their old order.
+    case "SORT_FAILED": {
+      const { tabId } = action.payload;
+      return {
+        ...state,
+        tabs: state.tabs.map((t): CsvTab =>
+          t.id === tabId
+            ? {
+                ...t,
+                // A new array, or the grid wouldn't get its columns again when
+                // this comes before the click was rendered.
+                sort: [...sortOf(t.appliedQueries[t.appliedQueries.length - 1])],
+                queryStatus: { state: "idle" },
+              }
+            : t,
+        ),
       };
     }
 

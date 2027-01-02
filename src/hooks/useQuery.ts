@@ -33,20 +33,25 @@ export function useQuery(dispatch: React.Dispatch<AppAction>) {
   // for latestReqId.
   const latestRequestIdRef = useRef(0);
 
-  const runApply = async (tabId: string, request: QueryRequest, recordHistory: boolean) => {
+  const runApply = async (tabId: string, request: QueryRequest, onlySorts: boolean) => {
     dispatch({ type: "QUERY_RUN_START", payload: { tabId } });
     try {
       const outcome = await invoke<QueryOutcome>("apply_query", { tabId, request });
       dispatch({ type: "QUERY_RUN_SUCCESS", payload: { tabId, request, outcome } });
-      // Sort-only re-applies (see App.tsx's handleSortChange) pass
-      // recordHistory: false — clicking a column header shouldn't push a
-      // "1=1" placeholder predicate into the where history.
-      if (recordHistory) {
+      // Clicking a column header shouldn't push its "1=1" placeholder
+      // predicate into the where history.
+      if (!onlySorts) {
         const entry = request.mode === "where" ? request.predicate : request.sql;
         dispatch({ type: "HISTORY_PUSH", payload: { tabId, mode: request.mode, entry } });
       }
     } catch (err) {
       const msg = errorText(err);
+      if (onlySorts) {
+        // The search bar, where the other errors are shown, may be closed.
+        dispatch({ type: "SORT_FAILED", payload: { tabId } });
+        dispatch({ type: "SET_ERROR", payload: text().errors.sort(msg) });
+        return;
+      }
       dispatch({ type: "QUERY_RUN_ERROR", payload: { tabId, message: msg } });
     }
   };
@@ -54,8 +59,8 @@ export function useQuery(dispatch: React.Dispatch<AppAction>) {
   const applyQuery = (
     tabId: string,
     request: QueryRequest,
-    { recordHistory = true }: { recordHistory?: boolean } = {},
-  ) => afterEarlierChanges(tabId, () => runApply(tabId, request, recordHistory));
+    { onlySorts = false }: { onlySorts?: boolean } = {},
+  ) => afterEarlierChanges(tabId, () => runApply(tabId, request, onlySorts));
 
   const previewQuery = async (tabId: string, request: QueryRequest) => {
     const requestId = ++latestRequestIdRef.current;
