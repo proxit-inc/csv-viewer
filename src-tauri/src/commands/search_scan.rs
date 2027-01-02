@@ -9,7 +9,7 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 use regex::{Regex, RegexBuilder};
 
 use crate::{
-    commands::view,
+    commands::{search::searched_columns, view},
     state::TabSession,
     types::{CsvError, SearchHit, SearchOptions, SearchResponse},
 };
@@ -24,6 +24,7 @@ pub(super) fn scan(
     search_id: u64,
     query: &str,
     options: SearchOptions,
+    hidden: &[usize],
     max_hits: usize,
 ) -> Result<SearchResponse, CsvError> {
     let matcher = Matcher::new(query, options)?;
@@ -36,7 +37,7 @@ pub(super) fn scan(
         if current != generation {
             break;
         }
-        let rows = scan_page(&conn, &table, start, &matcher, &mut hits)?;
+        let rows = scan_page(&conn, &table, hidden, start, &matcher, &mut hits)?;
         if rows < PAGE_ROWS {
             break;
         }
@@ -49,15 +50,16 @@ pub(super) fn scan(
 fn scan_page(
     conn: &duckdb::Connection,
     table: &str,
+    hidden: &[usize],
     start: usize,
     matcher: &Matcher,
     hits: &mut Vec<SearchHit>,
 ) -> Result<usize, CsvError> {
-    let columns = view::display_columns(conn, table)?;
+    let columns = searched_columns(conn, table, hidden)?;
     let ordinal = view::ordinal_col(table);
     let select = columns
         .iter()
-        .map(|c| format!(", \"{}\"::VARCHAR", view::quote_ident(c)))
+        .map(|(_, c)| format!(", \"{}\"::VARCHAR", view::quote_ident(c)))
         .collect::<String>();
     // The ordinals have no gaps.
     let mut stmt = conn.prepare(&format!(
@@ -68,16 +70,16 @@ fn scan_page(
     let mut rows = stmt.query([])?;
     let mut count = 0;
     while let Some(row) = rows.next()? {
-        for column in 0..columns.len() {
+        for (i, (column, _)) in columns.iter().enumerate() {
             // A missing value looks like an empty one in the grid.
-            let value = match row.get_ref(column + 1)? {
+            let value = match row.get_ref(i + 1)? {
                 ValueRef::Null => "",
                 value => value.as_str().map_err(duckdb::Error::from)?,
             };
             if matcher.matches(value) {
                 hits.push(SearchHit {
                     row: row.get(0)?,
-                    column,
+                    column: *column,
                 });
             }
         }
@@ -255,7 +257,7 @@ mod tests {
              range::VARCHAR AS n, NULL::VARCHAR AS empty FROM range(25000)",
         );
         let search = |query, max| {
-            let response = scan(&session, session.start_search(), query, REGEX, max).unwrap();
+            let response = scan(&session, session.start_search(), query, REGEX, &[], max).unwrap();
             let hits: Vec<_> = response.hits.iter().map(|h| (h.row, h.column)).collect();
             (hits, response.truncated)
         };
@@ -279,7 +281,7 @@ mod tests {
             src_row_id_col: None,
         });
         let generation = session.bump_generation();
-        let response = scan(&session, session.start_search(), "^12", REGEX, 10).unwrap();
+        let response = scan(&session, session.start_search(), "^12", REGEX, &[], 10).unwrap();
         assert_eq!(response.total_count, 1);
         assert_eq!(response.generation, generation);
     }
@@ -290,7 +292,7 @@ mod tests {
             session("CREATE TABLE csv_data AS SELECT 0::BIGINT AS __row_id, 'x' AS value");
         let old = session.start_search();
         session.start_search();
-        let response = scan(&session, old, "x", REGEX, 10).unwrap();
+        let response = scan(&session, old, "x", REGEX, &[], 10).unwrap();
         assert_eq!(response.total_count, 0);
     }
 
@@ -308,7 +310,7 @@ mod tests {
             let plain = SearchOptions::default();
             for (name, options) in [("plain", plain), ("regex", REGEX), ("loose", LOOSE)] {
                 let start = std::time::Instant::now();
-                scan(&session, session.start_search(), "ない", options, 10).unwrap();
+                scan(&session, session.start_search(), "ない", options, &[], 10).unwrap();
                 println!(
                     "{rows} rows, {columns} columns, {name}: {:?}",
                     start.elapsed()
@@ -320,6 +322,36 @@ mod tests {
                 "{rows} rows, {columns} columns, LIKE: {:?}",
                 start.elapsed()
             );
+        }
+    }
+
+    #[test]
+    fn leaves_hidden_columns_out_and_counts_them_in_the_position() {
+        let conn = duckdb::Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE csv_data AS SELECT 0 AS __row_id, 'x' AS a, 'x' AS b, 'x' AS c",
+        )
+        .unwrap();
+        let session = TabSession::new(conn, 1, vec![]);
+        let found = |options: Option<SearchOptions>, hidden: &[usize]| -> Vec<usize> {
+            let hits = match options {
+                Some(options) => {
+                    scan(&session, session.start_search(), "x", options, hidden, 10)
+                        .unwrap()
+                        .hits
+                }
+                None => {
+                    let conn = session.conn.lock().unwrap();
+                    crate::commands::search::search_in(&conn, "csv_data", "__row_id", "x", hidden)
+                        .unwrap()
+                }
+            };
+            hits.iter().map(|hit| hit.column).collect()
+        };
+        for options in [None, Some(REGEX), Some(LOOSE)] {
+            assert_eq!(found(options, &[]), [0, 1, 2]);
+            assert_eq!(found(options, &[1]), [0, 2]);
+            assert!(found(options, &[0, 1, 2]).is_empty());
         }
     }
 }

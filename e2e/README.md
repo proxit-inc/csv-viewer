@@ -53,6 +53,7 @@ in English, whatever the language of the Mac.
 | Auto-fit columns by double-click                      | G07         |
 | Pin a column to the left                              | H01         |
 | Hide columns and bring them back, per tab             | H02         |
+| Search: scrolls sideways, leaves hidden columns out   | H04         |
 | Copy, export and go to with hidden columns            | H03         |
 | Copy cells: click, drag, `⇧`-click, rows, `⌘C`        | C01 C02     |
 | Copy menu: headers, Markdown, whole column            | C03 C04     |

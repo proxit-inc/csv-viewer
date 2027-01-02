@@ -202,7 +202,9 @@ export function DataGrid({
     if (!api) return;
     api.refreshCells({ force: true });
     if (searchHits.length > 0 && currentHitIndex >= 0) {
-      api.ensureIndexVisible(searchHits[currentHitIndex].row, "middle");
+      const { row, column } = searchHits[currentHitIndex];
+      api.ensureIndexVisible(row, "middle");
+      api.ensureColumnVisible(`col_${column}`);
     }
   }, [searchHits, currentHitIndex]);
 

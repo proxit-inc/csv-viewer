@@ -13,17 +13,20 @@ const MAX_SEARCH_HITS: usize = 10_000;
 /// Searches the tab's current view (the filtered/queried `csv_result` when
 /// one exists, else `csv_data`) so a search after a `where`/`sql` query
 /// naturally operates on the narrowed set — see
-/// docs/SEARCH_ARCHITECTURE.md §2-5.
+/// docs/SEARCH_ARCHITECTURE.md §2-5. `hidden` are the positions of columns to
+/// leave out.
 #[tauri::command]
 pub async fn search_csv(
     tab_id: String,
     query: String,
     options: SearchOptions,
+    hidden: Option<Vec<usize>>,
     state: tauri::State<'_, DuckDBState>,
 ) -> Result<SearchResponse, CommandError> {
     let session = state.session(&tab_id)?;
     let search_id = session.start_search();
-    tauri::async_runtime::spawn_blocking(move || run(&session, search_id, &query, options))
+    let hidden = hidden.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || run(&session, search_id, &query, options, &hidden))
         .await
         .map_err(CsvError::from)?
         .map_err(CommandError::from)
@@ -34,20 +37,35 @@ fn run(
     search_id: u64,
     query: &str,
     options: SearchOptions,
+    hidden: &[usize],
 ) -> Result<SearchResponse, CsvError> {
     if options.regex || options.loose {
-        return scan(session, search_id, query, options, MAX_SEARCH_HITS);
+        return scan(session, search_id, query, options, hidden, MAX_SEARCH_HITS);
     }
     let conn = session.conn.lock().unwrap();
     let (table, generation, _) = session.current_view();
-    let hits = search_in(&conn, &table, view::ordinal_col(&table), query)?;
+    let hits = search_in(&conn, &table, view::ordinal_col(&table), query, hidden)?;
     Ok(SearchResponse::new(hits, MAX_SEARCH_HITS, generation))
+}
+
+/// The columns that aren't hidden, each with its position among all of them.
+pub(super) fn searched_columns(
+    conn: &Connection,
+    table: &str,
+    hidden: &[usize],
+) -> Result<Vec<(usize, String)>, CsvError> {
+    let columns = view::display_columns(conn, table)?;
+    Ok(columns
+        .into_iter()
+        .enumerate()
+        .filter(|(i, _)| !hidden.contains(i))
+        .collect())
 }
 
 /// Searches `csv_data` — a thin shim over `search_in` for the tests.
 #[cfg(test)]
 pub(crate) fn search(conn: &Connection, query: &str) -> Result<SearchResponse, CsvError> {
-    let hits = search_in(conn, BASE_TABLE, ROW_ID, query)?;
+    let hits = search_in(conn, BASE_TABLE, ROW_ID, query, &[])?;
     Ok(SearchResponse::new(hits, MAX_SEARCH_HITS, 0))
 }
 
@@ -61,15 +79,16 @@ pub(crate) fn search_in(
     table: &str,
     row_id_col: &str,
     query: &str,
+    hidden: &[usize],
 ) -> Result<Vec<SearchHit>, CsvError> {
     if query.is_empty() {
         return Ok(vec![]);
     }
 
-    let columns = view::display_columns(conn, table)?;
+    let columns = searched_columns(conn, table, hidden)?;
     if columns.is_empty() {
         // e.g. a csv_result materialized from `SELECT count(*) FROM csv_data`
-        // has no user-visible columns to search.
+        // has no user-visible columns to search, or all are hidden.
         return Ok(vec![]);
     }
 
@@ -92,7 +111,6 @@ pub(crate) fn search_in(
     // one candidate kept in production code.
     let branches: Vec<String> = columns
         .iter()
-        .enumerate()
         .map(|(idx, col)| {
             let quoted = view::quote_ident(col);
             format!(

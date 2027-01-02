@@ -188,6 +188,7 @@ export const en = {
     modes: { text: "Text", where: "Where", sql: "SQL" },
     placeholder: "Search...",
     noResults: "0 results",
+    noResultsShown: "0 results in the columns shown",
     running: "Searching…",
     regex: "Regex",
     regexTitle: "Search by a regular expression, such as ^\\d{3}-\\d{4}$",

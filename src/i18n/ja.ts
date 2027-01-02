@@ -222,6 +222,7 @@ export const ja: Text = {
     modes: { text: "テキスト", where: "条件", sql: "SQL" },
     placeholder: "検索…",
     noResults: "0件",
+    noResultsShown: "表示中の列には0件",
     running: "検索中…",
     regex: "正規表現",
     regexTitle: "正規表現で検索（例：^\\d{3}-\\d{4}$）",
