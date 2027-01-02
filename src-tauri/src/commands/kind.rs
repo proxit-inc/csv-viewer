@@ -12,10 +12,15 @@ const FIRST_ROWS: usize = 10_000;
 /// them can be read as such, otherwise its text.
 pub(super) fn sort_expr(conn: &Connection, table: &str, column: &str) -> Result<String, CsvError> {
     let text = format!("\"{}\"::VARCHAR", quote_ident(column));
-    for value in [as_number(&text), as_date(&text)] {
-        let pair = [(text.as_str(), value.as_str())];
-        let in_first_rows = readable(conn, &first_rows(table), &pair)?[0];
-        if in_first_rows != Some(false) && readable(conn, table, &pair)?[0] == Some(true) {
+    // "nan" stands for a missing number, so it goes last like an empty cell.
+    let number = format!("nullif({}, 'nan'::DOUBLE)", as_number(&text));
+    for (kind, value) in [
+        (Kind::number(&text), number),
+        (Kind::date(&text), as_date(&text)),
+    ] {
+        let kind = [kind];
+        let in_first_rows = readable(conn, &first_rows(table), &kind)?[0];
+        if in_first_rows != Some(false) && readable(conn, table, &kind)?[0] == Some(true) {
             return Ok(value);
         }
     }
@@ -30,16 +35,11 @@ pub(super) fn numeric_columns(
     table: &str,
     columns: &[String],
 ) -> Result<Vec<usize>, CsvError> {
-    let exprs: Vec<_> = columns
+    let kinds: Vec<_> = columns
         .iter()
-        .map(|c| format!("\"{}\"::VARCHAR", quote_ident(c)))
-        .map(|text| (as_number(&text), text))
+        .map(|c| Kind::number(&format!("\"{}\"::VARCHAR", quote_ident(c))))
         .collect();
-    let pairs: Vec<_> = exprs
-        .iter()
-        .map(|(n, t)| (t.as_str(), n.as_str()))
-        .collect();
-    let readable = readable(conn, &first_rows(table), &pairs)?;
+    let readable = readable(conn, &first_rows(table), &kinds)?;
     Ok((0..columns.len())
         .filter(|i| readable[*i] == Some(true))
         .collect())
@@ -49,9 +49,66 @@ fn first_rows(table: &str) -> String {
     format!("(SELECT * FROM {table} LIMIT {FIRST_ROWS})")
 }
 
-/// NULL when `text` isn't a number.
+/// NULL when `text` isn't a number. "nan" and "inf" are: programs write them
+/// into a column of numbers where there is none, or none that fits.
 fn as_number(text: &str) -> String {
     format!("TRY_CAST({text} AS DOUBLE)")
+}
+
+/// Like `as_number`, but NULL for "nan" and "inf", which would take a sum with
+/// them.
+pub(super) fn as_finite(text: &str) -> String {
+    let number = as_number(text);
+    format!("CASE WHEN isfinite({number}) THEN {number} END")
+}
+
+/// SQL for whether texts are all of a kind.
+struct Kind {
+    /// NULL when the cell is empty.
+    filled: String,
+    /// NULL when the text can't be read as this kind.
+    value: String,
+    /// NULL when the text doesn't show that the column is of this kind.
+    proof: String,
+}
+
+impl Kind {
+    /// "nan" and "inf" alone may just as well be words.
+    fn number(text: &str) -> Self {
+        Kind {
+            filled: format!("nullif({text}, '')"),
+            value: as_number(text),
+            proof: as_finite(text),
+        }
+    }
+
+    fn date(text: &str) -> Self {
+        Kind {
+            filled: format!("nullif({text}, '')"),
+            value: as_date(text),
+            proof: as_date(text),
+        }
+    }
+
+    fn select(&self) -> String {
+        let Kind {
+            filled,
+            value,
+            proof,
+        } = self;
+        format!("count({filled}), count({value}), count({proof})")
+    }
+}
+
+/// An SQL aggregate for whether all of the texts are numbers, as for sorting.
+/// False for a column without any.
+pub(super) fn all_numbers(text: &str) -> String {
+    let Kind {
+        filled,
+        value,
+        proof,
+    } = Kind::number(text);
+    format!("(count({proof}) > 0 AND count({filled}) = count({value}))")
 }
 
 /// NULL when `text` isn't a date with the year first. `1/2/2026` is left out:
@@ -68,27 +125,28 @@ fn as_date(text: &str) -> String {
     )
 }
 
-/// For each `(text, value)`, whether all texts have a value; `None` when there
-/// is no text. Empty cells don't count.
+/// For each kind, whether all texts are of it; `None` when there is no text
+/// that tells. Empty cells don't count.
 fn readable(
     conn: &Connection,
     source: &str,
-    pairs: &[(&str, &str)],
+    kinds: &[Kind],
 ) -> Result<Vec<Option<bool>>, CsvError> {
-    if pairs.is_empty() {
+    if kinds.is_empty() {
         return Ok(vec![]);
     }
-    let select = pairs
+    let select = kinds
         .iter()
-        .map(|(text, value)| format!("count(nullif({text}, '')), count({value})"))
+        .map(Kind::select)
         .collect::<Vec<_>>()
         .join(", ");
     Ok(
         conn.query_row(&format!("SELECT {select} FROM {source}"), [], |row| {
-            (0..pairs.len())
+            (0..kinds.len())
                 .map(|i| {
-                    let (filled, values): (usize, usize) = (row.get(i * 2)?, row.get(i * 2 + 1)?);
-                    Ok((filled > 0).then_some(filled == values))
+                    let count = |n: usize| row.get::<_, usize>(i * 3 + n);
+                    let (filled, values, proofs) = (count(0)?, count(1)?, count(2)?);
+                    Ok((proofs > 0 || filled != values).then_some(filled == values))
                 })
                 .collect()
         })?,
@@ -137,6 +195,16 @@ mod tests {
     }
 
     #[test]
+    fn numbers_are_sorted_by_size_with_nan_last() {
+        let numbers = ["-inf", "-3", "9", "100", "inf", "NaN"];
+        let mut shuffled = numbers;
+        shuffled.reverse();
+        assert_eq!(sorted(&shuffled), numbers);
+        // Without a number, they may be words.
+        assert_eq!(sorted(&["nan", "inf"]), ["inf", "nan"]);
+    }
+
+    #[test]
     fn a_column_with_anything_else_is_sorted_as_text() {
         for texts in [
             ["2026/1/10", "2026/1/2", "unknown"],
@@ -169,11 +237,14 @@ mod tests {
         conn.execute_batch(
             "CREATE TABLE t AS SELECT range::VARCHAR AS n, 'x' AS text, NULL::VARCHAR AS empty, \
              if(range < 9, '-1.5e3', '') AS some, if(range < 9, '1', 'x') AS mixed, \
-             range * 1.5 AS typed FROM range(10)",
+             range * 1.5 AS typed, if(range < 9, '1', 'nan') AS gaps, 'nan' AS nan FROM range(10)",
         )
         .unwrap();
-        let columns = ["n", "text", "empty", "some", "mixed", "typed"].map(String::from);
-        assert_eq!(numeric_columns(&conn, "t", &columns).unwrap(), [0, 3, 5]);
+        let columns = [
+            "n", "text", "empty", "some", "mixed", "typed", "gaps", "nan",
+        ]
+        .map(String::from);
+        assert_eq!(numeric_columns(&conn, "t", &columns).unwrap(), [0, 3, 5, 6]);
         assert!(numeric_columns(&conn, "t", &[]).unwrap().is_empty());
     }
 }
