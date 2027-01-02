@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::{
-    commands::{values, view},
+    commands::{kind, values, view},
     state::{DuckDBState, TabSession},
     types::{ColumnStats, CommandError, CsvError, SelectionRequest, SelectionStats},
 };
@@ -43,26 +43,21 @@ fn text_of(column: &str) -> String {
     format!("nullif(\"{}\"::VARCHAR, '')", view::quote_ident(column))
 }
 
-/// `text` as a number, NULL when it isn't one. "nan" and "inf" can be cast too,
-/// but are words in a CSV, and would take the sum with them.
-fn number_of(text: &str) -> String {
-    format!("CASE WHEN isfinite(TRY_CAST({text} AS DOUBLE)) THEN TRY_CAST({text} AS DOUBLE) END")
-}
-
 fn of_column(session: &TabSession, column: &str) -> Result<ColumnStats, CsvError> {
     values::with_timeout(session, TIMEOUT_MS, |conn, table, _| {
         // Checks the name, too.
         let counted = values::count_in(conn, table, column)?;
         let sql = format!(
-            "SELECT count(*), count(v), count(n), min(v), max(v), arg_min(v, n), arg_max(v, n), \
+            "SELECT count(*), count(v), {}, min(v), max(v), arg_min(v, n), arg_max(v, n), \
              fsum(n), favg(n) \
              FROM (SELECT v, {} AS n FROM (SELECT {} AS v FROM {table}))",
-            number_of("v"),
+            kind::all_numbers("v"),
+            kind::as_finite("v"),
             text_of(column),
         );
         conn.query_row(&sql, [], |r| {
-            let (rows, filled, numbers): (usize, usize, usize) = (r.get(0)?, r.get(1)?, r.get(2)?);
-            let is_numeric = filled > 0 && numbers == filled;
+            let (rows, filled, is_numeric): (usize, usize, bool) =
+                (r.get(0)?, r.get(1)?, r.get(2)?);
             // By size when all are numbers: as text, 100 comes before 9.
             let (min, max) = if is_numeric { (5, 6) } else { (3, 4) };
             Ok(ColumnStats {
@@ -96,7 +91,7 @@ fn of_selection(
             .iter()
             .map(|column| {
                 let text = text_of(column);
-                let number = number_of(&text);
+                let number = kind::as_finite(&text);
                 format!("count({text}), count({number}), fsum({number})")
             })
             .collect::<Vec<_>>()
@@ -173,6 +168,23 @@ mod tests {
         assert_eq!(stats.max.as_deref(), Some("x"));
         assert_eq!((stats.sum, stats.average), (None, None));
         assert!(of_column(&sample(), "__row_id").is_err());
+    }
+
+    #[test]
+    fn nan_and_inf_in_a_number_column_are_left_out_of_the_calculation() {
+        let s = session(
+            "CREATE TABLE csv_data AS SELECT 0 AS __row_id, \
+             unnest(['9', 'nan', '100', 'inf', '']) AS n;",
+        );
+        let stats = of_column(&s, "n").unwrap();
+        assert_eq!((stats.empty, stats.distinct), (1, 4));
+        assert_eq!(stats.min.as_deref(), Some("9"));
+        assert_eq!(stats.max.as_deref(), Some("100"));
+        assert_eq!((stats.sum, stats.average), (Some(109.0), Some(54.5)));
+        // Without a number, they may be words.
+        let s = session("CREATE TABLE csv_data AS SELECT 0 AS __row_id, 'nan' AS n;");
+        let stats = of_column(&s, "n").unwrap();
+        assert_eq!((stats.max.as_deref(), stats.sum), (Some("nan"), None));
     }
 
     #[test]

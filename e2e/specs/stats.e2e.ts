@@ -93,4 +93,24 @@ describe("statistics", () => {
     await shows("3 cells selected Count: 3");
     expect(await app.statusBar()).not.toContain("Sum");
   });
+
+  it("K04 takes a column of numbers with nan and inf for numbers", async () => {
+    await app.openFile(app.fixture("gaps.csv"));
+    await app.sortBy("score");
+    await app.expectColumn(1, ["9", "25", "100", "inf", "nan"]);
+    await openStats(1);
+    await app.eventually(
+      async () => (await stats()).slice(0, 7),
+      [
+        "Rows: 5",
+        "Empty: 0",
+        "Different values: 5",
+        "Smallest: 9",
+        "Largest: 100",
+        "Sum: 134",
+        "Average: 44.6666666667",
+      ],
+    );
+    await close();
+  });
 });
