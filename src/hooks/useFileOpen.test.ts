@@ -159,6 +159,18 @@ describe("useFileOpen", () => {
     });
   });
 
+  it("says nothing when the tab was closed while the file was loading", async () => {
+    invokeMock.mockRejectedValue({ code: "tabNotFound", message: "Tab not found: tab-1" });
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useFileOpen(dispatch));
+
+    await act(async () => {
+      await result.current.openFile("tab-1", "/tmp/data.csv");
+    });
+
+    expect(dispatch.mock.calls.map(([action]) => action.type)).toEqual(["TAB_ADD"]);
+  });
+
   it("puts the tab back as it was when a reload fails", async () => {
     invokeMock.mockRejectedValue("Can't start at line 9: the file has 2 lines");
     const dispatch = vi.fn();

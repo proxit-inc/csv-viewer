@@ -200,7 +200,7 @@ src-tauri/src/
 - **Pinned and hidden columns** (`columnLayout.ts`): kept per tab and per list of column names, so a `sql` result with other columns starts plain. They change only the grid: the backend's tables keep all columns in the order of the file. A selection (`CellRange`) counts columns as on screen; `selectedCells()` turns it into the column indexes that `copy_cells`, `selection_stats` and `export_csv` take.
 - **Tauri v2 import paths**: `invoke` is from `@tauri-apps/api/core`, `open` dialog is from `@tauri-apps/plugin-dialog` (different from v1).
 - **`DataGrid` key prop**: keyed on `` `${activeTab.id}:${activeTab.generation}` `` — forces AG-Grid instance recreation on tab switch *and* on every view change (apply/clear), so column defs, the block cache, and scroll position all reset together.
-- **`get_csv_data_range` is sync**: it's a fast, bounded paging query (≤500 rows) that isn't worth a thread hop — not a `Send` restriction. DuckDB's `Connection` *is* `Send` (it is `!Sync`, which the `Arc<Mutex<_>>` already handles); this is what lets `apply_query`/`preview_query` move a `TabSession` onto `spawn_blocking`.
+- **No command may block the main thread**: a sync Tauri command runs there and freezes the window, so everything that loads a file or takes a tab's connection lock is `async` with `spawn_blocking`, also `get_csv_data_range` and `clear_query`, which are fast but wait for a running query. DuckDB's `Connection` is `Send` (it is `!Sync`, which the `Arc<Mutex<_>>` already handles). Files load one at a time; `DuckDBState::finish_load` drops the data of a tab that was closed meanwhile (`tabNotFound`, which the frontend ignores).
 
 ## Performance Targets
 

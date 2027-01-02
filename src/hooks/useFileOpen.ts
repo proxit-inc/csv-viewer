@@ -122,6 +122,8 @@ export function useFileOpen(dispatch: React.Dispatch<AppAction>, tabs: CsvTab[] 
         )
         .catch((err) => console.error("Failed to check the data:", err));
     } catch (err) {
+      // Closed while it was loading.
+      if ((err as { code?: string } | null)?.code === "tabNotFound") return;
       const msg = errorText(err);
       console.error("Failed to open file:", msg);
       if (reloadWith && existing) dispatch({ type: "TAB_RELOAD_FAILED", payload: existing });
