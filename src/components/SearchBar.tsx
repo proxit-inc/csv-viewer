@@ -14,6 +14,8 @@ const SqlEditor = lazy(() => import("./SqlEditor").then((m) => ({ default: m.Sql
 
 interface SearchBarProps {
   tab: CsvTab;
+  /** Columns that a text search leaves out. */
+  hidden: number[];
   dispatch: React.Dispatch<AppAction>;
   onClose: () => void;
 }
@@ -38,7 +40,7 @@ export function normalizeSmartQuotes(text: string): string {
   return text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
 }
 
-export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
+export function SearchBar({ tab, hidden, dispatch, onClose }: SearchBarProps) {
   const t = useText();
   const {
     id: tabId,
@@ -104,17 +106,26 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
     setLocalSql(queryDrafts.sql);
   }, [queryDrafts.sql]);
 
+  const hiddenKey = hidden.join();
+  const searchedHidden = useRef(hiddenKey);
+  useEffect(() => {
+    if (searchedHidden.current === hiddenKey) return;
+    searchedHidden.current = hiddenKey;
+    if (searchQuery) search(tabId, searchQuery, searchOptions, hidden);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hiddenKey]);
+
   const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setLocalQuery(e.target.value);
     // Its result would put the text it searched for back into the input.
     cancel();
-    debouncedSearch(tabId, e.target.value, searchOptions);
+    debouncedSearch(tabId, e.target.value, searchOptions, hidden);
   };
 
   const toggleOption = (option: keyof SearchOptions) => {
     const options = { ...searchOptions, [option]: !searchOptions[option] };
     dispatch({ type: "SEARCH_OPTIONS_SET", payload: { tabId, options } });
-    debouncedSearch(tabId, localQuery, options);
+    debouncedSearch(tabId, localQuery, options, hidden);
     inputRef.current?.focus();
   };
 
@@ -274,7 +285,9 @@ export function SearchBar({ tab, dispatch, onClose }: SearchBarProps) {
                   (hits.length > 0
                     ? `${currentIndex + 1} / ${hits.length}${truncated ? "+" : ""}`
                     : localQuery && localQuery === searchQuery
-                      ? t.search.noResults
+                      ? hidden.length > 0
+                        ? t.search.noResultsShown
+                        : t.search.noResults
                       : ""))}
             </span>
             {OPTIONS.map(({ key, title }) => (

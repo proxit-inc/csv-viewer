@@ -40,13 +40,14 @@ describe("useSearch", () => {
     const { result } = renderHook(() => useSearch(dispatch));
 
     await act(async () => {
-      await result.current.search("tab-1", "needle", PLAIN);
+      await result.current.search("tab-1", "needle", PLAIN, [2]);
     });
 
     expect(invokeMock).toHaveBeenCalledWith("search_csv", {
       tabId: "tab-1",
       query: "needle",
       options: PLAIN,
+      hidden: [2],
     });
     expect(dispatch).toHaveBeenCalledWith({
       type: "SEARCH_UPDATE",

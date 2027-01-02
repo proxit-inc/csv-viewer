@@ -89,7 +89,7 @@ At the bottom you can choose the encoding for files whose own can't be told for 
 
 ### Text — find
 
-Type a term; every matching cell is highlighted in the grid and the counter shows `3 / 128`. `Enter` / `Shift+Enter` step through hits. Searches stop after 10,000 hits, marked with a trailing `+` (`3 / 10000+`).
+Type a term; every matching cell is highlighted in the grid and the counter shows `3 / 128`. `Enter` / `Shift+Enter` step through hits. Searches stop after 10,000 hits, marked with a trailing `+` (`3 / 10000+`). Hidden columns are not searched.
 
 Two buttons on the right change how it searches, and work together:
 

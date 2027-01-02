@@ -1,6 +1,6 @@
-import type { AppState, AppAction, CsvTab, QueryRequest } from "../types";
+import type { AppState, AppAction, CsvTab, QueryRequest, SearchHit } from "../types";
 import { MAX_QUERY_HISTORY } from "../types";
-import { layoutKey } from "../columnLayout";
+import { layoutKey, layoutOf } from "../columnLayout";
 
 export const NO_NOTICES_DISMISSED: CsvTab["dismissedNotices"] = {
   encoding: false,
@@ -8,6 +8,9 @@ export const NO_NOTICES_DISMISSED: CsvTab["dismissedNotices"] = {
   diagnosis: false,
   firstLine: false,
 };
+
+const indexOfHit = (hits: SearchHit[], hit?: SearchHit) =>
+  hits.findIndex((h) => h.row === hit?.row && h.column === hit.column);
 
 /** The condition of a request that only sorts. */
 export const EVERY_ROW = "1=1";
@@ -123,7 +126,11 @@ export function appReducer(state: AppState, action: AppAction): AppState {
                 ...t,
                 searchQuery: query,
                 searchHits: hits,
-                searchHitIndex: 0,
+                // The same word with other options or columns: stay where it is.
+                searchHitIndex:
+                  query === t.searchQuery
+                    ? Math.max(0, indexOfHit(hits, t.searchHits[t.searchHitIndex]))
+                    : 0,
                 searchTruncated: truncated,
                 searchError: error,
               }
@@ -327,11 +334,16 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const { tabId, columns, layout } = action.payload;
       return {
         ...state,
-        tabs: state.tabs.map((t): CsvTab =>
-          t.id === tabId
-            ? { ...t, columnLayouts: { ...t.columnLayouts, [layoutKey(columns)]: layout } }
-            : t,
-        ),
+        tabs: state.tabs.map((t): CsvTab => {
+          if (t.id !== tabId) return t;
+          const isSameSearch = layoutOf(t, columns).hidden.join() === layout.hidden.join();
+          return {
+            ...t,
+            columnLayouts: { ...t.columnLayouts, [layoutKey(columns)]: layout },
+            // An open search bar searches again in the columns shown now.
+            ...(!isSameSearch && !t.isSearchOpen && { searchQuery: "", searchHits: [] }),
+          };
+        }),
       };
     }
 

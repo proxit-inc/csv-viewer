@@ -115,4 +115,43 @@ describe("columns", () => {
     await browser.keys([Key.Command, "c"]);
     await app.eventually(app.copied, ["delta"]);
   });
+
+  it("H04 scrolls sideways to a hit, and searches only the columns shown", async () => {
+    const wide = path.join(dir, "hits.csv");
+    const line = (cell: (i: number) => string) =>
+      Array.from({ length: 30 }, (_, i) => cell(i)).join(",");
+    const hit = (i: number) => (i === 1 || i === 20 || i === 28 ? "needle" : `v${i}`);
+    writeFileSync(wide, `${line((i) => `c${i}`)}\n${line(hit)}\n`);
+    await app.openFile(wide);
+    await app.toolbar("Search").click();
+    await app.textInput().setValue("needle");
+    await app.expectText("1 / 3");
+    for (const [shown, column] of [
+      ["2 / 3", "c20"],
+      ["3 / 3", "c28"],
+      ["1 / 3", "c1"],
+      ["2 / 3", "c20"],
+    ]) {
+      await $('button[title="Next (Enter)"]').click();
+      await app.expectText(shown);
+      await expect(app.headerCell(column)).toBeDisplayedInViewport();
+    }
+
+    // Stays at the hit in c20 when that in c1 goes.
+    await browser.keys([Key.Command, Key.ArrowLeft]);
+    await browser.execute(() => (document.activeElement as HTMLElement).blur());
+    await browser.keys([Key.Command, Key.ArrowLeft]);
+    await expect(app.headerCell("c1")).toBeDisplayedInViewport();
+    await onHeader(1, "Hide column");
+    await app.expectText("1 / 2");
+    await expect(app.headerCell("c20")).toBeDisplayedInViewport();
+    await onHeader(20, "Hide column");
+    await app.expectText("1 / 1");
+    await expect(app.headerCell("c28")).toBeDisplayedInViewport();
+    await onHeader(28, "Hide column");
+    await app.expectText("0 results in the columns shown");
+    await $("button=3 hidden columns").click();
+    await menuItem("Show all").click();
+    await app.expectText("1 / 3");
+  });
 });

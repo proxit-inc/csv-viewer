@@ -131,7 +131,9 @@ describe("text search", () => {
     await app.textInput().setValue("ｱｲｳ");
     await app.expectText("1 / 1");
     await $("button=Kana & width").click();
-    await app.expectText("1 / 3");
+    // Still at the same cell, which now is the second of them.
+    await app.expectText("2 / 3");
+    await app.eventually(() => background(1, 1), CURRENT);
     await app.textInput().setValue("(株)");
     await app.expectText("1 / 1");
     await app.eventually(() => background(3, 1), CURRENT);

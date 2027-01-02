@@ -26,7 +26,12 @@ export function useSearch(dispatch: React.Dispatch<AppAction>) {
     [],
   );
 
-  const search = async (tabId: string, query: string, options: SearchOptions) => {
+  const search = async (
+    tabId: string,
+    query: string,
+    options: SearchOptions,
+    hidden: number[] = [],
+  ) => {
     cancel();
     if (!query.trim()) {
       dispatch({
@@ -39,7 +44,7 @@ export function useSearch(dispatch: React.Dispatch<AppAction>) {
     const id = latest.current;
     runningTimer.current = setTimeout(() => setIsRunning(true), RUNNING_DELAY_MS);
     try {
-      const result = await invoke<SearchResponse>("search_csv", { tabId, query, options });
+      const result = await invoke<SearchResponse>("search_csv", { tabId, query, options, hidden });
       if (id !== latest.current) return;
       const { hits, truncated, generation } = result;
       dispatch({ type: "SEARCH_UPDATE", payload: { tabId, query, hits, truncated, generation } });

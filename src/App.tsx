@@ -420,6 +420,7 @@ export default function App() {
         <SearchBar
           key={activeTab.id}
           tab={activeTab}
+          hidden={layout.hidden}
           dispatch={dispatch}
           onClose={() => dispatch({ type: "SEARCH_CLOSE", payload: { tabId: activeTab.id } })}
         />

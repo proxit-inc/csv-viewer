@@ -865,7 +865,8 @@ mod tests {
         let ordinal = view::ordinal_col(&table);
 
         let conn = session.conn.lock().unwrap();
-        let hits = crate::commands::search::search_in(&conn, &table, ordinal, "Sapporo").unwrap();
+        let hits =
+            crate::commands::search::search_in(&conn, &table, ordinal, "Sapporo", &[]).unwrap();
         assert!(!hits.is_empty());
         // Every hit row index must be valid within the *filtered* view.
         let view_row_count: usize = conn

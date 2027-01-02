@@ -334,6 +334,43 @@ describe("appReducer", () => {
     expect(tabA.sort).toEqual([]);
   });
 
+  it("SEARCH_UPDATE for the same word stays at the hit it is at, if there still is one", () => {
+    const [a, b, c] = [0, 1, 2].map((column) => ({ row: 0, column }));
+    const tab = makeTab("a", { searchQuery: "x", searchHits: [a, b, c], searchHitIndex: 2 });
+    const indexAfter = (query: string, hits: (typeof a)[]) =>
+      appReducer(stateWithTabs([tab], "a"), {
+        type: "SEARCH_UPDATE",
+        payload: { tabId: "a", query, hits, truncated: false },
+      }).tabs[0].searchHitIndex;
+    expect(indexAfter("x", [a, c])).toBe(1);
+    expect(indexAfter("x", [a, b])).toBe(0);
+    expect(indexAfter("y", [a, b, c])).toBe(0);
+  });
+
+  it("hiding a column drops the hits of a search bar that is closed", () => {
+    const columns = ["a", "b"];
+    const after = (isSearchOpen: boolean, hidden: number[]) =>
+      appReducer(
+        stateWithTabs(
+          [
+            makeTab("a", {
+              isSearchOpen,
+              searchQuery: "x",
+              searchHits: [{ row: 0, column: 0 }],
+            }),
+          ],
+          "a",
+        ),
+        {
+          type: "COLUMN_LAYOUT_SET",
+          payload: { tabId: "a", columns, layout: { pinned: [1], hidden } },
+        },
+      ).tabs[0].searchQuery;
+    expect(after(false, [0])).toBe("");
+    expect(after(false, [])).toBe("x");
+    expect(after(true, [0])).toBe("x");
+  });
+
   it("SORT_SET stores the sort spec for the matching tab only", () => {
     const tabs = [makeTab("a"), makeTab("b")];
     const sort = [{ column: "value", descending: false }];
