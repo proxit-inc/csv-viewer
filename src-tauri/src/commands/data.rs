@@ -10,8 +10,10 @@ use crate::{
 
 const MAX_ROWS_PER_FETCH: usize = 500;
 
+/// Reading the rows is fast, but it waits for a running query, so it is off the
+/// main thread, which would freeze the window meanwhile.
 #[tauri::command]
-pub fn get_csv_data_range(
+pub async fn get_csv_data_range(
     tab_id: String,
     start_row: usize,
     end_row: usize,
@@ -28,7 +30,12 @@ pub fn get_csv_data_range(
     // just an ordinary race between scrolling and applying a query.
     let _ = generation;
 
-    get_range_for_session(&session, start_row, end_row).map_err(CommandError::from)
+    tauri::async_runtime::spawn_blocking(move || {
+        get_range_for_session(&session, start_row, end_row)
+    })
+    .await
+    .map_err(CsvError::from)?
+    .map_err(CommandError::from)
 }
 
 /// The command body, taking a `TabSession` directly so tests can exercise it

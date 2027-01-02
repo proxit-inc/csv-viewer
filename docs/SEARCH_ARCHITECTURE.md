@@ -180,7 +180,7 @@ let handle = conn.interrupt_handle();
 // preview: 2000ms / apply: 10000ms 経過で handle.interrupt()
 ```
 
-これにより、`apply_query`/`preview_query`はasyncコマンド化し`tauri::async_runtime::spawn_blocking`で実行、タイムアウト時は`interrupt_handle()`でキャンセルする設計が実装可能と確認できた（既存の同期`get_csv_data_range`は変更不要）。
+これにより、`apply_query`/`preview_query`はasyncコマンド化し`tauri::async_runtime::spawn_blocking`で実行、タイムアウト時は`interrupt_handle()`でキャンセルする設計が実装可能と確認できた（`get_csv_data_range`は当初は同期のままだったが、実行中のクエリを待つ間に画面が固まるため、#287でasync化した）。
 
 ---
 

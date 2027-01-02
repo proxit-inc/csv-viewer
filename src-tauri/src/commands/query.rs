@@ -49,13 +49,17 @@ pub async fn preview_query(
     .map_err(CommandError::from)
 }
 
+/// Off the main thread, as it waits for a running query.
 #[tauri::command]
-pub fn clear_query(
+pub async fn clear_query(
     tab_id: String,
     state: tauri::State<'_, DuckDBState>,
 ) -> Result<QueryOutcome, CommandError> {
     let session = state.session(&tab_id)?;
-    clear(&session).map_err(CommandError::from)
+    tauri::async_runtime::spawn_blocking(move || clear(&session))
+        .await
+        .map_err(CsvError::from)?
+        .map_err(CommandError::from)
 }
 
 /// Runs `f` (synchronous DB work) on a blocking-task thread while a watchdog

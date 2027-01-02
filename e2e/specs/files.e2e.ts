@@ -170,6 +170,83 @@ describe("files", () => {
     await app.eventually(app.tabNames, []);
   });
 
+  it("F21 answers while a file loads or a query runs", async () => {
+    const large = path.join(dir, "slow.csv");
+    writeFileSync(large, "a,b,c,d\n" + "1,Tokyo,2026-01-02,some text\n".repeat(2_000_000));
+    // How long each takes, and the longest wait meanwhile for the answer to a
+    // command that has nothing to do with it.
+    const phases = await browser.tauri.execute(async ({ core }, filePath) => {
+      const tabId = "f21";
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const watch = async (commands: Promise<unknown>[]) => {
+        const start = performance.now();
+        let took = 0;
+        let longestWait = 0;
+        const all = Promise.all(commands).finally(() => (took = performance.now() - start));
+        while (!took) {
+          const asked = performance.now();
+          await core.invoke("get_language");
+          longestWait = Math.max(longestWait, performance.now() - asked);
+          await sleep(10);
+        }
+        await all;
+        return { took: Math.round(took), longestWait: Math.round(longestWait) };
+      };
+      try {
+        const load = await watch([core.invoke("open_csv_file", { path: filePath, tabId })]);
+        const sql =
+          "SELECT count(*) AS n FROM range(60000) a, range(800) b WHERE a.range <> b.range";
+        const query = core.invoke("apply_query", { tabId, request: { mode: "sql", sql } });
+        await sleep(100);
+        // What scrolling and Reset send, which wait for the query.
+        const range = { tabId, startRow: 0, endRow: 1, generation: 0 };
+        const blocked = await watch([
+          query,
+          core.invoke("get_csv_data_range", range),
+          core.invoke("clear_query", { tabId }),
+        ]);
+        return { load, blocked };
+      } finally {
+        await core.invoke("close_tab", { tabId });
+      }
+    }, large);
+    console.log("F21 (ms):", JSON.stringify(phases));
+    for (const { took, longestWait } of Object.values(phases)) {
+      expect(longestWait).toBeLessThan(took / 2);
+    }
+  });
+
+  it("F22 closes a tab while its file loads", async () => {
+    const large = path.join(dir, "closed.csv");
+    writeFileSync(large, "a,b,c,d\n" + "1,Tokyo,2026-01-02,some text\n".repeat(2_000_000));
+    const closeTab = await browser.tauri.mock("close_tab");
+    await app.pickInDialog(large);
+    await app.toolbar("Open").click();
+    await app.expectText("Loading closed.csv…");
+    await browser.keys([Key.Command, "w"]);
+    await app.eventually(app.tabNames, []);
+    await closeTab.update();
+    const [{ tabId }] = closeTab.mock.calls[0] as [{ tabId: string }];
+    await closeTab.mockRestore();
+    await browser.tauri.execute(({ core }, id) => core.invoke("close_tab", { tabId: id }), tabId);
+
+    // Files load one at a time, so that of the closed tab is done after this.
+    await app.openFile(app.fixture("items.csv"));
+    expect(await app.tabNames()).toEqual(["items.csv"]);
+    expect(await app.pageHas("Failed to open")).toBe(false);
+    const code = await browser.tauri.execute(
+      ({ core }, id) =>
+        core
+          .invoke("get_csv_data_range", { tabId: id, startRow: 0, endRow: 1, generation: 0 })
+          .then(
+            () => "alive",
+            (e: { code: string }) => e.code,
+          ),
+      tabId,
+    );
+    expect(code).toBe("tabNotFound");
+  });
+
   it("F13 warns about rows that do not fit the columns, with dismiss", async () => {
     const broken = path.join(dir, "broken.csv");
     writeFileSync(broken, "id,name\n1,a\n2,b,EXTRA\n3,c\n4\n5,d\n");

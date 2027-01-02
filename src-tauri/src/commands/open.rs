@@ -89,7 +89,11 @@ pub fn file_failed(app: &AppHandle, path: &str) {
 fn recent_files_changed(app: &AppHandle) {
     let recent = app.state::<SettingsStore>().get().recent_files;
     let _ = app.emit("recent-files", &recent);
-    menu::refresh(app);
+    // The menu bar belongs to the main thread; files load on another.
+    let handle = app.clone();
+    if let Err(e) = app.run_on_main_thread(move || menu::refresh(&handle)) {
+        eprintln!("Cannot update the menu bar: {e}");
+    }
 }
 
 pub fn clear_recent_files(app: &AppHandle) {

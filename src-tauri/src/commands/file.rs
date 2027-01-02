@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::sync::Arc;
 
 use duckdb::Connection;
 use tauri::Manager;
@@ -401,8 +400,10 @@ fn load_csv_with(
     ))
 }
 
+/// Loads a file into a tab, off the main thread, which would freeze the window
+/// meanwhile. `TabNotFound` when the tab was closed before it was done.
 #[tauri::command]
-pub fn open_csv_file(
+pub async fn open_csv_file(
     path: String,
     tab_id: String,
     options: Option<ReadOptions>,
@@ -414,16 +415,37 @@ pub fn open_csv_file(
         .get()
         .default_encoding
         .and_then(|label| TextEncoding::for_label(&label));
-    let (conn, metadata) = load_csv_with(&path, &options.unwrap_or_default(), fallback)
-        .inspect_err(|_| super::open::file_failed(&app, &path))?;
-    super::open::file_opened(&app, &path);
+    let load = state.start_load(&tab_id, &path);
+    let _one_at_a_time = state.loading.lock().await;
+    if !state.is_awaited(&tab_id, load) {
+        return Err(CsvError::TabNotFound { tab_id }.into());
+    }
 
-    let mut session = TabSession::new(conn, metadata.total_rows, metadata.headers.clone());
-    session.source = Some(path.into());
-    session.broken_quotes = metadata.broken_quotes.clone();
-    state.tabs.lock().unwrap().insert(tab_id, Arc::new(session));
-
-    Ok(metadata)
+    let app_handle = app.clone();
+    let loaded = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_handle.state::<DuckDBState>();
+        let loaded = load_csv_with(&path, &options.unwrap_or_default(), fallback);
+        let (session, result) = match loaded {
+            Ok((conn, metadata)) => {
+                super::open::file_opened(&app_handle, &path);
+                let mut session =
+                    TabSession::new(conn, metadata.total_rows, metadata.headers.clone());
+                session.source = Some(path.into());
+                session.broken_quotes = metadata.broken_quotes.clone();
+                (Some(session), Ok(metadata))
+            }
+            Err(e) => {
+                super::open::file_failed(&app_handle, &path);
+                (None, Err(e))
+            }
+        };
+        state.finish_load(&tab_id, load, session)?;
+        result
+    });
+    loaded
+        .await
+        .map_err(CsvError::from)?
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
@@ -432,14 +454,15 @@ pub fn close_tab(tab_id: String, state: tauri::State<'_, DuckDBState>) {
 }
 
 fn close(state: &DuckDBState, tab_id: &str) {
-    let session = state.tabs.lock().unwrap().remove(tab_id);
-    if let Some(session) = session {
+    if let Some(session) = state.close(tab_id) {
         session.start_search(); // ends one that would keep the data in memory
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
 
     fn load_bytes(content: &[u8]) -> (Connection, FileMetadata) {
