@@ -38,6 +38,36 @@ describe("backend failures", () => {
     await app.expectText("Clear failed: boom");
   });
 
+  it("E04 says that sorting failed and takes the arrow back", async () => {
+    await app.sortBy("city");
+    const arrow = (name: string) => app.headerCell(name).getAttribute("aria-sort");
+    await app.eventually(() => arrow("city"), "ascending");
+    const sorted = ["4", "2", "6", "1", "3", "5"];
+    await app.expectColumn(0, sorted);
+
+    const apply = await browser.tauri.mock("apply_query");
+    await apply.mockRejectedValue({ code: "queryTimeout", ms: 10_000, message: "too slow" });
+    await app.headerCell("name").$(".ag-header-cell-text").click();
+    await app.expectText("Failed to sort: too slow");
+    await app.eventually(() => arrow("name"), "none");
+    await app.eventually(() => arrow("city"), "ascending");
+    await app.expectColumn(0, sorted);
+    // Putting the arrows back doesn't sort again.
+    await apply.update();
+    expect(apply.mock.calls).toHaveLength(1);
+    await apply.mockRestore();
+    await $("button=Dismiss").click();
+
+    // A filter doesn't bring the failed sort back.
+    await app.openWhere();
+    await app.applyWhere("city <> 'Nagoya'");
+    await app.expectResultBar("6 rows → filtered (5 rows)");
+    await app.expectColumn(
+      0,
+      sorted.filter((id) => id !== "4"),
+    );
+  });
+
   it("E03 contains a rendering crash in the grid area", async () => {
     await app.openFile(app.fixture("details.csv"));
     const search = await browser.tauri.mock("search_csv");

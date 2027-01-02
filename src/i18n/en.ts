@@ -74,6 +74,7 @@ export const en = {
     applyAgain: (reason: string) =>
       `The file was reloaded, but the filter, the sort or the query could not be applied again: ${reason}`,
     search: (reason: string) => `Search failed: ${reason}`,
+    sort: (reason: string) => `Failed to sort: ${reason}`,
     clear: (reason: string) => `Clear failed: ${reason}`,
     copy: (reason: string) => `Can't copy: ${reason}`,
     row: (reason: string) => `Can't show this row: ${reason}`,
@@ -86,6 +87,7 @@ export const en = {
     loadingFile: (filename: string) => `Loading ${filename}…`,
     loading: "Loading...",
     ready: "Ready",
+    running: "Running…",
     noFile: "No file",
     totalRows: (count: number) => `${n(count)} rows total`,
     tabs: (count: number) => plural(count, "tab"),

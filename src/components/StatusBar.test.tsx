@@ -1,7 +1,7 @@
-import { afterEach, expect, it } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { act, cleanup, render } from "@testing-library/react";
 import { StatusBar } from "./StatusBar";
-import type { SelectionStats } from "../types";
+import type { CsvTab, SelectionStats } from "../types";
 
 afterEach(cleanup);
 
@@ -34,4 +34,23 @@ it("has no sum without numbers, or for one that is too large", () => {
   ]);
   cleanup();
   expect(shown({ cells: 2, filled: 2, numbers: 2, sum: null })).toHaveLength(2);
+});
+
+it("says that a query is running, unless it is done at once", () => {
+  vi.useFakeTimers();
+  const bar = (state: "running" | "idle") => (
+    <StatusBar
+      activeTab={{ metadata: { totalRows: 1 }, queryStatus: { state } } as CsvTab}
+      selectionStats={null}
+      tabCount={1}
+      appVersion=""
+    />
+  );
+  const { container, rerender } = render(bar("running"));
+  expect(container.textContent).toContain("Ready");
+  act(() => void vi.advanceTimersByTime(300));
+  expect(container.textContent).toContain("Running…");
+  rerender(bar("idle"));
+  expect(container.textContent).toContain("Ready");
+  vi.useRealTimers();
 });

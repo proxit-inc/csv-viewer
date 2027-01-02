@@ -476,6 +476,8 @@ export function DataGrid({
   );
 
   const handleSortChanged = (e: SortChangedEvent) => {
+    // Otherwise it is this component that put back the arrows.
+    if (e.source !== "uiColumnSorted") return;
     const next: SortSpec[] = e.api
       .getColumnState()
       .filter((s) => s.sort != null)
